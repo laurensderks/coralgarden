@@ -1,5 +1,15 @@
 /* Shallow-water light and transport. The same wave field modulates the sand,
    living tissue, limestone, and the view of the water overhead. */
+function sandVertex(x,y){
+  return -.26+.008*Math.cos(x*38+1.7*Math.sin(y*3.1))+.004*Math.sin(y*14+x*2.2)
+}
+// Barycentric interpolation on the same two triangles as PlaneGeometry.
+window.reefSandHeight=function(x,y){
+  const u=(x+8)*180/16,v=(8-y)*180/16,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j
+  const z=(i,j)=>sandVertex(i*16/180-8,8-j*16/180)
+  return a+b<=1?z(i,j)*(1-a-b)+z(i+1,j)*a+z(i,j+1)*b:
+    z(i+1,j+1)*(a+b-1)+z(i+1,j)*(1-b)+z(i,j+1)*(1-a)
+}
 window.addWater=function(scene,school,reef,renderer){
   const T=THREE, clock={value:0}, flow={value:0}
   scene.background=new T.Color(0x075078)
@@ -69,7 +79,7 @@ window.addWater=function(scene,school,reef,renderer){
   const floor=new T.PlaneGeometry(16,16,180,180),p=floor.attributes.position
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),y=p.getY(i)
-    p.setZ(i,-.26+.008*Math.cos(x*38+1.7*Math.sin(y*3.1))+.004*Math.sin(y*14+x*2.2))
+    p.setZ(i,sandVertex(x,y))
   }
   floor.computeVertexNormals()
   const bottom=new T.Mesh(floor,new T.MeshPhongMaterial({color:0xafa882,specular:0x12202a,shininess:6}))

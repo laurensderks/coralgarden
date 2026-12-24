@@ -66,7 +66,7 @@ function initialise(){
    $('choose').add(new Option('Puller '+number(i),i))
    return o
  })
- const updateCloseFish=window.attachReefStudy?.(garden.animals.concat(swimmers))
+ const updateCloseFish=window.attachReefStudy?.(garden.animals.concat(swimmers),camera)
  function number(index){return String(index+1).padStart(2,'0')}
  let noticeTimer
  function notify(text){
@@ -744,10 +744,13 @@ function initialise(){
      const pixels=focalLength*.10*mesh.scale.x/Math.max(.04,mesh.position.distanceTo(camera.position))
      mesh.userData.detail(pixels,level,diver.index===i||selected===i||pixels>146)
    }
-   updateHabitat?.(macro.active?null:diver.mode==='observe'?observing:diver.mode==='follow'?fishId(diver.index):null,level,
-      !macro.active&&(diver.mode==='swim'||diver.mode==='drift'),diver.tablePatch,diver.observationMesh)
+   const inspecting=!$('card').hidden&&selected<0
+   const subject=inspecting?selectedId:diver.mode==='observe'?observing:diver.mode==='follow'?fishId(diver.index):null
+   const specimen=inspecting&&pickedPart?.userData.reefId===subject?pickedPart:diver.observationMesh
+   updateHabitat?.(macro.active?null:subject,level,
+      !macro.active&&(diver.mode==='swim'||diver.mode==='drift'),diver.tablePatch,specimen)
    if(nearStation)window.studyDetail?.(garden,camera,level,diver.mode==='observe'&&!macro.active?observing:null)
-   updateCloseFish?.(macro.active?-1:selected>=0?selected:diver.index)
+   updateCloseFish?.(macro.active?-1:selected>=0?selected:diver.index,level,!macro.active&&diver.mode==='observe'&&observing==='station')
    ocean.update(simulated,time,camera,level)
    renderView(scene,camera,macro,level,diver)
    if(!frames++){
@@ -768,7 +771,7 @@ function initialise(){
        let meshes=0;f.root.traverseVisible(o=>{if(o.isMesh)meshes++})
        return {id:f.id,state:f.state,position:f.position.toArray(),screen:[innerWidth*(1+p.x)*.5,innerHeight*(1-p.y)*.5],meshes,index:f.root.userData.fishIndex,detail:f.detail,perch:f.perch,release:f.release,air:f.air,surfaceZ:f.surfaceZ,nostrilClearance:f.nostrilClearance,breaths:f.breaths}
      })
-     return {subjects,fine:swimmers.concat(garden.animals,Object.values(garden.sites)).filter(o=>o.userData.inspectionDetail).map(o=>[o.userData.reefId,o.userData.fishIndex,o.geometry.userData.master]),frames,time,level,sand:garden.sand?.stats,assets,seed,visits:garden.station.visits,contacts:garden.station.attendant?.catches,life:garden.fish.map(f=>[f.id,f.state,f.catches,f.p.toArray()]),observing,selectedId,macro:macro.active,joined:skin.count,zoom:camera.zoom,cups:cups.stats,tips:branches.mesh.visible,polyps:polyps.mesh.visible,position:camera.position.toArray(),yaw:camera.rotation.z,
+     return {subjects,fine:swimmers.concat(garden.meshes).filter(o=>o.userData.inspectionDetail&&o.geometry?.userData.master).map(o=>[o.userData.reefId,o.userData.fishIndex,o.geometry.userData.master]),frames,time,level,sand:garden.sand?.stats,assets,seed,visits:garden.station.visits,contacts:garden.station.attendant?.catches,life:garden.fish.map(f=>[f.id,f.state,f.catches,f.p.toArray()]),observing,selectedId,macro:macro.active,joined:skin.count,zoom:camera.zoom,cups:cups.stats,tips:branches.mesh.visible,polyps:polyps.mesh.visible,position:camera.position.toArray(),yaw:camera.rotation.z,
        mode:diver.mode,index:diver.index,selected,paused,draws:renderer.info.render.calls,performanceLog,resolution:[canvas.width,canvas.height],focusDistance:diver.focusDistance,
        catches:school.catches,flow:school.flowX,triangles:renderer.info.render.triangles}
    }

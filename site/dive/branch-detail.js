@@ -225,7 +225,7 @@
     const centre=geo.boundingSphere.center.clone().applyMatrix4(mesh.matrixWorld);
     const radius=geo.boundingSphere.radius*mesh.matrixWorld.getMaxScaleOnAxis();
     function update(camera){
-      const near=camera.position.distanceTo(centre)-radius<(mesh.visible ? .39 : .33);
+      const near=camera.position.distanceTo(centre)-radius<(mesh.visible ? .64 : .36);
       mesh.visible=near;
       base.visible=!near;
     }

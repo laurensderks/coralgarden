@@ -106,7 +106,7 @@
  window.studyDetail=function(garden,camera,level,observing){
    for(const id of ['11','12','16','17']){
      const m=garden.sites[id]
-     if(!m||m.userData.inspectionDetail)continue
+     if(!m||m.userData.inspectionDetail||m.geometry.attributes.pigment)continue
      const edge=m.userData.size*camera.zoom/camera.position.distanceTo(m.userData.focus)
      // Model 12 streams its own full geometry. Avoid building a temporary
      // subdivision for it or the adjacent table during the macro zoom.

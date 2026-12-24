@@ -44,16 +44,39 @@ window.buildGarden=function(scene,reef,school,variant=0){
  function unpack(id){
    if(geometries[id])return geometries[id]
    const {lo,span,p,c,f}=models[id]
-   const bytes=(s,A)=>new A(Uint8Array.from(atob(s),ch=>ch.charCodeAt(0)).buffer)
+   const bytes=(s,A)=>new A((Uint8Array.fromBase64?Uint8Array.fromBase64(s):Uint8Array.from(atob(s),ch=>ch.charCodeAt(0))).buffer)
    const pos=Float32Array.from(bytes(p,Uint16Array),(v,k)=>lo[k%3]+v*span[k%3]/65535)
    const pigment=bytes(c,Uint8Array),colors=new Uint8Array(pos.length)
    for(let i=0;i<pos.length/3;i++)for(let j=0;j<3;j++)colors[3*i+j]=pigment[4*i+j]
    const g=new T.BufferGeometry()
    g.setAttribute('position',new T.BufferAttribute(pos,3))
    g.setAttribute('color',new T.BufferAttribute(colors,3,true))
-   g.setIndex(new T.BufferAttribute(bytes(f,pos.length/3>=65536?Uint32Array:Uint16Array),1))
-   if(['04','05','06'].includes(id))addAnchors(g,id)
-   g.computeVertexNormals()
+   const Index=pos.length/3>=65536?Uint32Array:Uint16Array
+   let indices
+   if(models[id].delta){
+     const stream=bytes(f,Uint8Array)
+     indices=new Index(models[id].delta)
+     let previous=0,k=0
+     for(let i=0;i<indices.length;i++){
+       let d=stream[k++]
+       if(d&128){
+         d=(d&127)|(stream[k++]<<7)
+         if(d&16384)d=(d&16383)|(stream[k++]<<14)
+       }
+       previous+=(d>>>1)^-(d&1)
+       indices[i]=previous
+     }
+     if(k!==stream.length)throw Error('Incomplete reef indices '+id)
+   }else indices=bytes(f,Index)
+   g.setIndex(new T.BufferAttribute(indices,1))
+   if(models[id].l){
+     g.setAttribute('pigment',new T.BufferAttribute(pigment,4,true))
+     // The extra two components are needed only by the full polyp rigs.
+     const illumination=bytes(models[id].l,Uint8Array)
+     g.setAttribute('illum',new T.BufferAttribute(illumination,illumination.length/(pos.length/3),true))
+   }else if(['04','05','06'].includes(id))addAnchors(g,id)
+   if(models[id].n)g.setAttribute('normal',new T.BufferAttribute(bytes(models[id].n,Int8Array),3,true))
+   else g.computeVertexNormals()
    if(['02','07','09','10','14','18','19','26','27','28'].includes(id)){
      const skin=[],fins=[],idx=g.index.array
      const opacity=new Float32Array(pos.length/3)
@@ -141,7 +164,7 @@ window.buildGarden=function(scene,reef,school,variant=0){
      mat.customProgramCacheKey=()=>id
      g.setAttribute('film',g.attributes.film||new T.BufferAttribute(new Float32Array(g.attributes.position.count).fill(1),1))
    }
-   if(+id>=21&&window.sandBend)bend=window.sandBend(id,g,models[id],bend)
+   if(+id>=21&&window.sandBend&&!models[id].l)bend=window.sandBend(id,g,models[id],bend)
    if(id==='05')bend=`
      float h=max(0.,rootPart.z);
      float swing=1.28*current+.033*sin(sea*1.8-h*92.+rootPart.y*22.);
@@ -356,7 +379,7 @@ window.buildGarden=function(scene,reef,school,variant=0){
      g.attributes.uv.setXY(i,px*6.5+top*2.73,py*7.5-top*2.86)
      const green=turf&&c>.82
      const tone=green?new T.Color(0x678037):new T.Color(n<-.02?0x684950:0x9b8865)
-     const contact=salt===39?Math.exp(-Math.pow(Math.hypot((px-.35*py)/.062,(py+.29*px)/.034),4)*.56):salt===5?Math.exp(-(a*a+b*b)*2.6):0
+     const contact=salt===5?Math.exp(-(a*a+b*b)*2.6):0
      const lichen=.5+.5*Math.sin(199*px+12*py+1.4*Math.cos(184*py))
      if(!green)tone.lerp(new T.Color(0x6e4351),.48*lichen)
      col.push(...tone.multiplyScalar((.71+c*.39)*(1+n*3)*(1-.69*contact)).toArray())
@@ -386,7 +409,10 @@ window.buildGarden=function(scene,reef,school,variant=0){
  reef.obstacles.push([.512,-.22,.077,.114,.099,.07])
  const slab=ledge(.025,-.462,.03,.167,.113,9,true)
  ledge(-.324,-.335,.084,.147,.116,39)
- create('08',V3(-.324,-.335,.031),1,-.28)
+ // Rest the hinge in the sand on the open side of the garden.
+ const cx=-.445,cy=-.692,cz=reefSandHeight(cx,cy)-models['08'].lo[2]-.003
+ const clam=create('08',V3(cx,cy,cz),1,-.20)
+ reef.obstacles.push([...clam.userData.focus.toArray(),.063,.039,.034])
  for(const [x,y,s,a] of [[-.403,-.334,1.11,.04],[-.36,-.396,.92,1.3],[-.276,-.388,.88,-.58],[.44,-.308,.87,.06],[.422,-.329,.83,.9],[-.425,-.168,1.25,.8]]){
    const hit=new T.Raycaster(V3(x,y,1),V3(0,0,-1)).intersectObjects(reef.rocks,false)[0]
    if(hit)create('05',V3(x,y,hit.point.z-.003),s,a)

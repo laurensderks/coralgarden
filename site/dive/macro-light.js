@@ -119,12 +119,17 @@ window.makeMacroLight=function(renderer,branches,cups,reef,skin){
       outgoingLight=soft+vec3(.43,.51,.65)*rim*rim;
       #include <opaque_fragment>`)
   }
-  // The base material is shared by every background colony. Keep its
-  // mapped cup relief and light the nearby high-detail stem separately.
+  // Only the main colony uses this exposure volume. Both stem meshes use
+  // the same pigment response even when the diver leaves the macro lens.
+  const main=reef.corals[0]
+  const base=main.material.clone()
+  base.onBeforeCompile=native
+  main.material=base
+  tissue(base,'stem')
   tissue(branches.mesh.material,'stem')
   tissue(skin.material,'joined')
   tissue(cups.material,'cup')
   return function(camera,macro){
-    close.value=macro.active?1:T.MathUtils.smoothstep(1.-camera.position.length(),.25,.64)
+    close.value=1
   }
 }

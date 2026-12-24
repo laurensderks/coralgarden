@@ -284,7 +284,7 @@ window.reefObservations={
     "latin": "Tridacna crocea",
     "group": "Bivalve",
     "fact": "This clam bores a hole in reef rock. Its colourful exposed tissue is called the mantle.",
-    "observe": "What stays still when the coloured edge moves?",
+    "observe": "This shell is exposed for study. What stays still when the coloured edge moves?",
     "source": "SPREP Library",
     "url": "https://library.sprep.org/sites/default/files/547.pdf#page=12",
     "look": "Find a ridge of shell. Use it as a fixed point to watch the soft edge."

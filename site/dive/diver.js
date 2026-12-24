@@ -144,7 +144,7 @@ window.createDiver=function(camera,school,obstacles,notify){
   function observe(m){
     swim();ctrl.mode='observe'
     const s=m.userData.size,id=m.userData.reefId
-    if(+id>=11||id==='station'||id==='sand')ctrl.subjectSize=s
+    if(+id>=11||['04','05','06','08','station','sand'].includes(id))ctrl.subjectSize=s
     fixed={position:m.userData.focus,heading:new V(1,0,0),scale:0,table:id==='11',cauliflower:id==='12',mesh:m}
     if(fixed.cauliflower){
       const source=window.reefMasters?.['12'],base=window.reefMeshes?.['12']
@@ -171,6 +171,7 @@ window.createDiver=function(camera,school,obstacles,notify){
     range=Math.max(id==='15'?.051:id==='13'?.062:.07,s*(id==='20'?1.94:id==='13'?2.09:id==='16'?1.62:['21','22','24','25'].includes(id)?2.09:1.81))
     orbit=id==='station'?-1.67:id==='13'?-1.39:-Math.PI*.5
     elevation=({'04':.51,'05':.54,'06':.57,'08':1.1,'11':1.13,'13':.91,'15':.39,'16':.43,'17':.46,'20':.8,'21':.62,'22':.92,'23':1.04,'24':.56,'25':.42,'sand':.64})[id]||.46
+    if(id==='08'){elevation=.36;near=s*.88;range=s*1.79}
     manual=true
   }
   function look(dx,dy){
@@ -225,7 +226,8 @@ window.createDiver=function(camera,school,obstacles,notify){
         p.copy(f.position).addScaledVector(normal,gap)
       }
     }
-    p.x=clamp(p.x,-2.5,2.5);p.y=clamp(p.y,south,2.45);p.z=clamp(p.z,-.18,1.12)
+    const shellView=ctrl.mode==='observe'&&fixed?.mesh?.userData.reefId==='08'
+    p.x=clamp(p.x,-2.5,2.5);p.y=clamp(p.y,south,2.45);p.z=clamp(p.z,shellView?reefSandHeight(p.x,p.y)+.015:-.18,1.12)
     return p
   }
   function slide(to){

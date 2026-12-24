@@ -39,13 +39,7 @@ window.buildStation=function({create,ledge,spots,reef,school,sites,models,homes,
       const cold=occupied.length===1
       const palette=(cold?[0x101c43,0x206cc3,0x98dcf1,0xfeffff]:[0x47132a,0xad3616,0xfe8646,0xfff5ca])
         .map(c=>new THREE.Color(c).convertLinearToSRGB())
-      const g=worm.geometry=worm.geometry.clone(),col=g.getAttribute('color')
-      for(let k=797;k<col.count;k++){
-        const tone=clamp((col.getY(k)-.1)*3.25,0,2.999)
-        const lo=Math.floor(tone)
-        const c=palette[lo].clone().lerp(palette[lo+1],tone-lo)
-        col.setXYZ(k,c.r,c.g,c.b)
-      }
+      worm.userData.crownPalette=palette
     }
     occupied.push(p)
     if(occupied.length===3) break
@@ -121,7 +115,7 @@ window.buildStation=function({create,ledge,spots,reef,school,sites,models,homes,
     lobe(sign*16,2.3,6.1-.45*sign,4.32,sign*.46)
     lobe(sign*12.7,9.18,7.91+.55*sign,4.84,sign*2.98)
   }
-  const support=grove.geometry=new THREE.BufferGeometry()
+  const support=new THREE.BufferGeometry()
   support.setAttribute('position',new THREE.Float32BufferAttribute(pos,3))
   support.setAttribute('color',new THREE.Uint8BufferAttribute(colors,3,true))
   support.setIndex(tri);support.computeVertexNormals();support.computeBoundingSphere()

@@ -1,26 +1,102 @@
-// Substitute only the chosen individual. Keep the original actor, fin uniforms,
-// pick ID, collision envelope, swimming behaviour and current transform.
-window.attachReefStudy=function(animals){
- const T=THREE, low=new Map(), cache=new Map()
- let active=null, request=null
- function apply(actor,g){
-   actor.geometry=g
-   if(actor.children[0]&&g.userData.membrane)actor.children[0].geometry=g.userData.membrane
-   actor.userData.inspectionDetail=!!g.userData.master
+// Keep the original actors, uniforms and pick targets. Selection requests a
+// mesh; projected size decides when to retire it. Idle entries cost no draws.
+function detailPool(camera,fish,load,swap){
+ const cache=new Map(), seen=new Map(), active=new Map(), failed=new Map()
+ let pending, serial=0
+ function destroy(g){g.userData.membrane?.dispose();g.dispose()}
+ function bytes(g){
+   const arrays=new Set()
+   for(const part of [g,g.userData.membrane])if(part){
+     for(const a of [part.index,...Object.values(part.attributes),...Object.values(part.morphAttributes).flat()])
+       if(a)arrays.add(a.array.buffer)
+   }
+   let n=0;for(const a of arrays)n+=a.byteLength
+   return n
  }
- function choose(actor){
-   if(actor===active)return
-   request?.abort()
-   if(active&&low.has(active))apply(active,low.get(active))
-   active=actor
-   if(!actor)return
-   const id=actor.userData.reefId
-   if(!low.has(actor))low.set(actor,actor.geometry)
-   if(cache.has(id)){apply(actor,cache.get(id));return}
-   request=new AbortController()
-   const token=request
-   getReefDetail(id,token.signal).then(({g,meta,fish})=>{
-     if(actor!==active||token.signal.aborted){g.dispose();return}
+ function proximity(m){
+   const d=m.userData
+   const moving=fish||d.fishIndex!==undefined
+   const scale=d.size||.1*m.scale.x
+   return scale*camera.zoom/Math.max(.001,camera.position.distanceTo(moving?m.position:d.focus))
+ }
+ function request(key,m){
+   if(pending?.key===key)return
+   pending?.controller.abort()
+   const controller=new AbortController()
+   pending={key,controller}
+   const {signal}=controller
+   load(m,key,signal).then(g=>{
+     if(signal.aborted){destroy(g);return}
+     cache.set(key,{g,size:bytes(g),last:serial,triangles:(g.index.count+(g.userData.membrane?.index.count||0))/3})
+   }).catch(e=>{
+     if(signal.aborted)return
+     failed.set(key,performance.now()+15000)
+     console.warn('Keeping the garden mesh',key,e)
+   }).finally(()=>{if(pending?.controller===controller)pending=null})
+ }
+ return function(m,key,level,partner){
+   serial++
+   if(m){
+     const item=seen.get(m)
+     if(item?.key!==key)seen.set(m,{key,stamp:serial})
+     else item.stamp=serial
+     if(!cache.has(key)&&!(performance.now()<failed.get(key)))request(key,m)
+   }
+   if(partner){
+     const id=partner.userData.reefId
+     seen.set(partner,{key:id,stamp:serial})
+     if(!pending&&!cache.has(id)&&!(performance.now()<failed.get(id)))request(id,partner)
+   }
+   const ranked=[]
+   for(const [actor,item] of seen){
+     const entry=cache.get(item.key), current=active.get(actor)
+     const ratio=proximity(actor)
+     if(!entry&&pending?.key!==item.key&&actor!==m&&!current){seen.delete(actor);continue}
+     // Two thresholds prevent chatter as the diver or a fish moves back and forth.
+     const near=ratio>=(current?.10:.17)
+     if(actor===m||actor===partner||near){
+       const candidate=entry||current
+       if(candidate)ranked.push({actor,candidate,score:actor===m?Infinity:actor===partner?100:ratio+(current?.12:0)+.08/(1+(serial-item.stamp)/80)})
+     }
+   }
+   if(pending&&!m&&![...seen].some(([a,s])=>s.key===pending.key&&proximity(a)>.10))pending.controller.abort()
+   ranked.sort((a,b)=>b.score-a.score)
+   const use=new Map(), pinned=new Set()
+   let budget=(fish?[400000,950000,1600000]:[710000,3200000,4800000])[level]
+   for(const {actor,candidate} of ranked){
+     if(candidate.triangles>budget&&actor!==m)continue
+     use.set(actor,candidate);pinned.add(candidate)
+     budget-=candidate.triangles
+     candidate.last=serial
+   }
+   for(const [actor,entry] of active)if(!use.has(actor)){
+     swap(actor,null);active.delete(actor)
+   }
+   for(const [actor,entry] of use)if(active.get(actor)!==entry){
+     swap(actor,entry.g);active.set(actor,entry)
+   }
+   // Account for shared fin buffers only once. Evict only detached meshes.
+   const limit=(fish?[14,30,46]:[34,104,154])[level]*1048576
+   let size=0
+   for(const entry of cache.values())size+=entry.size
+   if(size>limit)for(const [k,entry] of [...cache].sort((a,b)=>a[1].last-b[1].last)){
+     if(pinned.has(entry))continue
+     cache.delete(k);destroy(entry.g);size-=entry.size
+     if(size<=limit)break
+   }
+ }
+}
+window.attachReefStudy=function(animals,camera){
+ const T=THREE, low=new WeakMap()
+ function apply(actor,g){
+   if(g&&!low.has(actor))low.set(actor,actor.geometry)
+   actor.geometry=g||low.get(actor)
+   if(actor.children[0]&&actor.geometry.userData.membrane)actor.children[0].geometry=actor.geometry.userData.membrane
+   actor.userData.inspectionDetail=!!g
+   if(!g)low.delete(actor)
+ }
+ async function load(actor,id,signal){
+     const {g,meta,fish}=await getReefDetail(id,signal)
      const span=id==='03'?[.1]:window.reefMeshes[id].span
      if(Math.abs(span[0]/meta.extent[0]-1)>.16)throw Error('Check the Blender export scale')
      g.deleteAttribute('illum');g.deleteAttribute('pigment')
@@ -44,26 +120,20 @@ window.attachReefStudy=function(animals){
      g.userData.membrane=rim
      }
      g.userData.master=meta.sha256
-     if(cache.size>=3){
-       const first=cache.keys().next().value
-       const old=cache.get(first)
-       cache.delete(first);old.userData.membrane?.dispose();old.dispose()
-     }
-     cache.set(id,g)
-     apply(actor,g)
-   }).catch(e=>{if(e.name!=='AbortError')console.warn('Keeping base fish',id,e.message)})
+     return g
  }
- return function(index){
-   const actor=animals.find(a=>a.userData.fishIndex===index&&['02','03','07','09','10','14','18','19','26','27','28'].includes(a.userData.reefId))
-   choose(actor||null)
+ const update=detailPool(camera,true,load,apply)
+ const byIndex=new Map(animals.filter(a=>['02','03','07','09','10','14','18','19','26','27','28'].includes(a.userData.reefId)).map(a=>[a.userData.fishIndex,a]))
+ const cleaner=animals.find(a=>a.userData.reefId==='18')
+ const client=animals.find(a=>a.userData.reefId==='19')
+ return function(index,level,station){
+   const actor=byIndex.get(index)||(station?cleaner:null)
+   update(actor,actor?.userData.reefId,level,station?(actor===client?cleaner:client):null)
  }
 }
-
-// A single inspection mesh in memory, detached on release. Keep the original
-// actor, habitat data, animation uniforms, picker and material response.
 window.attachHabitatStudy=function(garden,camera,renderer,pores,prepareSubject){
  const T=THREE, supported=['04','05','06','08','11','12','15','16','17','20','21','22','23','24','25','29','30']
- let target=null,abort,stored,compact=false
+ let target=null
  const patchLoads=new Map()
  const table=garden.sites['11'],bearing=new T.Vector3(),ahead=new T.Vector3()
  // Distances in metres. No downloads on the starting view or for a table
@@ -92,7 +162,7 @@ window.attachHabitatStudy=function(garden,camera,renderer,pores,prepareSubject){
  function refreshShadow(m){
    // The garden caches shadows. Update once so the perforations in the
    // visible plate and the light reaching the substrate agree.
-   if((m===table||m.userData.reefId==='12')&&renderer?.shadowMap)renderer.shadowMap.needsUpdate=true
+   if(m.castShadow&&renderer?.shadowMap)renderer.shadowMap.needsUpdate=true
  }
  // The Light tier needs actual tentacles only when a student asks for
  // Polyps. The optional asset preserves the observed rim at full density
@@ -122,18 +192,6 @@ window.attachHabitatStudy=function(garden,camera,renderer,pores,prepareSubject){
    g.setIndex(new T.BufferAttribute(new Uint32Array(buf,n*20),1))
    g.computeBoundingSphere()
    return {g}
- }
- function restore(){
-   abort?.abort()
-   if(stored){
-     const {m,geometry,material,visible,saddle}=stored
-     m.geometry.dispose();m.material.dispose()
-     m.geometry=geometry;m.material=material
-     if(saddle)m.remove(saddle)
-     m.children.forEach((c,k)=>c.visible=visible[k]??true)
-     m.userData.inspectionDetail=false;stored=null
-     refreshShadow(m)
-   }
  }
  function tableSkin(s,m){
    // Reuse the existing mipmapped Acropora pore texture. Project it in
@@ -266,39 +324,15 @@ window.attachHabitatStudy=function(garden,camera,renderer,pores,prepareSubject){
      transformed.xy+=.001*softPart*(ripple+surge*7.);
      transformed.z-=.0016*softPart*(shadow+retreat);`
  }
- return function(id,level,swimming,polypView,observed){
-   let colony=id==='12'?observed||garden.sites['12']:id==='13'?garden.station.grove:id==='14'&&level>0?garden.station.shelter:null
-   if(!id&&swimming&&level>0)colony=nearColony()
-   if(colony)id='12'
-   if(!id&&swimming&&level>0&&nearTable())id='11'
-   const coral=id==='11'||id==='12'
-   const patch=coral&&level===0&&!!polypView
-   if(coral&&level===0&&!patch)id=null
-   const want=supported.includes(id)?colony||garden.sites[id]||garden.animals.find(m=>m.userData.reefId===id):null
-   if(want===target&&patch===compact)return
-   restore();target=null;compact=patch
-   if(!want)return
-   const m=want,meta=window.reefMasters[id]
-   if(!meta||(!patch&&level===0&&meta.triangles>650000))return
-   target=want
-   abort=new AbortController()
-   const token=abort
-   const detail=patch?lightPatch(meta,token.signal):getReefDetail(id,token.signal)
-   detail.then(async ({g})=>{
-     if(token.signal.aborted||target!==m){g.dispose();return}
-     const base=window.reefMeshes[id]
-     const offset=base.lo.map((v,k)=>v-meta.low[k])
-     if(id==='12'){
-       // Pure translation preserves normals and radius. Recomputing both
-       // for every vertex blocks the camera while the habitat swaps in.
-       const p=g.attributes.position.array,[x,y,z]=offset
-       for(let j=0;j<p.length;j+=3){p[j]+=x;p[j+1]+=y;p[j+2]+=z}
-       g.attributes.position.needsUpdate=true
-       g.boundingSphere.center.add(new T.Vector3(x,y,z))
-     }else g.translate(...offset)
-     g.userData.master=meta.sha256+(patch?'-patch':'')
+ // Both resolutions share a material, a rest frame and live current/animal inputs.
+ const originals=new WeakMap()
+ for(const m of garden.meshes){
+     const id=m.userData.reefId
+     if(!supported.includes(id)||!m.geometry.attributes.pigment)continue
+     const coral=id==='11'||id==='12'
+     originals.set(m,m.geometry)
      const old=m.material,mat=old.clone()
-     mat.customProgramCacheKey=()=>id+'-discovery'
+     mat.customProgramCacheKey=()=>id+'-discovery'+(m.userData.crownPalette?'Tint':'')
      mat.onBeforeCompile=s=>{
        old.onBeforeCompile(s)
        const i=s.vertexShader.indexOf('vec3 q=position/len;'),j=s.vertexShader.indexOf('habitat=(modelMatrix',i)
@@ -308,25 +342,60 @@ window.attachHabitatStudy=function(garden,camera,renderer,pores,prepareSubject){
          (coral?'uniform vec2 tableFlow; varying vec2 tissueLight;':'')+'attribute vec4 pigment; attribute vec4 illum; varying vec3 form;\n'+s.vertexShader.slice(0,i)+
          'vec3 q=position/len;form=pigment.rgb*'+(coral?'(.59+.31*illum.x+.19*illum.y);':'(.76+.156*illum.x+.145*illum.y);')+(id==='08'?'form*=1.16;':'')+
          response(id)+s.vertexShader.slice(j)
+       if(m.userData.crownPalette){
+         s.uniforms.crownPalette={value:m.userData.crownPalette}
+         s.vertexShader='uniform vec3 crownPalette[4];\n'+s.vertexShader.replace('float fan=smoothstep',`
+           float tint=clamp((pigment.g-.1)*3.25,0.,2.999);
+           int band=int(tint);
+           form=mix(form,mix(crownPalette[band],crownPalette[band+1],fract(tint)),smoothstep(.04,.23,w));
+           float fan=smoothstep`)
+       }
        s.fragmentShader='varying vec3 form;\n'+s.fragmentShader.replace('diffuseColor.rgb=pow(diffuseColor.rgb,','diffuseColor.rgb=pow(form,')
      }
-     if(id==='12'&&prepareSubject){
-       const preview=new T.Mesh(g,mat)
-       preview.receiveShadow=m.receiveShadow
-       try{await prepareSubject(preview)}
-       catch(e){console.warn('Coral will compile on first draw',e)}
-       if(token.signal.aborted||target!==m){g.dispose();mat.dispose();return}
-     }
-     stored={m,geometry:m.geometry,material:old,visible:m.children.map(c=>c.visible)}
-     m.children.forEach(c=>c.visible=false)
      if(m.userData.saddle){
-       const perch=stored.saddle=new T.Mesh(m.userData.saddle,old)
+       const perch=new T.Mesh(m.userData.saddle,old)
        perch.castShadow=perch.receiveShadow=true
        perch.userData.reefId='12'
        m.add(perch)
      }
-     m.geometry=g;m.material=mat;m.userData.inspectionDetail=true
-     refreshShadow(m)
-   }).catch(e=>{if(e.name!=='AbortError')console.warn('Keeping base habitat',id,e.message)})
+     m.material=mat
+ }
+ function apply(m,g){
+   m.geometry=g||originals.get(m)
+   m.userData.inspectionDetail=!!g
+   refreshShadow(m)
+ }
+ async function load(m,key,signal){
+   const id=m.userData.reefId,meta=window.reefMasters[id],patch=key.endsWith('-patch')
+   const {g}=await (patch?lightPatch(meta,signal):getReefDetail(id,signal))
+   if(signal.aborted)return g
+   const base=window.reefMeshes[id]
+   // Translation only. Avoid scanning normals and rebuilding large bounds.
+   const offset=base.lo.map((v,k)=>v-meta.low[k])
+   const p=g.attributes.position.array,[x,y,z]=offset
+   if(x||y||z){
+     for(let j=0;j<p.length;j+=3){p[j]+=x;p[j+1]+=y;p[j+2]+=z}
+     g.boundingSphere.center.add(new T.Vector3(x,y,z))
+   }
+   g.userData.master=meta.sha256+(patch?'-patch':'')
+   if(id==='12'&&prepareSubject){
+     const preview=new T.Mesh(g,m.material)
+     preview.receiveShadow=m.receiveShadow
+     try{await prepareSubject(preview)}
+     catch(e){console.warn('Coral will compile on first draw',e)}
+   }
+   return g
+ }
+ const update=detailPool(camera,false,load,apply)
+ return function(id,level,swimming,polypView,observed){
+   let colony=id==='12'?observed||garden.sites['12']:id==='13'?garden.station.grove:id==='14'&&level>0?garden.station.shelter:null
+   if(!id&&swimming&&level>0)colony=nearColony()
+   if(colony)id='12'
+   if(!id&&swimming&&level>0&&nearTable())id='11'
+   const patch=(id==='11'||id==='12')&&level===0&&!!polypView
+   const meta=window.reefMasters?.[id]
+   const want=colony||(observed?.userData.reefId===id?observed:null)||garden.sites[id]||garden.animals.find(m=>m.userData.reefId===id)
+   target=meta&&want&&originals.has(want)&&(level>0||patch||meta.triangles<=650000)?want:null
+   update(target,patch?id+'-patch':id,level)
  }
 }

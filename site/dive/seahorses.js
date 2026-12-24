@@ -428,7 +428,8 @@ window.createSeahorses=function({THREE:T,scene,camera,reef,school,notify}){
       root.visible=visible
       if(!visible)return
       if(!lod[0])load(false)
-      const high=level>0&&(following||dist<length*3.5)
+      const nearby=dist/Math.max(1,camera.zoom)<length*(f.detail==='full'?10:7)
+      const high=following||dist<length*3.5||!!lod[1]&&nearby
       if(high&&!lod[1])load(true)
       const k=high&&lod[1]?1:lod[0]?0:1
       f.detail=lod[k]?(k?'full':'low'):'loading'
