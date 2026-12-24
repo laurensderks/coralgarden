@@ -1,4 +1,4 @@
-/* A pair of illustrated reef fish during the small gap before the first WebGL frame.
+/* A pair of illustrated reef fish greet and chase while the dive starts.
    All artwork is inline so it can swim before Three or the model files arrive. */
 ;(()=>{
  'use strict'
@@ -22,6 +22,7 @@
  main.inert=true
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  let closed=false,started=false,failed=false,loaded=0
+ let reefReady=false,chaseSeen=false
  const slow=setTimeout(()=>{if(!closed&&!failed)links.hidden=false},18000)
  function record(event){
    if(!started&&event.target instanceof HTMLScriptElement&&event.target.hasAttribute('defer')){
@@ -51,10 +52,18 @@
  }
  function finish(){
    if(closed||failed)return
+   reefReady=true
+   clearTimeout(slow)
+   links.hidden=true
+   fill.style.transform='scaleX(1)'
+   status.textContent='Reef ready'
+   reveal()
+ }
+ function reveal(){
+   if(closed||failed||!reefReady||!chaseSeen)return
    closed=true
    detach()
    main.inert=false
-   fill.style.transform='scaleX(1)'
    root.setAttribute('aria-hidden','true')
    root.classList.add('leaving')
    setTimeout(()=>root.remove(),reduced.matches?0:460)
@@ -252,6 +261,13 @@
        el.querySelector('.face').animate(tr.face,time)
        el.querySelector('.tail').animate({transform:tr.tail},time)
        el.querySelector('.fin').animate({transform:tr.fin},time)
+     }
+     // The second nose-to-nose greeting completes one chase. Use the fish's
+     // animation timeline so loading and the chase run concurrently.
+     if(!chaseSeen){
+       const complete=()=>{chaseSeen=true;reveal()}
+       if(!clock)complete()
+       else sport.animate([],1000*(greetings[1]??t)).onfinish=complete
      }
      // A little air between the two noses marks the moment the chase changes hands.
      if(clock)for(const meet of greetings){

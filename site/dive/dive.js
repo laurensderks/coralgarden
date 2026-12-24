@@ -511,7 +511,7 @@ function initialise(){
  $('reduce').onchange()
  const motionKeys=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','KeyE','KeyQ','KeyI','KeyJ','KeyK','KeyL','ShiftLeft','ShiftRight']
  addEventListener('keydown',event=>{
-   if(panel.open||event.metaKey||event.ctrlKey||event.altKey)return
+   if($('world').inert||panel.open||event.metaKey||event.ctrlKey||event.altKey)return
    if(event.code==='KeyJ'&&!macro.active&&garden.allFish[diver.index]?.id==='50'){
      event.preventDefault()
      if(!event.repeat)$('cueAir').click()
