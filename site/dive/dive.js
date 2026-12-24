@@ -18,13 +18,25 @@ const paths={
 function icon(el,k){el.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" stroke="currentColor" stroke-width="'+(k==='pause'?3:1.8)+'" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'}
 document.querySelectorAll('[data-icon]').forEach(i=>icon(i,i.dataset.icon))
 function failure(e){
+ window.reefArrival?.fail()
  console.error(e)
  $('waiting').hidden=false
  $('waiting').innerHTML='The live 3D view could not start here. <a href="reef-guide.html">Watch the film and inspect the reef</a>.'
  $('bottom').hidden=true
  $('world').classList.remove('pads')
 }
-try{initialise()}catch(e){failure(e)}
+function startDive(){
+ try{initialise()}catch(e){failure(e)}
+}
+// Give the illustration one paint before constructing the scene on a warm cache.
+// The timeout also covers background tabs where animation frames are suspended.
+if(window.reefArrival&&!window.reefArrival.begin())return
+if(window.reefArrival&&!document.hidden){
+ let pending=true
+ const start=()=>{if(pending){pending=false;startDive()}}
+ requestAnimationFrame(()=>requestAnimationFrame(start))
+ setTimeout(start,90)
+}else startDive()
 function initialise(){
  const T=THREE,V=T.Vector3
  const context=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'})
@@ -738,7 +750,10 @@ function initialise(){
    updateCloseFish?.(macro.active?-1:selected>=0?selected:diver.index)
    ocean.update(simulated,time,camera,level)
    renderView(scene,camera,macro,level,diver)
-   if(!frames++)$('waiting').hidden=true
+   if(!frames++){
+     $('waiting').hidden=true
+     window.reefArrival?.finish()
+   }
    requestAnimationFrame(draw)
  }
  // Opt-in read-only inspection aids for local QA.

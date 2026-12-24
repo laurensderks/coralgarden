@@ -149,3 +149,51 @@ nav{width:100%;justify-content:space-around;padding:5px;gap:0}nav button{flex-di
  #subject button{min-width:32px;padding-inline:7px}
 }
 @media(max-height:550px){#world #animalTools{top:58px}}
+
+/* First paint. The two fish and the reef scenery need no model or texture downloads. */
+#arrival{
+ position:fixed;inset:0;z-index:20;overflow:hidden;display:grid;place-items:center;
+ background:
+ radial-gradient(ellipse 42% 30% at 48% -7%,#9ff8e8aa,transparent 98%),
+ radial-gradient(ellipse 72% 67% at 50% 33%,#0d8294a3,transparent 91%),
+ linear-gradient(170deg,#126c80 0%,#063b52 42%,#032434 72%,#011220 100%);
+ color:#f6ffff;text-align:center;isolation:isolate;user-select:none;touch-action:none
+}
+#arrival::before,#arrival::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1}
+#arrival::before{
+ background:linear-gradient(114deg,transparent 16%,#b5fff113 21%,transparent 22%,transparent 25%,#cafff621 28%,transparent 34%,#b2fdf71c 37%,transparent 39%,transparent 44%,#caffee17 45%,transparent 48%,#aefff20b 53%,transparent 59%),
+ linear-gradient(78deg,transparent 51%,#c2fff417 54%,transparent 57%,#94effb0e 61%,transparent 67%,#defafa14 68%,transparent 72%);
+ mask-image:linear-gradient(#000 0%,transparent 83%)}
+#arrival::after{background:radial-gradient(ellipse 75% 95% at 50% 34%,transparent 40%,#00152391 100%)}
+#arrival .water,#arrival .garden-edge{position:absolute;inset:0;height:100%;width:100%;pointer-events:none;z-index:-1}
+#arrival .garden-edge{height:auto;top:auto;max-height:42%;width:min(100%,2000px);margin:auto}
+#arrival .intro{width:100%;display:flex;flex-direction:column;align-items:center}
+#arrival .location{font:650 clamp(.62rem,1.55vw,.77rem)/1.25 "Segoe UI",system-ui,sans-serif;letter-spacing:.28em;text-transform:uppercase;color:#b1fbe6;display:flex;align-items:center;gap:1.3em}
+#arrival .location:before,#arrival .location:after{content:"";height:1px;width:clamp(26px,5vw,58px);background:#9cffe764}
+#arrival .dive-title{font:normal min(11vw,8svh,74px)/1.08 Georgia,serif;letter-spacing:-.04em;margin-top:.22em;text-shadow:0 4px 30px #001a3340}
+#arrival .race{position:relative;width:min(98vw,112svh,880px);aspect-ratio:800/254;margin:clamp(4px,1.7svh,24px) 0}
+#arrival .minnow{position:absolute;top:50%;left:37.5%;width:25%;aspect-ratio:5/3;margin-top:-7.5%}
+#arrival .minnow div,#arrival .minnow svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#arrival .greeting{position:absolute;top:48%;left:50%;width:1.23%;aspect-ratio:1;opacity:0;border:1px solid #dbfffcba;border-radius:50%;background:radial-gradient(circle at 28% 25%,#fff 0 11%,transparent 22%);box-shadow:inset 1px -2px 3px #7dffee66}
+#arrival .tail{transform-origin:29% 50%}
+#arrival .fin{transform-origin:59% 53%}
+#arrival .face{opacity:0}
+#arrival .track{width:clamp(175px,34vw,302px);height:3px;border-radius:10px;background:#9af7ff33;position:relative}
+#arrival .fill{position:absolute;inset:0;transform-origin:left;transform:scaleX(0);border-radius:10px;background:#a9ffe6;box-shadow:0 0 12px #7effec85;transition:transform .32s ease}
+#arrival .state{font-size:clamp(.86rem,1.65vw,1rem);font-weight:500;margin-top:16px;color:#ceeff0;letter-spacing:.018em}
+#arrival .fallback{margin-top:12px;display:flex;justify-content:center;gap:20px;flex-wrap:wrap}
+#arrival .fallback a{color:var(--mint);text-underline-offset:.25em}
+#arrival.leaving{pointer-events:none;opacity:0;transition:opacity .42s ease-out}
+@media (prefers-reduced-motion:reduce){#arrival .fill,#arrival.leaving{transition:none}}
+@media (max-width:560px) and (orientation:portrait){
+ #arrival .race{width:104vw;margin:3svh 0}
+ #arrival .dive-title{font-size:min(11vw,7.5svh)}
+ #arrival .garden-edge{width:166%;left:-33%;right:auto}
+}
+@media (max-height:460px){
+ #arrival .race{width:min(94vw,113svh);margin:0}
+ #arrival .state{margin-top:9px;font-size:13px}
+ #arrival .dive-title{font-size:min(8vw,10svh)}
+ #arrival .location{font-size:9px}
+ #arrival .fallback{margin-top:3px;font-size:13px}
+}
