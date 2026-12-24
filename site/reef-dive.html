@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en-AU">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Into the Current · Great Barrier Reef</title>
+<style>body{background:#042637;color:#cffdee;font:16px system-ui}a{color:inherit}</style>
+<script>
+const dive = new URL('reef-sand.html',location.href)
+dive.search=location.search
+dive.searchParams.set('garden','1')
+dive.hash=location.hash
+location.replace(dive.href)
+</script>
+<a href="reef-sand.html?garden=1">Open the full reef dive</a>
+</html>

@@ -1,0 +1,5 @@
+site/** -text
+*.mesh binary
+*.glb binary
+*.mp4 binary
+*.png binary

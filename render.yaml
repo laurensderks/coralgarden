@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: into-the-current-reef
+    runtime: static
+    buildCommand: node verify.mjs
+    staticPublishPath: ./site
+    headers:
+      - path: /*
+        name: X-Robots-Tag
+        value: "noindex, noarchive"
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin

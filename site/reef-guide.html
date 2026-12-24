@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en-AU">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Field guide · Into the Current</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#051b23;color:#ecf6f7;font:17px/1.55 system-ui,sans-serif}
+main,header{width:min(1130px,91%);margin:auto}
+header,.tools,.links{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px}
+header{padding:20px 0;border-bottom:1px solid #2e4b52}
+h1,h2,h3,header b{font:normal 1.5rem/1.08 Georgia,serif;margin:0}
+h1{font-size:clamp(2.4rem,5vw,4.6rem);letter-spacing:-.035em}
+h2{font-size:2.1rem}h3{font-size:1.6rem}
+a{color:#91ebd6;text-underline-offset:4px}
+.btn{display:inline-block;text-decoration:none;background:#93edd4;color:#00232d;padding:10px 20px;border-radius:30px;font-weight:650;font-size:1rem}
+.hero{display:grid;align-items:center;grid-template-columns:4fr 5fr;gap:5%;padding:52px 0}
+video{width:100%;border-radius:16px;background:#082a34;aspect-ratio:16/9;object-fit:contain}
+p{margin:14px 0;color:#c4d9df}
+em{color:#a8c8d1}small{font-size:.76rem;text-transform:uppercase;color:#93edd4;letter-spacing:.15em;display:block;margin-bottom:14px}
+input{min-width:min(290px,100%);background:#0d303b;padding:11px 18px;border:1px solid #54828d;border-radius:28px;font:inherit;color:inherit}
+input::placeholder{color:#c4d9df}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;padding:20px 0 48px}
+article{background:#0b2c36;padding:24px;border-radius:14px;display:flex;flex-direction:column;align-items:start}
+article p{flex:1}details{width:100%;margin:15px 0 0;border-top:1px solid #36505c;padding-top:12px;font-size:.94rem}
+summary{cursor:pointer}details a{display:block;margin-top:10px;overflow-wrap:anywhere}
+:focus-visible{outline:3px solid #ffda92;outline-offset:4px}.links{justify-content:start;font-size:.95rem}
+@media(max-width:800px){.hero{grid-template-columns:1fr;gap:22px;padding:30px 0}header b{font-size:1.2rem}input{width:100%}}
+</style>
+<header><b>Great Barrier Reef</b><a class="btn" href="reef-dive.html">Dive into the garden ↗</a></header>
+<main>
+<section class="hero">
+<div><small>Into the Current · Field guide</small><h1>Who lives between the branches?</h1>
+<p>Watch the striped fish near the cauliflower coral. Choose <strong>Shelter</strong> and follow one fish. Where does it go? Try again with another fish.</p>
+<a href="reef-dive.html?watch=12">Observe the colony →</a></div>
+<video aria-label="A silent introductory dive over the reef" controls playsinline preload="none" poster="Into the Current/Into the Current.png" src="Into the Current/Into the Current.mp4"></video>
+</section>
+<div class="tools"><h2>Choose an observation</h2><input type="search" id="search" placeholder="Search the field guide" aria-label="Search by common or scientific name"></div>
+<p>The garden brings several habitats together. The timing of animal responses is illustrative. The turtle’s wink is a playful extra.</p>
+<div class="links"><a href="reef-phase1.html">Sheltered garden</a><a href="reef-station.html">Cleaning station</a><a href="reef-sand.html">Sand flat</a></div>
+<div id="cards"></div>
+</main>
+<script src="dive/records.js"></script>
+<script src="dive/reef-life.js"></script>
+<script>
+const cards=document.querySelector('#cards'),search=document.querySelector('#search')
+function element(type,text,parent){const item=document.createElement(type);item.textContent=text;parent.append(item);return item}
+function show(){
+ const q=search.value.toLowerCase().trim()
+ cards.replaceChildren()
+ for(const r of reefRecords){
+   if(!(r.commonName+' '+r.scientificName).toLowerCase().includes(q))continue
+   const box=element('article','',cards)
+   element('small','Observation '+r.id,box)
+   element('h3',r.commonName,box)
+   element('em',r.scientificName,box)
+   element('p',r.inspector.question||r.inspector.lookFor,box)
+   const link=element('a','Observe in the garden →',box)
+   link.href='reef-dive.html?watch='+r.id
+   const notes=element('details','',box)
+   element('summary','Field notes and sources',notes)
+   element('p',r.inspector.fact,notes)
+   for(const source of r.inspector.references){
+     const a=element('a',source.title+' ↗',notes)
+     a.href=source.url;a.target='_blank';a.rel='noopener noreferrer'
+   }
+ }
+ if(!cards.children.length)element('p','No matching species. Try a shorter name.',cards)
+}
+search.oninput=show;show()
+</script>
+</html>

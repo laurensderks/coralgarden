@@ -1,0 +1,165 @@
+/* Shallow-water light and transport. The same wave field modulates the sand,
+   living tissue, limestone, and the view of the water overhead. */
+window.addWater=function(scene,school,reef,renderer){
+  const T=THREE, clock={value:0}, flow={value:0}
+  scene.background=new T.Color(0x075078)
+  scene.fog=new T.FogExp2(0x08639c,.398)
+  const ambient=new T.HemisphereLight(0xc8f8ff,0x66969f,1.88)
+  ambient.position.set(0,0,1)
+  const sun=new T.DirectionalLight(0xfff3da,3.72)
+  sun.position.set(1.65,-1.15,3.1)
+  sun.castShadow=true
+  Object.assign(sun.shadow.camera,{left:-1.55,right:1.55,top:1.55,bottom:-1.55,near:.05,far:7})
+  sun.shadow.mapSize.set(1536,1536)
+  sun.shadow.bias=-.00019
+  sun.shadow.normalBias=.0011
+  sun.shadow.camera.updateProjectionMatrix()
+  const back=new T.DirectionalLight(0x89ecff,1.14)
+  back.position.set(-.35,1,.48)
+  scene.add(ambient,sun,back)
+  renderer.shadowMap.enabled=true
+  renderer.shadowMap.type=T.PCFSoftShadowMap
+  renderer.shadowMap.autoUpdate=false
+  renderer.shadowMap.needsUpdate=true
+  const waves=`
+    uniform float seaTime;
+    uniform float tide;
+    float waveLight(vec2 p) {
+      p.x-=tide*.16;
+      float t=seaTime*.61;
+      vec2 q=p*18.;
+      q+=.91*sin(q.yx*1.19+vec2(t,-.6*t))+.68*cos(q*.94+vec2(-t,t*.71));
+      float a=sin(q.x*1.31+t)+sin(q.y-.8*t)+sin((q.y+q.x)*.82+t*.4);
+      return .032/(.032+a*a);
+    }`
+  const lighting=`    float strands(vec2 p){
+      float j=p.x*21.6+p.y*4.5;
+      float u=j+.31*cos(j*.61+p.y+seaTime*.24);
+      float l=.5+.22*cos(u)+.13*sin(u*2.7+seaTime*.3)+.10*sin(u*5.3+p.y)+.047*sin(u*11.2);
+      return max(0.,l*l);
+    }
+    vec3 waterLight(vec3 rd){
+      float h=clamp(rd.z*1.4+.32,0.,1.);
+      vec3 blue=mix(vec3(.0002,.014,.065),vec3(.001,.26,.524),h);
+      vec3 sun=normalize(vec3(.64,.77,1.));
+      float glow=max(0.,dot(rd,sun));
+      vec3 projected=rd-rd.z*sun/sun.z;
+      vec2 uv=projected.xy/max(.24,length(projected.xy));
+      float band=strands(uv+vec2(cameraPosition.x*.038,.033*cameraPosition.y));
+      blue+=vec3(.17,.47,.56)*band*pow(glow,1.55)*(.21+h);
+      blue+=vec3(.021,.22,.32)*pow(glow,4.)+vec3(.8,.95,.88)*pow(glow,68.);
+      vec2 wavesAt=cameraPosition.xy+(1.86-cameraPosition.z)*rd.xy/max(.06,rd.z);
+      blue+=smoothstep(.12,.72,rd.z)*(.025+.17*waveLight(wavesAt*.41))*vec3(.57,.94,1.);
+      return blue;
+    }`
+  const sky=new T.Mesh(new T.SphereGeometry(11,48,32),new T.ShaderMaterial({
+    side:T.BackSide,depthWrite:false,uniforms:{seaTime:clock,tide:flow},
+    vertexShader:`varying vec3 ray;
+      void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec3 ray;
+    ${waves}
+    ${lighting}
+    void main(){
+      gl_FragColor=vec4(waterLight(normalize(ray)),1.);
+      #include <colorspace_fragment>
+    }`
+  }))
+  sky.renderOrder=-10
+  scene.add(sky)
+  const floor=new T.PlaneGeometry(16,16,180,180),p=floor.attributes.position
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i)
+    p.setZ(i,-.26+.008*Math.cos(x*38+1.7*Math.sin(y*3.1))+.004*Math.sin(y*14+x*2.2))
+  }
+  floor.computeVertexNormals()
+  const bottom=new T.Mesh(floor,new T.MeshPhongMaterial({color:0xafa882,specular:0x12202a,shininess:6}))
+  bottom.receiveShadow=true;bottom.userData.reefId='rock'
+  scene.add(bottom)
+  const materials=new Set([bottom.material,...reef.corals.concat(reef.rocks).map(m=>m.material)])
+  for(const mat of materials){
+    mat.onBeforeCompile=shader=>{
+      const contact=mat===bottom.material&&reef.spill
+      if(contact){
+        const bodies=[contact.ray,contact.cuke,...contact.gobies]
+        shader.uniforms.bodies={value:bodies.map(f=>f.p)}
+        shader.uniforms.axes={value:bodies.map(f=>f.d)}
+      }
+      shader.uniforms.seaTime=clock
+      shader.uniforms.tide=flow
+      shader.vertexShader='varying vec3 marineP;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+        marineP=(modelMatrix*vec4(transformed,1.)).xyz;
+        #include <project_vertex>`)
+      shader.fragmentShader=(contact?'uniform vec3 bodies[4],axes[4];\n':'')+'varying vec3 marineP;\n'+waves+lighting+'\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        float a=waveLight(marineP.xy-vec2(.53,-.24)*marineP.z);
+        float b=waveLight(marineP.yx*.76-vec2(-.24,.53)*marineP.z);
+        vec3 albedo=diffuseColor.rgb;
+        ${contact?`
+         float substrate=length((marineP.xy-vec2(-.986,-.408))/vec2(.09,.084));
+         albedo*=.45+.55*smoothstep(.83,1.09,substrate);
+         for(int j=0;j<4;j++){
+           vec3 q=marineP-bodies[j];
+           float lift=max(0.,-q.z);
+           vec2 dir=normalize(axes[j].xy+vec2(.00001));
+           vec2 centre=q.xy-lift*vec2(.24,.18);
+           vec2 d=vec2(dot(dir,centre),dot(vec2(-dir.y,dir.x),centre));
+           vec2 radius=j==0?vec2(.112,.091):(j==1?vec2(.105,.021):vec2(.059,.016));
+           float l=length(d/(radius+.28*lift));
+           float shade=(1.-smoothstep(.47,1.27,l))*exp(-lift*7.);
+           if(j==0)shade=max(shade,.67*exp(-lift*21.)*(1.-smoothstep(.002,.009+.19*lift,abs(d.y)))*smoothstep(-.369,-.286,d.x)*(1.-smoothstep(-.13,-.068,d.x)));
+           albedo*=1.-.67*shade;
+         }
+        `:''}
+        float grain=fract(52.982*fract(dot(floor(marineP.xy*820.),vec2(.0671,.00584))));
+        diffuseColor.rgb=albedo*(.79+.27*grain+.72*a+.64*a*b+.23*b)*vec3(.85,1.,1.18);`)
+      .replace('#include <fog_fragment>',`
+        vec3 viewline=marineP-cameraPosition;
+        float f=1.-exp(-.146*dot(viewline,viewline));
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,linearToOutputTexel(vec4(waterLight(normalize(viewline)),1.)).rgb,f);`)
+    }
+  }
+  let seed=479
+  function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+  const N=930, total=school.food.length+N
+  const dust=new T.BufferGeometry(),xyz=new T.BufferAttribute(new Float32Array(total*3),3)
+  const sizes=new Float32Array(total)
+  const debris=Array.from({length:N},()=>new T.Vector3((rnd()-.5)*5,rnd()*4-1.55,rnd()*1.55-.24))
+  for(let i=0;i<total;i++)sizes[i]=i<school.food.length?1.14:.25+.8*rnd()
+  dust.setAttribute('position',xyz);dust.setAttribute('radius',new T.BufferAttribute(sizes,1))
+  const points=new T.Points(dust,new T.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    vertexShader:`attribute float radius;varying float alpha;
+      void main(){vec4 p=modelViewMatrix*vec4(position,1.);float d=-p.z;
+      gl_PointSize=clamp(radius*1.7/max(d,.2),1.,6.);
+      alpha=smoothstep(.14,.45,d)*(.84-smoothstep(.6,2.8,d)*.84)*radius;
+      gl_Position=projectionMatrix*p;}`,
+    fragmentShader:`varying float alpha;
+      void main(){float r=length(gl_PointCoord-.5);
+        gl_FragColor=vec4(.76,.96,1.,(1.-smoothstep(.04,.51,r))*alpha);}`
+  }))
+  points.frustumCulled=false
+  scene.add(points)
+  const water=new T.Vector3()
+  function update(dt,time,camera,level){
+    clock.value=time
+    flow.value+=dt*school.flowX
+    sky.position.copy(camera.position)
+    let idx=0
+    for(const p of school.food)xyz.setXYZ(idx++,p.x,p.y,p.z)
+    for(const p of debris){
+      if(dt){
+        p.addScaledVector(school.current(p,water),dt)
+        p.z-=.002*dt
+        if(p.x<-2.5)p.x+=5
+        if(p.x>2.5)p.x-=5
+        if(p.y>2.45)p.y-=4
+        if(p.y<-1.55)p.y+=4
+        if(p.z<-.25)p.z+=1.56
+      }
+      xyz.setXYZ(idx++,p.x,p.y,p.z)
+    }
+    xyz.needsUpdate=true
+    dust.setDrawRange(0,school.food.length+[235,560,N][level])
+  }
+  return {update,bottom}
+}

@@ -1,0 +1,32 @@
+# Into the Current · Coral Garden
+
+This repository contains the student edition of the Great Barrier Reef dive. It runs in a WebGL 2 browser. The 33 observations, two 3D study viewers and searchable field guide use the files inside `site`. The student copy omits the project brief, research boards, Blender scenes and Unreal projects. The thorny seahorse photo link goes to Fishes of Australia. The turtle uses the same model as the offline dive, served as a binary GLB.
+
+## Publish with GitHub Desktop and Render
+
+1. Open GitHub Desktop. Choose **File → Add local repository**. Select this folder, **Coral-Garden**, which contains `render.yaml`. Check that the title shows Coral-Garden.
+2. Click **Publish repository**. Keep **Keep this code private** ticked. Sign in to GitHub if prompted. The upload contains several files larger than GitHub’s browser upload limit. [GitHub Desktop instructions](https://docs.github.com/en/desktop/adding-and-cloning-repositories/adding-an-existing-project-to-github-using-github-desktop).
+3. In the [Render Dashboard](https://dashboard.render.com/), choose **New → Blueprint** and connect the new GitHub repository. Give Render access to that repository. Select the branch containing `render.yaml`, keep the default Blueprint path and give the Blueprint a name.
+4. Confirm that Render lists one static site called **into-the-current-reef**. Click **Deploy Blueprint**. When it is live, open the assigned HTTPS address on a school laptop. [Render guide](https://render.com/docs/infrastructure-as-code).
+5. Check **Explore**, **Field guide**, **Shelter**, **Polyps** and **Follow**. Share the site address with the class once it works on the school network. The website is public, including the downloadable browser assets. A private GitHub repository keeps the repository private. The search indexing hint provides no access control.
+
+The manual equivalent in Render is **New → Static Site**, build command `node verify.mjs`, publish directory `site`, with the root directory left blank. Choose just one deployment method. The verification step checks file names, links and checksums. No server process, database or API key is needed.
+
+## Lesson links
+
+Append the following paths to your site address.
+
+| Destination | Path |
+| --- | --- |
+| Garden | `/` |
+| Searchable field guide and introductory video | `/reef-guide.html` |
+| Cauliflower coral | `/?watch=12` |
+| Green turtle | `/?watch=50` |
+| Pygmy seahorse | `/?watch=51` |
+| Thorny seahorse | `/?watch=52` |
+
+## Operating notes
+
+The local HTTP check requested around 91 MB for a first visit before CDN compression, including the turtle. Additional models load as needed. Check the [Render usage dashboard](https://dashboard.render.com/) after a small trial. Actual network transfer depends on caching, compression and the students' choices. Keep an eye on the workspace bandwidth allowance.
+
+Run `node verify.mjs` before each release. For local viewing serve `site` over HTTP. In the original project the separate export script regenerates the student edition and checksums. Review the changes in GitHub Desktop before pushing a new version. Render normally redeploys from the connected branch after a push.

@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Into the Current · Great Barrier Reef dive</title>
+<link rel="stylesheet" href="dive/dive.css">
+<style>
+#questionBox:not([hidden]){display:flex;align-items:center;gap:8px;z-index:2}
+#questionBox button{display:inline-flex;align-items:center;white-space:nowrap;min-height:30px}
+#questionBox #dismissQuestion {min-width:28px;justify-content:center;font-size:19px}
+#world:has(#questionBox:not([hidden])) #tip{visibility:hidden}
+@media(max-width:650px){#questionBox{font-size:13px!important;gap:3px!important;top:74px!important}}
+</style></head>
+<body class="station">
+<main id="world">
+<canvas id="ocean" tabindex="0" aria-label="Live 3D reef. Click and drag to look. Scroll with two fingers to swim or move sideways. Pinch to change distance. Alternatively, swim using WASD or the arrow keys. Q descends and E rises. Select a fish to inspect or follow."></canvas>
+<div class="vignette"></div>
+<header>
+<div class="identity">
+<svg viewBox="0 0 44 44" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.65"><circle cx="22" cy="22" r="20.5"/><path d="M7 22q5-6 10-1t10 0 10 0M10 28q4-4 8-1t9 0 7-1M16 15a6 6 0 0 1 12 0"/></svg>
+<div><div class="region">Great Barrier Reef · 33 models</div><h1>Into the Current</h1></div>
+</div>
+<div class="actions">
+<button id="explore" class="glass" title="Find reef life"><i data-icon="lens"></i><span>Explore</span></button>
+<a class="glass" href="reef-guide.html" title="Film and field guide"><i data-icon="guide"></i><span>Field guide</span></a>
+<button class="glass" id="settings" aria-label="Dive settings" title="Dive settings"><i data-icon="sliders"></i></button>
+<button class="glass" id="help" aria-label="Camera controls" title="Camera controls"><i data-icon="help"></i><span>Controls</span></button>
+</div>
+</header>
+<div id="waiting" class="glass" role="status">Preparing the reef…</div>
+<div id="animalTools" class="glass" role="group" hidden aria-label="Observation controls"></div>
+<aside id="card" hidden aria-label="Field Inspector">
+<div class="sectionHead"><span class="caps">Field Inspector</span><button id="closeCard" aria-label="Close Inspector"><i data-icon="x"></i></button></div>
+<div id="details"></div>
+<button id="track" class="solid">Follow this fish</button>
+<div id="references"></div>
+</aside>
+<div id="questionBox" hidden class="glass" style="position:absolute;top:clamp(76px,12vh,105px);left:50%;transform:translateX(-50%);width:max-content;padding:4px 12px;border-radius:16px;max-width:min(94vw,690px);font-size:14px;text-align:center"><span id="question"></span> <button id="notesNow" style="font-size:13px;color:var(--mint);padding:6px">Field notes ↗</button><button id="dismissQuestion" aria-label="Hide question" style="padding:6px">×</button></div>
+<div id="bottom">
+<div id="notice" role="status" aria-live="polite"></div>
+<div id="findAnimals" class="glass" role="group" aria-label="Follow a reef animal">
+<button data-follow="50" title="Follow the green turtle (7)" aria-keyshortcuts="7">Green turtle</button><button data-follow="51" title="Follow the pygmy seahorse (8)" aria-keyshortcuts="8">Pygmy seahorse</button><button data-follow="52" title="Follow the thorny seahorse (9)" aria-keyshortcuts="9">Thorny seahorse</button>
+</div>
+<div id="subject" class="glass" hidden><button id="prev" aria-label="Previous fish"><i data-icon="left"></i></button><button id="who" aria-label="Inspect followed fish"></button><button id="next" aria-label="Next fish"><i data-icon="right"></i></button><button id="release" aria-label="Stop following"><i data-icon="x"></i></button></div>
+<div id="tip">Drag to look around &nbsp; · &nbsp; Select a fish or coral to inspect</div>
+<nav class="glass" aria-label="Camera and playback">
+<button id="swim" aria-pressed="true" title="Swim freely"><i data-icon="swim"></i>Swim</button>
+<button id="drift" aria-pressed="false" title="Drift with the current"><i data-icon="waves"></i>Drift</button>
+<button id="follow" aria-pressed="false" title="Follow an animal"><i data-icon="fish"></i>Follow</button>
+<button id="inspectTip" title="Inspect the central coral up close" aria-pressed="false"><i data-icon="lens"></i><span>Close-up</span></button>
+<button id="showPolyp" title="Look at exposed polyps" hidden><i data-icon="lens"></i><span>Polyps</span></button>
+<button id="zoomOut" title="Zoom out" hidden><i data-icon="smaller"></i>Out</button>
+<button id="zoomIn" title="Zoom in" hidden><i data-icon="larger"></i>In</button>
+<div class="rule"></div>
+<button id="pause" aria-pressed="false" title="Pause reef life"><i data-icon="pause"></i><span>Pause</span></button>
+<button id="home" title="Return to the starting view"><i data-icon="home"></i>Home</button>
+</nav>
+</div>
+<div id="pad" class="controlPad" aria-label="Swim controls">
+<button data-key="KeyW" aria-label="Swim forward"><i data-icon="up"></i></button>
+<button data-key="KeyA" aria-label="Swim left"><i data-icon="left"></i></button>
+<button data-key="KeyS" aria-label="Swim back"><i data-icon="down"></i></button>
+<button data-key="KeyD" aria-label="Swim right"><i data-icon="right"></i></button>
+</div>
+<div id="depth" class="controlPad"><button data-key="KeyE" aria-label="Rise"><i data-icon="up"></i>Rise</button><button data-key="KeyQ" aria-label="Dive deeper"><i data-icon="down"></i>Dive</button></div>
+</main>
+<dialog id="panel">
+<div class="sectionHead"><span class="caps">Live 3D study</span><button id="closePanel" aria-label="Close"><i data-icon="x"></i></button></div>
+<div id="directory" hidden>
+<h2>Find reef life</h2>
+<p>Choose a resident to see it in the water. Open its name to inspect it again.</p>
+<button id="sandView">Watch the sand <small>Look for feeding</small></button><button id="stationView">Watch the station <small>See both fish</small></button><label style="display:flex;align-items:center;gap:8px;margin:15px 0 8px;font-size:.95rem"><input type="checkbox" id="lookFirst" style="width:18px;height:18px;accent-color:#7ee2cb">Watch first with the Inspector closed</label><div id="encounters"></div>
+<a class="nextGarden" href="reef-station.html">The cleaning station <span>Phase 2 →</span></a>
+<a class="nextGarden" href="reef-phase1.html">Sheltered garden <span>Phase 1 →</span></a>
+</div>
+<div id="guidePanel">
+<h2>Explore like a diver</h2>
+<dl>
+<dt>Explore</dt><dd>Find a resident by name. Drag to look around it and scroll to change distance. Select the name above the controls to read its field notes.</dd>
+<dt>Three new observations</dt><dd>Follow the turtle to its feeding patch. Try reversing the flow while watching a seahorse’s tail grip. On the thorny seahorse, choose Change perch and watch where the tail touches down first.</dd>
+<dt>Table coral · 11</dt><dd>Choose the table coral and close the Inspector. Try Below to trace sunlight through a gap. Switch to Polyps and choose Reverse flow. Which parts move, and which stay still?</dd>
+<dt>About this reef</dt><dd>This teaching scene brings habitats from different depths together. The two seahorses normally live on deeper slopes. Swim speeds and the timing of behaviours are illustrative.</dd>
+<dt>Windows and Mac trackpads</dt><dd>Point at the water. Click and drag to look. Scroll with two fingers up or down to swim forwards or backwards, or sideways to slide. Spread two fingers to get closer and pinch to move away.</dd>
+<dt>Look around</dt><dd>Drag the water or use I J K L. A mouse wheel also moves you closer or farther away.</dd>
+<dt>Swim</dt><dd>Use the arrows or W A S D. Press E to rise and Q to dive. On a touch screen, hold the direction buttons.</dd>
+<dt>Drift</dt><dd>Let the current carry you. Look at the branches to see how far you move. Choose Swim to stop drifting.</dd>
+<dt>Follow a fish</dt><dd>Click or tap a fish, then choose Follow. Drag or scroll sideways to orbit. Pinch or scroll vertically to change distance. The chevrons switch fish.</dd>
+<dt>Coral close-up</dt><dd>Choose Close-up or click a branch and use the Inspector. The detailed specimen is the central colony. Drag or use I J K L to turn. Scroll, pinch or press + and − to zoom. Choose Polyps to find a patch with exposed tentacles. Choose Tips to return to the pair of growing branches. Choose Back to dive or press Escape to return.</dd>
+<dt>Quick follow</dt><dd>Press 7 for the green turtle, 8 for Bargibant’s pygmy seahorse or 9 for the thorny seahorse. Choose Face to see the eyes or Tail grip to watch a seahorse hold on.</dd>
+<dt>Green turtle</dt><dd>When following the turtle, press J or choose Surface for air. Drag to look around while watching its nostrils. The time between breaths is shortened for this observation.</dd>
+<dt>Observe</dt><dd>Space pauses life while you move. Escape releases the camera. Home brings you back to the starting view.</dd>
+</dl>
+<label class="check"><input type="checkbox" id="showPad"> Show direction buttons, including Rise and Dive</label>
+<button class="solid done">Back to the reef</button>
+</div>
+<div id="settingsPanel" hidden>
+<h2>Dive settings</h2>
+<button class="instructions" type="button" id="showHelp">Camera and trackpad controls</button>
+<label for="choose">Choose an animal to follow</label>
+<div class="selection"><select id="choose"></select><button class="solid" id="chooseGo">Follow</button></div>
+<label for="current">Water current</label>
+<select id="current"><option value="-.082">Flow left</option><option value="0">Gentle eddies</option><option value=".10">Flow right</option></select>
+<p>Change the current and watch which fish turns first.</p>
+<label for="quality">Picture quality</label>
+<select id="quality"><option value="auto">Auto</option><option value="0">Light</option><option value="1">Balanced</option><option value="2">High</option></select>
+<label class="check"><input type="checkbox" id="reduce"> Reduce camera motion</label>
+<p>Movement and current speeds are illustrative. The school reacts to the water and nearby life. The camera observes without disturbing them.</p>
+<button class="solid done">Back to the reef</button>
+</div>
+</dialog>
+<noscript><a href="reef-guide.html">JavaScript is needed for the live dive. Return to the guide.</a></noscript>
+<script src="dive/three.js"></script>
+<script src="dive/records.js"></script>
+<script src="dive/reef-data.js"></script>
+<script src="dive/reef.js"></script>
+<script src="dive/surround.js"></script>
+<script src="dive/fish-data.js"></script>
+<script src="dive/fish.js"></script>
+<script src="dive/school.js"></script>
+<script src="dive/water.js"></script>
+<script src="dive/diver.js"></script>
+<script src="dive/cups.js"></script>
+<script src="dive/cup-detail.js"></script>
+<script src="dive/branch-data.js"></script>
+<script src="dive/branch-detail.js"></script>
+<script src="dive/polyp-detail.js"></script>
+<script src="dive/macro-camera.js"></script>
+<script src="dive/canopy-data.js"></script>
+<script src="dive/colony-layout.js"></script>
+<script src="dive/shoot.js"></script>
+<script src="dive/tissue.js"></script>
+<script src="dive/macro-light.js"></script>
+<script src="dive/macro-lens.js"></script>
+<script src="dive/phase1-data.js"></script>
+<script src="dive/residents.js"></script>
+<script src="dive/garden.js"></script>
+<script src="dive/phase2-data.js"></script>
+<script src="dive/station.js"></script>
+<script src="dive/crown-detail.js"></script>
+<script src="dive/station-detail.js"></script>
+<script src="dive/phase3-data.js"></script>
+<script src="dive/sand.js"></script>
+<script src="unreal-reef/Trio/Study/decoder.js"></script>
+<script src="unreal-reef/Trio/Study/manifest.js"></script>
+<script src="unreal-reef/Discovery/Study/manifest.js"></script>
+<script src="unreal-reef/Discovery/Study/load.js"></script>
+<script src="unreal-reef/Discovery/observations.js"></script>
+<script src="dive/nearby.js"></script>
+<script src="Sketchfab%20review/viewer-data/three.js"></script>
+<script src="blender-test/pygmy51/orbit/motion.js"></script>
+<script src="blender-test/pygmy51/orbit/look.js"></script>
+<script src="dive/reef-life.js"></script>
+<script src="dive/turtle.js"></script>
+<script src="dive/seahorses.js"></script>
+<script src="dive/dive.js"></script>
+</body>
+</html>

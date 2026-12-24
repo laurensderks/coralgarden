@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en-AU">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Living detail · Great Barrier Reef</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#031c25;color:#edf9fa;font:15px/1.45 'Segoe UI',system-ui,sans-serif;overflow:hidden}
+#pool{position:fixed;inset:0;background:radial-gradient(ellipse at 54% -8%,#226479,#0b3948 47%,#041c2a 85%,#03151c)}
+body.day #pool{background:radial-gradient(ellipse at 48% 18%,#577e86,#143744 72%,#051927)}
+canvas{width:100%;height:100%;display:block;cursor:grab;touch-action:none}canvas:active{cursor:grabbing}
+header,footer{position:fixed;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;padding:clamp(14px,2.7vw,44px);gap:15px;pointer-events:none}
+header{top:0;background:linear-gradient(#001920b0,transparent);text-shadow:0 2px 10px #04171f}footer{bottom:0;align-items:end;background:linear-gradient(transparent,#001721d9);flex-wrap:wrap}
+header>div{max-width:54vw}h1{font-size:clamp(25px,3.4vw,60px);font-weight:500;letter-spacing:-.042em;margin:6px 0;line-height:1.05}
+.k{font-size:11px;letter-spacing:.15em;color:#8ce2ce;text-transform:uppercase;font-weight:650}
+em{font-size:16px;color:#d7ebef}button,a,nav{pointer-events:auto}
+nav{display:flex;padding:4px;gap:2px;background:#051e29e8;border:1px solid #648c9669;border-radius:14px;align-items:center}
+button{padding:9px 14px;border-radius:10px;background:transparent;border:0;font:inherit;font-size:14px;font-weight:500;cursor:pointer;color:#deedf0;white-space:nowrap}
+button:hover{background:#2c555f}button[aria-pressed=true]{background:#9aefdb;color:#0b333a}button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:1px}
+#guide{position:absolute;right:clamp(14px,2.7vw,44px);top:104px;border:1px solid #7eafaf5e;border-radius:18px;background:#03212deF;padding:23px;width:min(340px,calc(100% - 28px));box-shadow:0 24px 80px #00151e42;max-height:65vh;overflow:auto}
+a{color:#92ead6}#guide p{margin:9px 0 16px}#guide a{display:block;margin-top:9px;font-size:14px}
+#close{float:right;font-size:22px;line-height:1;margin:-9px -11px 0 0}
+#numbers{position:fixed;left:2.7vw;top:48%;pointer-events:none;opacity:0}
+#help{text-shadow:0 1px 4px #03212d;font-size:14px;color:#e9f3f3;text-align:right}small{display:block;color:#b1ccd2;margin-top:4px;font-size:12px;font-variant-numeric:tabular-nums}
+#status{position:fixed;top:46%;left:50%;transform:translateX(-50%);background:#031c29d9;border-radius:14px;padding:13px 20px;max-width:85%;text-align:center}
+#switch button span{color:inherit;opacity:.72;margin-right:4px}
+@media(max-width:1070px){header,footer{padding:18px}#help{display:none}button{padding:9px 11px}#switch .x{display:none}}
+@media(max-width:700px){header{flex-direction:column-reverse;gap:12px}header>div{max-width:100%}#switch{align-self:center}footer{flex-direction:column;align-items:center;gap:8px;padding:10px}#help{display:block;text-align:center;font-size:12px}nav button{padding:9px 8px;font-size:12px}#controls{max-width:99%;flex-wrap:wrap;justify-content:center}em{font-size:13px}#guide{top:23%;z-index:3}h1{font-size:26px}#switch button span{display:none}#switch button{padding-inline:14px}}
+#species{font:500 15px 'Segoe UI',system-ui;color:#edfffe;background:#103542;border:0;border-radius:8px;padding:9px;max-width:min(310px,68vw)}#switch button{font-size:20px;line-height:1}#action{display:inline-block;color:#8ce2ce;text-decoration:none;border-bottom:1px solid #8ce2ce;margin-top:10px;font-size:14px}#guide[hidden]{display:none}
+@media(max-width:700px){#species{font-size:13px}#switch button{padding:7px 13px}#guide{max-height:57vh;overflow:auto}#action{font-size:12px}header{gap:6px}}
+#controls{flex-wrap:wrap;max-width:100%}
+@media(max-width:1220px) and (min-width:701px){#help{display:none}#controls{justify-content:center}}
+</style>
+<main id="pool" aria-label="Rotatable living reef specimen"></main>
+<header><div><div class="k">Great Barrier Reef &nbsp; / &nbsp; Living detail</div><h1 id="name">Reef study</h1><em id="latin"></em><br><a id="action" href="../../../reef-sand.html">Watch in the reef ↗</a></div>
+<nav id="switch" aria-label="Select organism"><button id="prev" aria-label="Previous specimen">‹</button><select id="species" aria-label="Specimen"></select><button id="next" aria-label="Next specimen">›</button></nav></header>
+<footer><nav id="controls" aria-label="Inspection controls"><button id="full" aria-pressed="true">Whole</button><button id="macro">Close-up</button><button id="pelvic" hidden>Rear fins</button><button id="belly" hidden>Underside</button><button id="light">Study light</button><button id="flow">Stronger current</button><button hidden id="stimulus">Disturb water</button><button id="pause">Pause</button><button id="facts">Field notes</button></nav>
+<div id="help">Drag to orbit · Scroll to zoom · Double-click to focus<small id="stats"></small></div></footer>
+<aside hidden id="guide" aria-label="Field notes"><button id="close" aria-label="Close field notes">×</button><b class="k">Look closer</b><p id="learn"></p><b class="k">Try this</b><p id="exercise"></p><b class="k">Sources</b><div id="sources"></div><small id="info"></small></aside>
+<div role="status" id="status">Preparing the first view…</div>
+<script src="../../../dive/three.js"></script><script src="decoder.js"></script><script src="manifest.js"></script><script src="load.js"></script><script src="vendor-worker.js"></script><script src="engine.js"></script><script src="../observations.js"></script><script src="viewer.js"></script>
+</html>
