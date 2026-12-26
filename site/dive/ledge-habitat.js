@@ -47,16 +47,12 @@ window.buildLedgeHabitat=function(T,scene,reef,sites){
    reef.rocks.push(mesh);reef.obstacles.push([x,y,z,w,h,depth])
  }
  function patina(g,paint){
-   const p=g.attributes.position,colors=[],uv=[]
-   const pink=new T.Color(0x954d61),sand=new T.Color(0xaaa179),weed=new T.Color(0x67593d)
+   const p=g.attributes.position,colors=[]
    for(let i=0;i<p.count;i++){
      const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
-     const n=.48+.26*Math.sin(x*48+y*32+1.15*Math.cos(y*108))+.18*Math.cos(93*y+z*64+Math.sin(88*x))+.12*Math.sin(z*103+x*109)
-     const c=pink.clone().lerp(sand,smoothstep(n,.24,.84)).lerp(weed,.52*smoothstep(Math.cos(x*33+z*42)*Math.sin(y*64),.18,.78))
-     colors.push(...c.multiplyScalar(paint(x,y,z)*(.76+n*.38)).toArray())
-     uv.push(x*5.5+z*2.6,y*5.75-z*2)
+     const light=paint(x,y,z)*(.95+.1*Math.sin(x*32+y*23+z*42))
+     colors.push(.287*light,.215*light,.136*light)
    }
-   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
    g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals()
  }
  function terrace(id){
@@ -77,14 +73,7 @@ window.buildLedgeHabitat=function(T,scene,reef,sites){
  }
  // Separate roof, buttresses, rear wall and apron keep the exit genuinely open.
  function outcrop(x,y,z,w,h,d,key){
-   const g=new T.SphereGeometry(1,key>17?21:54,key>17?13:30),p=g.attributes.position
-   for(let i=0;i<p.count;i++){
-     const a=p.getX(i),b=p.getY(i),c=p.getZ(i)
-     const n=.051*Math.sin(8*a+key)*Math.cos(11*b+3*c)+.032*Math.cos(20*c+21*a-5*b)+.013*Math.sin(43*b+9*c)
-     const relief=key===1||key===2||key>17?1.8:1
-     const flatten=v=>Math.sign(v)*Math.pow(Math.abs(v),.73)
-     p.setXYZ(i,flatten(a)*w*(1+n*relief),flatten(b)*h*(1+n*relief),d*(flatten(c)+n*.76*relief))
-   }
+   const g=reef.limestone.outcrop(w,h,d,key)
    patina(g,(u,v,s)=>.26+.54*smoothstep(s,-d,d)+.22*smoothstep(-v,0,h))
    install(g,'Limestone '+key,x,y,z,w,h,d)
  }

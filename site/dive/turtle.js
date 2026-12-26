@@ -153,7 +153,7 @@ window.createGreenTurtle=function({THREE:T,scene,camera,reef,school,renderer,not
    geo.setIndex(indices)
    geo.computeVertexNormals()
    const m=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,side,roughness:.93}))
-   m.material.onBeforeCompile=reef.rocks[0].material.onBeforeCompile
+   m.material.onBeforeCompile=reef.waterLighting
    m.userData.skipInspect=true
    m.name=name
    m.receiveShadow=true
@@ -175,7 +175,8 @@ window.createGreenTurtle=function({THREE:T,scene,camera,reef,school,renderer,not
      const k=row*N+col,n=row*N+(col+1)%N
      if(row)i.push(k-N,k,n,n,n-N,k-N)
    }
-   mesh('Limestone',p,c,i)
+   const stone=mesh('Limestone',p,c,i)
+   if(reef.limestone)stone.material=reef.limestone.material
  }
  const shoots=[]
  let turf
@@ -581,7 +582,7 @@ function glance(dt){
      const zone=/^carapace/i.test(m.name)?1:/flipper/i.test(m.name)?3:kind===1?2:0
      m.material.customProgramCacheKey=()=> 'turtle-water-'+kind
      m.material.onBeforeCompile=shader=>{
-       reef.rocks[0].material.onBeforeCompile(shader)
+       reef.waterLighting(shader)
        sunOnSkin(shader,zone)
        if(!kind)return
        shader.uniforms.turtleTime=seaTime

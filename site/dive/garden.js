@@ -393,25 +393,10 @@ window.buildGarden=function(scene,reef,school,variant=0){
  // New limestone ledges grow from below the sand. The exposed top anchors each animal.
  function ledge(x,y,z,rx,ry,salt,turf=false,flatTop=false){
    const rz=(z+.315)*.56
-   const g=new T.SphereGeometry(1,88,54),pos=g.attributes.position,col=[]
-   for(let i=0;i<pos.count;i++){
-     const a=pos.getX(i),b=pos.getY(i),c=pos.getZ(i)
-     const n=.057*Math.sin(a*9+salt)*Math.sin(b*11-c)+.03*Math.cos(b*23+c*13+a*7+salt)+.016*Math.sin(c*28+b*39)
-     const fac=1+n*(1-c*.45)
-     const px=a*rx*fac,py=b*ry*fac
-     const flat=flatTop||salt===39||salt===4||salt===5
-     const top=c>0&&flat?Math.pow(c,.29)*rz+rz*n*.23:c*rz*fac
-     pos.setXYZ(i,px,py,top)
-     g.attributes.uv.setXY(i,px*6.5+top*2.73,py*7.5-top*2.86)
-     const green=turf&&c>.82
-     const tone=green?new T.Color(0x678037):new T.Color(n<-.02?0x684950:0x9b8865)
-     const contact=salt===5?Math.exp(-(a*a+b*b)*2.6):0
-     const lichen=.5+.5*Math.sin(199*px+12*py+1.4*Math.cos(184*py))
-     if(!green)tone.lerp(new T.Color(0x6e4351),.48*lichen)
-     col.push(...tone.multiplyScalar((.71+c*.39)*(1+n*3)*(1-.69*contact)).toArray())
-   }
-   g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.computeVertexNormals()
+   const flat=flatTop||salt===39||salt===4||salt===5
+   const g=reef.limestone.ledge(rx,ry,rz,salt,turf,flat)
    const m=new T.Mesh(g,reef.rocks[0].material)
+   m.name='Reef limestone '+salt
    m.position.set(x,y,z-rz);m.castShadow=m.receiveShadow=true
    m.userData.reefId='rock';m.updateMatrixWorld();scene.add(m);reef.rocks.push(m)
    reef.obstacles.push([x,y,z-rz,rx,ry,rz])

@@ -17,7 +17,7 @@
   // Use the original Blender growth axes and ring radii on every satellite
   // colony. Rebuild the missing terminal cavities and add radial corallites
   // along the same axes. Every instance of a form shares its vertex buffers.
-  function livingColony(source,seed) {
+  function livingColony(source,seed,form) {
     const a=source.attributes,idx=source.index.array,stems=[],seats=[];
     const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
     const tau=Math.PI*2, S=T.MathUtils.smoothstep;
@@ -70,9 +70,38 @@
           span:.00118+.00047*rand(),reach:.00114+.00078*rand(),tone:.75+.14*rand()});
       }
     }
+    // The supporting limbs form one continuous skin, with no cut ends at
+    // the forks. Restore its field normals after computing the cup normals.
+    let skeleton;
+    function fusedBase(){
+      if(skeleton)return skeleton;
+      const packed=window.reefForks[form],src=atob(packed.p),indices=atob(packed.f);
+      const bytes=Uint8Array.from(src,c=>c.charCodeAt(0));
+      const data=new DataView(bytes.buffer),count=src.length/9;
+      const p=new Float32Array(count*3),normal=new Float32Array(count*3);
+      const faces=new Uint16Array(packed.count);
+      for(let i=0;i<count;i++)for(let j=0;j<3;j++){
+        p[3*i+j]=data.getInt16(9*i+2*j,true)/128000;
+        normal[3*i+j]=data.getInt8(9*i+6+j)/127;
+      }
+      let offset=0,last=0;
+      for(let i=0;i<faces.length;i++){
+        let code=0,shift=0,b;
+        do{
+          b=indices.charCodeAt(offset++);
+          code|=(b&127)<<shift;shift+=7;
+        }while(b&128);
+        last+=(code>>>1)^-(code&1);
+        faces[i]=last;
+      }
+      const offsets=Int8Array.from(atob(packed.seats),c=>c.charCodeAt(0));
+      skeleton={p,normal,faces,count,offsets};
+      return skeleton;
+    }
     function build(quality){
+      const base=quality&&window.reefForks?fusedBase():null;
       const sides=quality===2?14:quality?9:5,petals=quality===2?9:5;
-      const capacity=stems.length*(sides*22+1)+(quality?seats.length*(petals*6+1):0);
+      const capacity=stems.length*(sides*22+1)+(quality?seats.length*(petals*6+1):0)+(base?.count||0);
       const xyz=new Float32Array(capacity*3),rgb=new Uint8Array(capacity*3),tri=new Uint32Array(capacity*6);
       const axis=new V(),u=new V(),v=new V(),up=new V(0,0,1),across=new V(1,0,0);
       const x=new V(),y=new V(),d=new V(),p=new V(),c=new V();
@@ -108,7 +137,16 @@
         for(let j=0;j<m;j++)face(prev+j,prev+(j+1)%m,end);
         prev=-1;
       }
+      if(base){
+        for(let i=0;i<base.count;i++){
+          p.fromArray(base.p,3*i);
+          const tone=.31+.34*S(p.z,.022,.16)+.024*Math.sin(53*p.x+41*p.y+18*p.z);
+          vertex(p,0,tone);
+        }
+        tri.set(base.faces);f=base.faces.length;
+      }
       for(const {line,radius,tip,phase,tint} of stems){
+        if(base&&!tip)continue;
         const steps=quality===2?12:quality?7:3;
         for(let j=0;j<=steps;j++){
           const t=j/steps;
@@ -116,7 +154,10 @@
           if(!j){frame(d);x.copy(u)}
           else x.addScaledVector(d,-x.dot(d)).normalize();
           y.crossVectors(d,x);
-          const r=radius(t)*(tip?1:1-.23*S(t,.73,1));
+          // Start each new shoot inside the older tissue. The measured
+          // radius resumes before the first exposed row of side cups.
+          const root=line===stems[0].line?1:.26+.74*S(t,0,.145);
+          const r=radius(t)*root*(tip?1:1-.23*S(t,.73,1));
           ring(sides,r,0,tip?tint*S(t,.50,.96):0,(tip ? .48+.53*t : .31+.34*t)*(.93+.07*Math.sin(phase+t*6)),.042);
         }
         const r=radius(1)*(tip?1:.77);
@@ -138,11 +179,15 @@
         }
       }
       const radial=new V();
-      if(quality)for(const {stem,t,angle,span:r,reach:h,tone} of seats){
+      if(quality)for(let j=0;j<seats.length;j++){
+        // Signed offsets are in 1/64 mm. A buried socket has no exposed rim.
+        const offset=base?base.offsets[j]:0;
+        if(offset===-128)continue;
+        const {stem,t,angle,span:r,reach:h,tone}=seats[j];
         stem.line.getPoint(t,c);frame(stem.line.getTangent(t));
         radial.copy(u).multiplyScalar(Math.cos(angle)).addScaledVector(v,Math.sin(angle));
         const taper=stem.tip ? .91 : .98*(1-.23*S(t,.73,1));
-        c.addScaledVector(radial,stem.radius(t)*taper);
+        c.addScaledVector(radial,stem.radius(t)*taper+offset/64000);
         d.copy(radial).multiplyScalar(.75).addScaledVector(axis,.66).normalize();
         y.crossVectors(axis,radial).normalize();x.crossVectors(y,d);
         const b=stem.tip?stem.tint*S(t,.48,.93):0,l=tone*(.64+.44*t);
@@ -159,7 +204,9 @@
       g.setAttribute('position',new T.BufferAttribute(xyz.slice(0,3*n),3));
       g.setAttribute('color',new T.BufferAttribute(rgb.slice(0,3*n),3,true));
       g.setIndex(new T.BufferAttribute(n<65536?Uint16Array.from(tri.subarray(0,f)):tri.slice(0,f),1));
-      g.computeVertexNormals();g.computeBoundingSphere();
+      g.computeVertexNormals();
+      if(base)g.attributes.normal.array.set(base.normal);
+      g.computeBoundingSphere();
       return g;
     }
     const levels=[build(0)];
@@ -239,8 +286,9 @@
     if (reef.outerShelves) return reef;
     let seed=2718;
     const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-    const colonies=reef.corals.slice(0,3).map((o,i)=>livingColony(o.geometry,781+173*i));
+    const colonies=reef.corals.slice(0,3).map((o,i)=>livingColony(o.geometry,781+173*i,i));
     const skin=new T.MeshPhongMaterial({vertexColors:true,shininess:18,specular:0x1b2832});
+    skin.defines={REEF_BRANCH:1};
     // Reuse the fine pore map from the inspection colony in world space.
     // Wrap the underwater shader after the common water lighting is installed.
     reef.finishCoralSkin=texture=>{

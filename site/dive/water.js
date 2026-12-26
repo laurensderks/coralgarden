@@ -202,10 +202,20 @@ window.addWater=function(scene,school,reef,renderer){
            albedo*=1.-.67*shade;
          }
         `:''}
-        float grain=fract(52.982*fract(dot(floor(marineP.xy*820.),vec2(.0671,.00584))));
+        #if defined(REEF_LIMESTONE) || defined(REEF_BRANCH)
+          float grain=.5;
+        #else
+          float grain=fract(52.982*fract(dot(floor(marineP.xy*820.),vec2(.0671,.00584))));
+        #endif
         diffuseColor.rgb=albedo*(.79+.27*grain+.72*a+.64*a*b+.23*b)*vec3(.85,1.,1.18);`)
       waterColumn(shader,'marineP-cameraPosition')
     }
+  }
+  // The turtle and its grazing patch share the underwater lighting only.
+  reef.waterLighting=reef.rocks[0].material.onBeforeCompile
+  if(reef.limestone)reef.limestone.material.onBeforeCompile=shader=>{
+    reef.waterLighting(shader)
+    reef.limestone.shade(shader)
   }
   let seed=479
   function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}

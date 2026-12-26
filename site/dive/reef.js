@@ -170,7 +170,7 @@
 
   window.makeReef = function makeReef(scene) {
     const data = window.reefAssets, rocks = [], corals = [];
-    const grain = surface(true), skin = surface(false);
+    const limestone = window.makeLimestone?.(T,bytes), skin = surface(false);
     const material = (name, map, bumpScale, gain) => {
       const m = new T.MeshPhongMaterial({
         name, vertexColors:true, specular:0x1e2524, shininess:10,
@@ -178,7 +178,8 @@
       });
       return m;
     };
-    const stone = material('Encrusted limestone',grain,.0021,1.18);
+    // The stand-alone coral study also uses this file without the dive assets.
+    const stone = limestone?.material || material('Encrusted limestone',surface(true),.0021,1.18);
     const tissue = material('Living Acropora',skin,.00068,1.23);
     const cups = material('Protruding radial corallites',null,0,1.06);
     const fringe = material('Partially exposed polyps',null,0,1.12);
@@ -208,6 +209,6 @@
     aperture.userData.colony = polyp.userData.colony = 0;
     polyp.castShadow = false;
     data.stones.forEach((d,i)=>attach('Limestone shelf '+(i+1),unpack(d),stone,null,false));
-    return {corals,rocks,obstacles:data.obstacles,update:living.update,bindPolypPose:living.bindPolypPose};
+    return {corals,rocks,limestone,obstacles:data.obstacles,update:living.update,bindPolypPose:living.bindPolypPose};
   };
 })();
