@@ -68,6 +68,7 @@ function initialise(){
    return o
  })
  const updateCloseFish=window.attachReefStudy?.(garden.animals.concat(swimmers),camera)
+ ocean.bind(scene)
  function number(index){return String(index+1).padStart(2,'0')}
  let noticeTimer
  function notify(text){
@@ -79,6 +80,7 @@ function initialise(){
  // Prepare a new material against the same lights and colour space as
  // the lens. Keep rendering the existing geometry while shaders link.
  async function prepareSubject(object){
+   ocean.bind(object)
    if(!renderer.compileAsync||!renderer.extensions.has('KHR_parallel_shader_compile'))return
    let pending
    const previous=renderer.getRenderTarget()
@@ -136,7 +138,7 @@ function initialise(){
  }
  const additions=[]
  if(garden.sand){
-   const api={THREE,scene,camera,reef,school,garden,renderer,notify,prepareSubject}
+   const api={THREE,scene,camera,reef,school,garden,ocean,renderer,notify,prepareSubject}
    for(const build of [window.createGreenTurtle,window.createSeahorses,window.createRiders,window.createCuttlefish]){
      if(!build)continue
      for(const f of build(api)){

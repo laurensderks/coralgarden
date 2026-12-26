@@ -1,6 +1,6 @@
 /* Broadclub cuttlefish • east channel. Garden axes are XY with Z up.
    The GLBs use -X forward and Y up. Length includes the folded arms. */
-window.createCuttlefish=function({THREE:T,garden,scene,camera,reef,school,notify,prepareSubject}){
+window.createCuttlefish=function({THREE:T,garden,scene,camera,reef,school,ocean,notify,prepareSubject}){
  const V=(...xyz)=>new T.Vector3(...xyz),up=V(0,0,1),tau=Math.PI*2
  const {clamp,smoothstep,lerp}=T.MathUtils
  const root=new T.Group(),pigment={value:0},seconds={value:0}
@@ -109,7 +109,8 @@ window.createCuttlefish=function({THREE:T,garden,scene,camera,reef,school,notify
        }
      })
      if(controls.length!==5)throw Error('Missing adaptive surfaces for '+names[tier])
-     if(tier>0)try{await prepareSubject(mesh)}catch(e){console.warn('Compiling cuttlefish on first view',e)}
+     if(tier===0)ocean.bind(mesh)
+     else try{await prepareSubject(mesh)}catch(e){console.warn('Compiling cuttlefish on first view',e)}
      mesh.visible=false;root.add(mesh);levels[tier]={mesh,controls}
    }).catch(error=>{
      console.warn('Cuttlefish detail unavailable',tier,error)

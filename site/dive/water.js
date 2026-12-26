@@ -13,7 +13,6 @@ window.reefSandHeight=function(x,y){
 window.addWater=function(scene,school,reef,renderer){
   const T=THREE, clock={value:0}, flow={value:0}
   scene.background=new T.Color(0x075078)
-  scene.fog=new T.FogExp2(0x08639c,.398)
   const ambient=new T.HemisphereLight(0xc8f8ff,0x66969f,1.88)
   ambient.position.set(0,0,1)
   const sun=new T.DirectionalLight(0xfff3da,3.72)
@@ -62,6 +61,53 @@ window.addWater=function(scene,school,reef,renderer){
       blue+=smoothstep(.12,.72,rd.z)*(.025+.17*waveLight(wavesAt*.41))*vec3(.57,.94,1.);
       return blue;
     }`
+  // Water colour is directional. Use the same ray and attenuation as the
+  // open water for every submerged surface, even in offscreen passes.
+  function waterColumn(shader,ray){
+    if(!ray){
+      // mvPosition already includes the final pose, instance and current.
+      shader.vertexShader='varying vec3 reefRay;\n'+shader.vertexShader.replace(
+        '#include <fog_vertex>','reefRay=mvPosition.xyz*mat3(viewMatrix);')
+      shader.fragmentShader='varying vec3 reefRay;\n'+shader.fragmentShader
+      ray='reefRay'
+    }
+    if(shader.uniforms.seaTime!==clock){
+      shader.uniforms.seaTime=clock
+      shader.uniforms.tide=flow
+      shader.fragmentShader=waves+lighting+'\n'+shader.fragmentShader
+    }
+    // Mix linear light before the browser or the study lens encodes it.
+    shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>','')
+      .replace('#include <colorspace_fragment>',`
+        {
+          vec3 pathToSurface=${ray};
+          float distance2=max(dot(pathToSurface,pathToSurface),1e-10);
+          float transmission=exp(-.146*distance2);
+          vec3 scatter=waterLight(pathToSurface*inversesqrt(distance2));
+          gl_FragColor.rgb=mix(scatter,gl_FragColor.rgb,transmission);
+        }
+        #include <colorspace_fragment>`)
+  }
+  // Decorate each shared material once, after its own pigment and motion
+  // code has run. Preserve the original Three program key across wrappers.
+  const bound=new WeakSet()
+  function bindMaterial(mat){
+    if(!mat?.fog||mat.isShaderMaterial||bound.has(mat))return
+    bound.add(mat)
+    const native=mat.onBeforeCompile,key=mat.customProgramCacheKey()
+    mat.customProgramCacheKey=()=>key+'|reef-water'
+    mat.onBeforeCompile=function(shader,renderer){
+      native.call(this,shader,renderer)
+      if(shader.fragmentShader.includes('#include <fog_fragment>'))waterColumn(shader)
+    }
+  }
+  function bind(group){
+    group.traverse(o=>{
+      // The pullers use separate draw groups for body and fins.
+      if(Array.isArray(o.material))o.material.forEach(bindMaterial)
+      else bindMaterial(o.material)
+    })
+  }
   const sky=new T.Mesh(new T.SphereGeometry(11,48,32),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,uniforms:{seaTime:clock,tide:flow},
     vertexShader:`varying vec3 ray;
@@ -135,10 +181,7 @@ window.addWater=function(scene,school,reef,renderer){
         `:''}
         float grain=fract(52.982*fract(dot(floor(marineP.xy*820.),vec2(.0671,.00584))));
         diffuseColor.rgb=albedo*(.79+.27*grain+.72*a+.64*a*b+.23*b)*vec3(.85,1.,1.18);`)
-      .replace('#include <fog_fragment>',`
-        vec3 viewline=marineP-cameraPosition;
-        float f=1.-exp(-.146*dot(viewline,viewline));
-        gl_FragColor.rgb=mix(gl_FragColor.rgb,linearToOutputTexel(vec4(waterLight(normalize(viewline)),1.)).rgb,f);`)
+      waterColumn(shader,'marineP-cameraPosition')
     }
   }
   let seed=479
@@ -185,5 +228,5 @@ window.addWater=function(scene,school,reef,renderer){
     xyz.needsUpdate=true
     dust.setDrawRange(0,school.food.length+[235,560,N][level])
   }
-  return {update,bottom}
+  return {update,bottom,bind,waterColumn}
 }

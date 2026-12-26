@@ -20,11 +20,6 @@ window.createRiders=function({THREE:T,scene,garden,prepareSubject,notify}){
          m.material=new T.MeshStandardMaterial().copy(m.material)
          if(m.name.startsWith('01'))f.body=m
          m.material.roughness=.79
-         // Soften the blue haze while the lens is tracking a distant swimmer.
-         m.material.customProgramCacheKey=()=> 'rider-distance'
-         m.material.onBeforeCompile=s=>{
-           s.vertexShader=s.vertexShader.replace('#include <fog_vertex>','#include <fog_vertex>\n#ifdef USE_FOG\n vFogDepth *= .68;\n#endif')
-         }
        }
        if(m.isBone)f.bones.push({b:m,rest:m.quaternion.clone(),last:m.quaternion.clone()})
      })

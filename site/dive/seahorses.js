@@ -229,8 +229,6 @@ void main(){
       membrane*=mix(1.,.73,uvWeb.x)+.28*(1.-smoothstep(.01,.12,band));
       rgb+=vec3(.09,.1,.096);
    }
-   float water=smoothstep(.20,1.45,distance(cameraPosition,vWorld));
-   rgb=mix(rgb,rgb*vec3(.61,.78,.87)+vec3(.005,.06,.074),water);
    gl_FragColor=vec4(max(vec3(0.),rgb*1.12/(1.+.29*rgb)),membrane);
    #include <colorspace_fragment>
 }`
@@ -249,7 +247,7 @@ function transfer(id,full){
   return files.get(tag).then(()=>window[tag]())
 }
 
-window.createSeahorses=function({THREE:T,scene,camera,reef,school,notify}){
+window.createSeahorses=function({THREE:T,scene,camera,reef,school,ocean,notify}){
   const V=(...a)=>new T.Vector3(...a), U=value=>({value}), clamp=T.MathUtils.clamp
   const follow=(prev,target,k,dt)=>prev+(target-prev)*(1-Math.exp(-k*dt))
   const pygmySurface=window.pygmySurface
@@ -315,6 +313,7 @@ window.createSeahorses=function({THREE:T,scene,camera,reef,school,notify}){
             vertexShader:tiny?window.pygmyVertex:thornyVertex,
             fragmentShader:tiny?pygmySurface:thornyFragment,
             transparent:fin,depthWrite:!fin,forceSinglePass:true})
+          ocean.waterColumn(shader,'vWorld-cameraPosition')
           const o=new T.Mesh(g,shader)
           o.name=m.key
           if(habitat){
