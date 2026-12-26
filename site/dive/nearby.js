@@ -305,9 +305,7 @@ window.attachHabitatStudy=function(garden,camera,renderer,pores,prepareSubject){
        transformed.z-=.003*tip*touch;
      }
      transformed.z-=.011*retreat*tip;`
-   if(id==='08')return common+`
-     float mantle=smoothstep(.47,.87,w);
-     transformed-=mantle*(.078*retreat+.012*sin(phase))*vec3(position.xy,len*.48);`
+   if(id==='08')return window.clamMotion
    if(id==='15')return common+`
      float fan=smoothstep(.04,.23,w);
      transformed.xy+=len*flex*(.32*surge+.009*ripple);
@@ -339,8 +337,8 @@ window.attachHabitatStudy=function(garden,camera,renderer,pores,prepareSubject){
        if(i<0||j<0)throw Error('Missing live reef shader')
        if(coral)tableSkin(s,m)
        s.vertexShader=(id==='12'?'uniform vec4 visitors[10]; uniform float guardColony;':'')+
-         (coral?'uniform vec2 tableFlow; varying vec2 tissueLight;':'')+'attribute vec4 pigment; attribute vec4 illum; varying vec3 form;\n'+s.vertexShader.slice(0,i)+
-         'vec3 q=position/len;form=pigment.rgb*'+(coral?'(.59+.31*illum.x+.19*illum.y);':'(.76+.156*illum.x+.145*illum.y);')+(id==='08'?'form*=1.16;':'')+
+         (coral?'uniform vec2 tableFlow; varying vec2 tissueLight;':'')+(id==='08'?'':'attribute vec4 illum;')+'attribute vec4 pigment; varying vec3 form;\n'+s.vertexShader.slice(0,i)+
+         'vec3 q=position/len;form=pigment.rgb*'+(coral?'(.59+.31*illum.x+.19*illum.y);':'(.76+.156*illum.x+.145*illum.y);')+(id==='08'?'form*=mix(1.045,1.13,illum.z);':'')+
          response(id)+s.vertexShader.slice(j)
        if(m.userData.crownPalette){
          s.uniforms.crownPalette={value:m.userData.crownPalette}

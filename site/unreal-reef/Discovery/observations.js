@@ -284,10 +284,10 @@ window.reefObservations={
     "latin": "Tridacna crocea",
     "group": "Bivalve",
     "fact": "This clam bores a hole in reef rock. Its colourful exposed tissue is called the mantle.",
-    "observe": "This shell is exposed for study. What stays still when the coloured edge moves?",
-    "source": "SPREP Library",
-    "url": "https://library.sprep.org/sites/default/files/547.pdf#page=12",
-    "look": "Find a ridge of shell. Use it as a fixed point to watch the soft edge."
+    "observe": "Where does the blue mantle meet the shell? Find the long slit and the round opening.",
+    "source": "Western Australian Museum",
+    "url": "https://museum.wa.gov.au/online-collections/names/tridacna-crocea/",
+    "look": "Disturb the water and watch a fold of the mantle draw back from the pale rim."
   },
   "09": {
     "name": "Pinstripe butterflyfish",

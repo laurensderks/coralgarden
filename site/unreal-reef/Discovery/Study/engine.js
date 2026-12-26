@@ -40,8 +40,15 @@ void main(){
      float crown=base*base;
      p+=size*crown*(.037*flow*drift+vec3(.009*sin(10.*y+lag),.011*cos(12.*x+lag),-.016*startle));
    }else if(key==8.){
-     float soft=illum.w*smoothstep(.282,.432,z);
-     p-=size*soft*(.046*startle+.008*sin(lag*1.14+7.*y))*vec3(x,y,.62);
+     if(illum.z<.5){
+       float angle=.041*startle*(2.*illum.w-1.);
+       vec2 arm=p.yz-vec2(0.,.004);
+       p.yz=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*arm+vec2(0.,.004);
+     }else{
+       float soft=smoothstep(.031,.047,p.z);
+       p-=soft*startle*vec3(.067*p.x,.243*p.y,.0073+.0015*smoothstep(.055,.063,p.z));
+       p.z+=soft*(1.-startle)*.00028*flow*sin(lag+10.*x+7.*y);
+     }
    }else if(key==11.){
      // A hard table stays fixed. Each pliant tentacle inherits its
      // exposure to the surge from the shape of the surrounding cups.
@@ -347,8 +354,8 @@ function macro(){
    return
  }
  yaw=isFish?.38:(id==='13'?1.21:.53);pitch=isFish?.09:(['08','22','23','30'].includes(id)?1.:.58);target(tip,({'04':5.1,'12':8,'21':9,'18':7.6,'17':9,'30':7})[id]||(isFish?10:12),true)}
-// The clam shell and mantle overlap vertically, as do the worm's tube
-// and plumes. Find their connected surfaces once on load. illum.w is
+// The worm's tube and plumes overlap vertically. Find their connected
+// surfaces once on load. illum.w is
 // reserved here for local flexibility, leaving light and pigment intact.
 function flexMask(g,idx){
  const pos=g.attributes.position.array,light=g.attributes.illum.array,n=pos.length/3
@@ -371,7 +378,6 @@ function flexMask(g,idx){
  for(let i=0;i<n;i++){
    const r=parent[i]
    let flex=1
-   if(id==='08')flex=lo[r]<.31*L?0:1
    if(id==='15')flex=lo[r]<.012*L?0:1
    if(id==='16'){
      // The rock is one surface. Stalks flex from their lowest ring,
@@ -396,7 +402,7 @@ function install({which,meta,decode,token,attrs,idx}){
    // The close-set skin and pigment need sufficient depth precision at
    // oblique angles. The orbit radius is fixed even during a lens zoom.
    camera.near=(id==='30'||id==='11'||id==='12')?.13*L:.0005
-   if(['08','15','16'].includes(id))flexMask(g,idx)
+   if(['15','16'].includes(id))flexMask(g,idx)
    uniforms.eye.value.fromArray(meta.eye||[3,3,1,1])
    origin.fromArray(meta.low).addScaledVector(extent,.5)
    tip.copy(origin)

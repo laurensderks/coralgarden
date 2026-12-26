@@ -1291,49 +1291,48 @@ window.reefMasters=Object.assign(window.reefMasters||{},{
   "08": {
     "id": "08",
     "source": "Fauna/SM_Habitat08.fbx",
-    "sha256": "a6dfa4c557293419acf250334448cee49af11ed67c4bc1fb172b9be45076de8b",
-    "vertices": 238350,
-    "triangles": 474048,
+    "sha256": "2bdd061e74d9bf347ee8eab0f526572fb92536b0d197d2f4d8907294844cdbea",
+    "vertices": 233052,
+    "triangles": 465048,
     "extent": [
-      0.12248800694942474,
-      0.06585629284381866,
-      0.0650806874036789
+      0.12242230772972107,
+      0.07129465043544769,
+      0.06333623081445694
     ],
     "low": [
-      -0.06124400347471237,
-      -0.03292814642190933,
+      -0.061211153864860535,
+      -0.03587429225444794,
       0
     ],
     "normalMean": 1,
-    "maxPositionError": 0.000001167996804987066,
+    "maxPositionError": 0.0000011760723355577303,
     "chunks": [
       {
-        "n": 238350,
+        "n": 233052,
         "stride": 16,
         "mode": "ATTRIBUTES",
-        "bytes": 2619078
+        "bytes": 2544383
       },
       {
-        "n": 238350,
+        "n": 233052,
         "stride": 4,
         "mode": "ATTRIBUTES",
-        "bytes": 324695
+        "bytes": 310733
       },
       {
-        "n": 1422144,
+        "n": 1395144,
         "stride": 4,
         "mode": "INDICES",
-        "bytes": 2082629
+        "bytes": 1402672
       }
     ],
-    "decoded": 10455576,
-    "compressed": 5026402,
-    "brotli": 3076939,
+    "decoded": 10241616,
+    "compressed": 4257788,
+    "brotli": 2396565,
     "offline": [
       "08-0",
       "08-1",
-      "08-2",
-      "08-3"
+      "08-2"
     ]
   },
   "09": {

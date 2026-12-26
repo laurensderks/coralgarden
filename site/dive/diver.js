@@ -38,6 +38,7 @@ window.createDiver=function(camera,school,obstacles,notify){
     notify(garden?'Back at the coral garden':school.sand?'Back over the sand':school.station?'Back at the cleaning station':'Back at the coral garden')
   }
   function swim(){
+    if(fixed?.mesh?.userData.pocket)fixed.mesh.userData.pocket.visible=true
     if(special){
       camera.near=oldNear;camera.updateProjectionMatrix()
       special=false
@@ -77,6 +78,17 @@ window.createDiver=function(camera,school,obstacles,notify){
     manual=false
   }
   function detail(which){
+    if(fixed?.mesh?.userData.pocket){
+      const reef=which==='reef',m=fixed.mesh,s=m.userData.size
+      m.userData.pocket.visible=reef
+      fixed.position=m.userData.focus.clone()
+      if(reef)fixed.position.z=m.position.z+.054
+      orbit=-Math.PI*.5+(reef?.02:-.36)
+      elevation=reef?1.22:.49
+      near=s*.77;range=s*(reef?1.78:1.86);far=s*3.6
+      stopScroll()
+      return
+    }
     if(fixed?.cauliflower){
       const patch=which==='polyps',gap=which==='shelter'
       fixed.position=patch?fixed.patch:gap?fixed.entrance:fixed.centre
@@ -205,7 +217,7 @@ window.createDiver=function(camera,school,obstacles,notify){
       orbit=Math.atan2(camera.position.y-gaze.y,camera.position.x-gaze.x)
       range=s*(m.userData.lensPoint ? .76 : 1.36);near=s*.26;far=s*3.4;elevation=.58
     }
-    if(id==='08'){elevation=.36;near=s*.88;range=s*1.79}
+    if(id==='08')detail('shell')
     manual=true
   }
   function look(dx,dy){
@@ -411,7 +423,7 @@ window.createDiver=function(camera,school,obstacles,notify){
       heave=(sheltered?.012:.037)*Math.sin(.89*elapsed)
       surge=(sheltered?.011:.027)*Math.sin(.56*elapsed)
     }
-    const aspect=fixed?.58:.9
+    const aspect=fixed?.mesh?.userData.pocket ? .49 : fixed ? .58 : .9
     const dist=range*(1+surge)*(camera.aspect<aspect?Math.min(1.9,aspect/camera.aspect):1)
     const angle=orbit+arc,requested=clamp(elevation+heave,-.7,1.22)
     const alt=fixed?.macro?Math.max(.44,requested):fixed?.table||fixed?.cauliflower?tableAltitude(angle,requested,dist):requested

@@ -57,6 +57,13 @@ function show(){
    element('small','Observation '+r.id,box)
    element('h3',r.commonName,box)
    element('em',r.scientificName,box)
+   if(r.id==='08'){
+     const photo=element('img','',box)
+     photo.src='dive/portraits/08.jpg'
+     photo.alt='Blue mantle spread over the folded ivory shell of a boring giant clam'
+     photo.loading='lazy'
+     photo.style.cssText='width:100%;aspect-ratio:800/520;margin-top:14px;border-radius:8px'
+   }
    element('p',r.inspector.question||r.inspector.lookFor,box)
    const link=element('a','Observe in the garden →',box)
    link.href='reef-dive.html?watch='+r.id

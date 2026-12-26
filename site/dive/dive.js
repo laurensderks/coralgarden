@@ -167,6 +167,7 @@ function initialise(){
  const branches=makeBranchDetail(reef,scene)
  reef.finishCoralSkin(branches.mesh.material.map)
  const updateHabitat=window.attachHabitatStudy?.(garden,camera,renderer,branches.mesh.material.map,prepareSubject)
+ let rockVisible=garden.sites['08'].userData.pocket.visible
  const cups=makeCupDetail(reef,scene)
  const renderView=macroLens(renderer)
  const skin=makeLivingSkin(scene,branches,cups,macro)
@@ -440,9 +441,10 @@ function initialise(){
    const bed=diver.mode==='observe'&&!macro.active?diver.observationMesh?.userData.bed:undefined
    const cauliflower=bed==null&&!macro.active&&diver.mode==='observe'&&observing==='12'
    const meadowView=observing==='58'&&diver.mode==='observe'&&!macro.active
-   const id=table||cauliflower||meadowView?observing:diver.index>=0&&!macro.active?fishId(diver.index):null
+   const clam=observing==='08'&&diver.mode==='observe'&&!macro.active
+   const id=table||cauliflower||meadowView||clam?observing:diver.index>=0&&!macro.active?fishId(diver.index):null
    const host=$('animalTools')
-   host.hidden=bed==null&&!table&&!cauliflower&&+id<40
+   host.hidden=bed==null&&!table&&!cauliflower&&!clam&&+id<40
    $('findAnimals').hidden=macro.active||diver.mode==='follow'||diver.mode==='observe'
    if(host.hidden)return
    const animal=garden.allFish[diver.index]
@@ -452,6 +454,18 @@ function initialise(){
      btn.textContent=text;btn.onclick=()=>{run();canvas.focus()}
      host.append(btn)
      return btn
+   }
+   if(clam){
+     const animal=garden.sites['08'].userData
+     for(const [key,label] of [['shell','Shell'],['reef','In reef']]){
+       const button=action(label,()=>{diver.detail(key);showAnimalTools()})
+       button.setAttribute('aria-pressed',String(animal.pocket.visible===(key==='reef')))
+     }
+     action('Pass shadow',()=>{
+       if(paused)$('pause').click()
+       animal.passShadow()
+     })
+     return
    }
    const setPart=key=>{
      if(cauliflower&&key==='shelter'){
@@ -809,6 +823,10 @@ function initialise(){
        if(!macro.active)labels()
      }else diver.step(dt,paused)
    }
+   if(rockVisible!==garden.sites['08'].userData.pocket.visible){
+     rockVisible=!rockVisible
+     renderer.shadowMap.needsUpdate=true
+   }
    // Keep the student's subject in the exposed area without moving any animal.
    const card=$('card'),inFocus=macro.active||diver.mode==='follow'||diver.mode==='observe'
    if(!card.hidden&&inFocus){
@@ -876,7 +894,8 @@ function initialise(){
        let meshes=0;f.root.traverseVisible(o=>{if(o.isMesh)meshes++})
        return {id:f.id,state:f.state,camouflage:f.camouflage,host:f.host,contactError:f.contactError,position:f.position.toArray(),screen:[innerWidth*(1+p.x)*.5,innerHeight*(1-p.y)*.5],meshes,index:f.root.userData.fishIndex,detail:f.detail,perch:f.perch,release:f.release,air:f.air,surfaceZ:f.surfaceZ,nostrilClearance:f.nostrilClearance,breaths:f.breaths}
      })
-     return {subjects,meadow:meadow?.stats,bedDetail:garden.beds?.detailed,beds:garden.beds?.patches.map(b=>[b.type,b.count,b.triangles]),bed:diver.observationMesh?.userData.bed,fine:swimmers.concat(garden.meshes).filter(o=>o.userData.inspectionDetail&&o.geometry?.userData.master).map(o=>[o.userData.reefId,o.userData.fishIndex,o.geometry.userData.master]),frames,time,level,sand:garden.sand?.stats,assets,seed,visits:garden.station.visits,contacts:garden.station.attendant?.catches,life:garden.fish.map(f=>[f.id,f.state,f.catches,f.p.toArray()]),observing,selectedId,macro:macro.active,joined:skin.count,zoom:camera.zoom,cups:cups.stats,tips:branches.mesh.visible,polyps:polyps.mesh.visible,position:camera.position.toArray(),yaw:camera.rotation.z,
+     const clam=garden.sites['08'].userData
+     return {clam:{embedded:clam.pocket.visible,withdrawal:clam.response.value},subjects,meadow:meadow?.stats,bedDetail:garden.beds?.detailed,beds:garden.beds?.patches.map(b=>[b.type,b.count,b.triangles]),bed:diver.observationMesh?.userData.bed,fine:swimmers.concat(garden.meshes).filter(o=>o.userData.inspectionDetail&&o.geometry?.userData.master).map(o=>[o.userData.reefId,o.userData.fishIndex,o.geometry.userData.master]),frames,time,level,sand:garden.sand?.stats,assets,seed,visits:garden.station.visits,contacts:garden.station.attendant?.catches,life:garden.fish.map(f=>[f.id,f.state,f.catches,f.p.toArray()]),observing,selectedId,macro:macro.active,joined:skin.count,zoom:camera.zoom,cups:cups.stats,tips:branches.mesh.visible,polyps:polyps.mesh.visible,position:camera.position.toArray(),yaw:camera.rotation.z,
        mode:diver.mode,index:diver.index,selected,paused,draws:renderer.info.render.calls,performanceLog,resolution:[canvas.width,canvas.height],focusDistance:diver.focusDistance,
        fusiliers:fusiliers&&{...fusiliers.stats(),overview:diver.schoolView,drawn:shoal.meshes.map(m=>m.count),fish:fusiliers.fish.map(f=>{
          const p=f.position.clone().project(camera)

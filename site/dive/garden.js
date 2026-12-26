@@ -1,4 +1,21 @@
 /* Geometry comes from the editable Blender libraries. Units are metres. */
+// Both resolutions carry the same tissue mask and signed valve identity.
+// A valve rotates as one piece. Only the mantle can ripple or draw inward.
+window.clamMotion=`
+   mantleMask=illum.z;
+   spotMix=illum.z*illum.w;
+   if(mantleMask<.5){
+     float angle=.041*retreat*(2.*illum.w-1.);
+     vec2 arm=position.yz-vec2(0.,.004);
+     transformed.yz=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*arm+vec2(0.,.004);
+   }else{
+     float exposed=smoothstep(.031,.047,position.z);
+     float local=1.-smoothstep(.012,.085,distance(shade.xy,position.xy));
+     float pull=exposed*retreat*(.82+.18*local);
+     transformed-=pull*vec3(.067*position.x,.243*position.y,.0073+.0015*smoothstep(.055,.063,position.z));
+     transformed.z+=exposed*(1.-retreat)*(.00021+.0011*abs(current))*sin(1.65*sea+108.*position.x+67.*position.y);
+   }`
+
 window.buildGarden=function(scene,reef,school,variant=0){
  const T=THREE,V=T.Vector3, models=window.reefMeshes, meshes=[],sites={},geometries={},live=[],homes={}
  const seconds={value:0}, flow={value:school.flowX}
@@ -214,16 +231,7 @@ window.buildGarden=function(scene,reef,school,variant=0){
      transformed.xy+=height*sway*(drift*.65+min(1.,length(drift)*14.)*vec2(.044*h,.029*cos(position.x*47.+sea*1.34)));
      transformed.z-=height*sway*(foldArea*.48+.018*h);
    `
-   if(id==='08')bend=`
-     float membrane=smoothstep(.044,.059,position.z);
-     float angle=.147*retreat*sign(position.y);
-     vec2 arm=vec2(position.y,position.z-.006);
-     transformed.y=arm.x*cos(angle)-arm.y*sin(angle);
-     transformed.z=.006+arm.x*sin(angle)+arm.y*cos(angle);
-     transformed.y*=1.-membrane*retreat*.23;
-     transformed.z+=membrane*(.00035*sin(sea*1.65+position.x*108.)-retreat*.009);
-
-   `
+   if(id==='08')bend=window.clamMotion
    if(id==='04')bend=`
      float localShade=1.-smoothstep(.028,.115,length(position.xy-shade.xy));
      float flex=rootPart.w;
@@ -268,6 +276,18 @@ window.buildGarden=function(scene,reef,school,variant=0){
        float web=exp(-8.*wave*wave);
        float grain=fleck(floor((localP.xy+vec2(.41,.71)*localP.z)*5800.));
        diffuseColor.rgb*=vec3(.93,1.,1.035)*(.9+.097*grain);
+       ${id==='08'?`
+         // The compact mesh stores the local mean colour. Reconstruct
+         // the same spot field as clam08/shape.py up to the pixel limit.
+         vec3 mm=localP*1000.;
+         float detail=spotMix*(1.-smoothstep(.34,1.32,length(fwidth(mm))));
+         if(detail>.001){
+           float a=mm.x+.43*sin(mm.y*.71+mm.x*.46)+1.27*cos(mm.y*.24-.32*mm.x)+.26*sin(1.85*mm.y+.34*mm.z);
+           float b=mm.y+.26*sin(.97*mm.x-.53*mm.y)+.49*sin(.63*mm.y+.54*mm.x)+1.3*cos(.2*mm.x)+.12*(mm.z+1.2);
+           float spots=sin(4.69*a+sin(b*1.25))*.46+cos(5.86*b-.71*a)*.47+.17*sin(4.3*a+4.21*b);
+           diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.19,.21,.38),vec3(2.25,2.46,1.94),smoothstep(-.18,.28,spots)),detail);
+         }
+       `:''}
        ${['07','09','10','14','18','19','26','27','28'].includes(id)?`
          // Scalloped scale margins in body space. Keep fins, face and tail smooth.
          vec3 body=localP/${length.toFixed(7)};
@@ -331,10 +351,11 @@ window.buildGarden=function(scene,reef,school,variant=0){
           outgoingLight=(outgoingLight*.69+glow*smoothstep(.032,.11,localP.z))*(.925+.14*pores);
        `:''}
        ${id==='08'? `
-          float depth=clamp(localP.z*90.-4.,0.,1.);
-          float iridescence=sin(localP.x*900.+sin(710.*localP.y)*3.5+localP.y*200.+rim*5.);
-          outgoingLight*=vec3(.88,.90,.91)*(.79+.14*depth+.1*iridescence);
-          outgoingLight+=vec3(.013,.074,.092)*rim*depth;
+          float sheen=sin(localP.x*812.+sin(680.*localP.y)*3.5+localP.y*190.+rim*5.);
+          vec3 tissue=outgoingLight*vec3(.88,1.,1.04)*(1.+.074*sheen)+vec3(.006,.042,.054)*rim;
+          vec3 shell=outgoingLight*vec3(1.15,1.04,.94)+diffuseColor.rgb*vec3(.135,.111,.084);
+          float shadeBand=1.-smoothstep(.012,.052,abs(localP.x-.25*localP.y-clamSweep));
+          outgoingLight=mix(shell,tissue,mantleMask)*(1.-.54*shadeBand*smoothstep(.0,.038,localP.z));
        `:''}
        ${fish?`
           float lustre=pow(abs(dot(normal,normalize(vec3(-.55,.58,.73)))),7.);
@@ -344,6 +365,11 @@ window.buildGarden=function(scene,reef,school,variant=0){
        vec3 highlight=max(outgoingLight-.67,vec3(0.));
        outgoingLight=min(outgoingLight,vec3(.67))+.33*(1.-exp(-highlight*3.1));
        #include <opaque_fragment>`)
+     if(id==='08'){
+       s.uniforms.clamSweep=m.userData.sweep
+       s.vertexShader='attribute vec4 illum; varying float mantleMask,spotMix;\n'+s.vertexShader
+       s.fragmentShader='uniform float clamSweep; varying float mantleMask,spotMix;\n'+s.fragmentShader
+     }
    }
    if(g.userData.membrane){
      const fins=mat.clone()
@@ -409,10 +435,54 @@ window.buildGarden=function(scene,reef,school,variant=0){
  reef.obstacles.push([.512,-.22,.077,.114,.099,.07])
  const slab=ledge(.025,-.462,.03,.167,.113,9,true)
  ledge(-.324,-.335,.084,.147,.116,39)
- // Rest the hinge in the sand on the open side of the garden.
+ // The pocket is a separate limestone surface. Hide it for the specimen
+ // view without lifting, scaling or relocating the animal.
  const cx=-.445,cy=-.692,cz=reefSandHeight(cx,cy)-models['08'].lo[2]-.003
  const clam=create('08',V3(cx,cy,cz),1,-.20)
- reef.obstacles.push([...clam.userData.focus.toArray(),.063,.039,.034])
+ function clamPocket(rim){
+   const xyz=[],rgb=[],uv=[],faces=[],n=rim.length
+   const {sin,cos,PI}=Math
+   const base=new T.Color(0xb4ad8a),lichen=new T.Color(0x717a54),crust=new T.Color(0x925e60)
+   for(let j=0;j<=41;j++)for(let i=0;i<n;i++){
+     const [x,y,z]=rim[i],a=2*PI*i/n-PI
+     const r=Math.max(0,(j-4)/37),u=1-Math.pow(1-r,1.3)
+     const edge=1+.072*sin(7*a+.41)+.048*cos(9*a)+.02*sin(23*a+1.4)
+     const px=x*(1-u)+u*118*cos(a)*edge
+     const py=y*(1-u)+u*93*sin(a)*edge
+     const d=sin(.167*px+.33*sin(.45*py))*cos(.135*py)+.44*cos(.339*py-.23*px)+.21*sin(1.031*px+.89*py)
+     const co=cos(1.2*px+1.7*py+sin(1.6*py))*.6+.4*sin(1.34*px-1.9*py)
+     const rise=Math.min(1,j/4), erosion=.5+.5*sin(4*a+1.5)*cos(3*a)
+     const h=(z-4.7-2.2*erosion)*(1-u)+u*(51+7*sin(3*a+1.5)+3*cos(8*a))-68*r**3.1
+     const zz=h-(1-rise)*16+(1+3.2*u)*d+(.48+.63*u)*co
+     xyz.push(px*.001,py*.001,zz*.001)
+     uv.push(.012*px+.005*zz,.012*py-.007*zz)
+     const tint=base.clone().lerp(lichen,T.MathUtils.smoothstep(d+.4*co,-.68,1))
+     tint.lerp(crust,.72*T.MathUtils.smoothstep(.73*cos(.084*px+.13*py)+.53*sin(.23*py)+.28*d,.36,1.23))
+     rgb.push(...tint.multiplyScalar((.48+.53*rise)*(.94+.13*d+.11*co)).toArray())
+     if(j){
+       const k=j*n+i,l=j*n+(i+1)%n
+       faces.push(k-n,k,l,k-n,l,l-n)
+     }
+   }
+   const g=new T.BufferGeometry()
+   g.setIndex(faces)
+   g.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+   g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+   g.computeVertexNormals()
+   const rock=new T.Mesh(g,reef.rocks[0].material)
+   rock.name='Clam burrow in limestone'
+   rock.position.copy(clam.position);rock.rotation.copy(clam.rotation)
+   rock.castShadow=rock.receiveShadow=true
+   rock.userData.reefId='rock'
+   scene.add(rock);rock.updateMatrixWorld();reef.rocks.push(rock)
+   return rock
+ }
+ const pocket=clamPocket(models['08'].rim)
+ clam.userData.pocket=pocket
+ clam.userData.sweep={value:1}
+ clam.userData.passShadow=()=>{clam.userData.darkUntil=seconds.value+.94}
+ reef.obstacles.push([...clam.userData.focus.toArray(),.105,.08,.036])
  for(const [x,y,s,a] of [[-.403,-.334,1.11,.04],[-.36,-.396,.92,1.3],[-.276,-.388,.88,-.58],[.44,-.308,.87,.06],[.422,-.329,.83,.9],[-.425,-.168,1.25,.8]]){
    const hit=new T.Raycaster(V3(x,y,1),V3(0,0,-1)).intersectObjects(reef.rocks,false)[0]
    if(hit)create('05',V3(x,y,hit.point.z-.003),s,a)
@@ -480,15 +550,15 @@ window.buildGarden=function(scene,reef,school,variant=0){
          d.y+=(dy-d.y)*speed
        }
        let dist=Infinity,nearest=Infinity
-       if(!['11','12','16','17','21','22','23'].includes(id))shade.value.set(1,1,1)
+       if(!['08','11','12','16','17','21','22','23'].includes(id))shade.value.set(1,1,1)
        for(const other of allFish){
          if(other.id==='07'&&id==='06'){
            const u=other.scale>.9?hostA:hostB
            u.value.subVectors(other.position,m.position)
            continue
          }
-         if(id==='08'&&other.position.z<m.userData.focus.z-.015)continue
-         if(['04','11','12','16','17','21','22','23'].includes(id)&&other.position.z>m.userData.focus.z-.03){
+         if(id==='08'&&other.position.z<m.position.z+.046)continue
+         if(['04','08','11','12','16','17','21','22','23'].includes(id)&&other.position.z>m.userData.focus.z-.03){
            const d=other.position.distanceTo(m.userData.focus)
            if(d<nearest&&d<m.userData.size*.36+.154){
              nearest=d
@@ -497,6 +567,14 @@ window.buildGarden=function(scene,reef,school,variant=0){
            }
          }
          dist=Math.min(dist,other.position.distanceTo(m.userData.focus)-(other.length||.08)*.38)
+       }
+       if(id==='08'){
+         const centre=t<m.userData.darkUntil ? .126-.268*(m.userData.darkUntil-t) : 1
+         m.userData.sweep.value=centre
+         if(Math.abs(centre)<.094){
+           shade.value.set(centre,0,.075)
+           dist=0
+         }
        }
        const target=id==='15'?T.MathUtils.clamp((.074-dist)/.042,0,1)
          :T.MathUtils.clamp((m.userData.size*.36+.11-dist)/.085,0,1)
