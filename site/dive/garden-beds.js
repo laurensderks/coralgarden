@@ -13,7 +13,18 @@ window.plantGarden=function(T,scene,reef,school,sites,ledge){
   ['damicornis',-.285,1.90,-.047,2994,15,7,4,3,.228],
   ['muricata',-1.01,2.018,-.098,3661,27,5,4,2,.268],
   ['turbinaria',-1.71,1.045,-.097,3442,17,6,5,4,.16],
-  ['cylindracea',-.064,1.498,-.137,5128,13,6,5,5,.154]
+  ['cylindracea',-.064,1.498,-.137,5128,13,6,5,5,.154],
+  // East channel. Low branching corals flank two open ribbons of sand.
+  ['muricata',2.88,-.215,-.157,8155,16,5,4,3,.262],
+  ['damicornis',2.89,.256,-.139,1422,16,5,4,3,.25],
+  ['opuntia',3.09,.751,-.147,3463,14,6,5,5,.207],
+  ['sargassum',3.49,1.162,-.121,2913,38,5,8,5,.254],
+  ['nasuta',4.29,1.15,-.058,6971,26,5,4,2,.316],
+  ['padina',4.835,.786,-.172,1602,13,6,5,5,.186],
+  ['muricata',4.71,.245,-.152,9495,17,5,4,3,.25],
+  ['nasuta',4.69,-.235,-.141,2598,17,5,4,3,.267],
+  ['turbinaria',4.57,-.943,-.111,1782,21,6,5,4,.201],
+  ['damicornis',3.41,-1.371,-.063,8321,23,6,4,3,.297]
  ]
  const choices=new Map()
  function material(flex){
@@ -69,8 +80,8 @@ window.plantGarden=function(T,scene,reef,school,sites,ledge){
      scene.add(mesh);meshes.push(mesh);plants.push(mesh)
    }
    const target={userData:{reefId:id,bed:patchIndex,focus:new V(x,y,z+height*.0037),size:Math.max(radius*2.1,height*.0152)}}
-   patches.push({type,id,count,triangles,target,anchors,forms,plants,cfg})
-   choices.set(id,target)
+   patches.push({type,id,count,triangles,target,anchors,forms,plants,cfg,base})
+   if(!choices.has(id))choices.set(id,target)
    if(!sites[id])sites[id]=target
    reef.obstacles.push([x,y,z+height*.003,radius*1.06,radius*.86,height*.0052])
  }

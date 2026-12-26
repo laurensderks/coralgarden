@@ -5,7 +5,7 @@ window.createDiver=function(camera,school,obstacles,notify){
   const garden=school.sand&&new URLSearchParams(location.search).has('garden')
   // The full dive includes a southern patch of open sand for the ray's
   // gliding turns. Keep the compact garden and station bounds elsewhere.
-  const south=school.sand?-3.2:-1.55
+  const south=school.sand?-3.2:-1.55,east=school.sand?5.25:2.5
   const start=garden?new V(0,-1.015,.278):school.sand?new V(-1.51,-1.38,.315):school.station?new V(1.31,-.956,.347):new V(0,-1.015,.278), up=new V(0,0,1)
   const initialPitch=school.sand&&!garden?-.27:-.03
   const position=camera.position, velocity=new V(), move=new V(), direction=new V()
@@ -23,7 +23,8 @@ window.createDiver=function(camera,school,obstacles,notify){
   position.copy(start)
   const ctrl={keys,focusDistance:0,subjectSize:0,mode:'swim',index:-1,reduced:false,home,swim,drift,follow,detail,observe,look,dolly,scroll,stopScroll,step,
     get tablePatch(){return !!fixed?.macro&&range<.068},
-    get observationMesh(){return fixed?.mesh}}
+    get observationMesh(){return fixed?.mesh},
+    get lensSpan(){return special&&school.fish[ctrl.index]?.id==='40'?(part==='above'?1.25:part==='whole'?.74:.155):ctrl.subjectSize}}
   let part='whole',special=false
   const oldNear=camera.near
   function home(){
@@ -52,7 +53,7 @@ window.createDiver=function(camera,school,obstacles,notify){
     ctrl.mode='follow';ctrl.index=index
     const f=school.fish[index]
     gaze.copy(f.position)
-    if(Number(f.id)>=50||f.id==='48'){
+    if(Number(f.id)>=50||f.id==='48'||f.id==='40'){
       special=true
       detail('whole')
       return
@@ -110,6 +111,11 @@ window.createDiver=function(camera,school,obstacles,notify){
     range=f.length*(turtle?(part==='whole'?1.03:.29):part==='whole'?1.71:part==='face'?.52:.48)
     if(f.id==='56'){range=f.length*(part==='whole'?1.29:.62);elevation=part==='whole'?.56:.41;orbit=bearing+1.44}
     if(f.id==='48'){range=f.length*(part==='whole'?.91:.37);orbit=bearing+1.29}
+    if(f.id==='40'){
+      range=f.length*({whole:1.23,skin:.49,arms:.58,above:2.45}[part]||1.17)
+      orbit=part==='above'?-1.57:bearing+1.28
+      elevation=part==='above'?1.23:part==='skin'?.33:.51
+    }
     near=f.length*(turtle?.17:.22)
     far=f.length*4.2
     ctrl.subjectSize=f.length*(part==='whole'?1:turtle?.52:.4)
@@ -177,6 +183,7 @@ window.createDiver=function(camera,school,obstacles,notify){
       range=s*(id==='01'||id==='21'?2.36:2.03);elevation=.65;near=s*.18;far=s*3.6
       if([3,4,5,7].includes(m.userData.bed)){orbit=1.57;elevation=1.04}
     }
+    if(id==='58'){elevation=s>.4?1.13:.49;range=s*1.60;near=.067;far=2.2}
     if(id==='08'){elevation=.36;near=s*.88;range=s*1.79}
     manual=true
   }
@@ -233,7 +240,7 @@ window.createDiver=function(camera,school,obstacles,notify){
       }
     }
     const shellView=ctrl.mode==='observe'&&fixed?.mesh?.userData.reefId==='08'
-    p.x=clamp(p.x,-2.5,2.5);p.y=clamp(p.y,south,2.45);p.z=clamp(p.z,shellView?reefSandHeight(p.x,p.y)+.015:-.18,1.12)
+    p.x=clamp(p.x,-2.5,east);p.y=clamp(p.y,south,2.45);p.z=clamp(p.z,shellView?reefSandHeight(p.x,p.y)+.015:-.18,1.12)
     return p
   }
   function slide(to){
@@ -320,15 +327,15 @@ window.createDiver=function(camera,school,obstacles,notify){
       resume=Math.max(0,resume-dt)
       if(!resume)manual=false
     }
-    if(!manual&&turtle){
-      const bearing=Math.atan2(f.heading.y,f.heading.x)+(f.id==='56'?1.44:f.id==='48'?1.29:part==='face'?.32:1.03)
-      orbit=wrap(orbit+clamp(wrap(bearing-orbit),-1.6,1.6)*(1-Math.exp(-dt*2.1)))
+    if(!manual&&(turtle||(f.id==='40'&&part!=='above'&&!ctrl.reduced))){
+      const bearing=Math.atan2(f.heading.y,f.heading.x)+(f.id==='40'?1.28:f.id==='56'?1.44:f.id==='48'?1.29:part==='face'?.32:1.03)
+      orbit=wrap(orbit+clamp(wrap(bearing-orbit),-1.6,1.6)*(1-Math.exp(-dt*(f.id==='40'?4.5:2.1))))
     }
     const turn=manual||ctrl.reduced?0:Math.sin(elapsed*.41)*(turtle?.19:.12)
     arc+=(turn-arc)*(1-Math.exp(-dt*2))
     carry.subVectors(point,gaze).clampLength(0,f.length*dt*2)
     gaze.copy(point)
-    const dist=range/(2*Math.tan(camera.fov*Math.PI/360))*Math.max(1,(turtle?1.20:.70)/camera.aspect)
+    const dist=range/(2*Math.tan(camera.fov*Math.PI/360))*Math.max(1,(turtle?1.20:f.id==='40'?1.18:.70)/camera.aspect)
     const lift=manual||ctrl.reduced?0:.028*Math.sin(elapsed*.71)
     // Stay submerged. Tilt the sightline towards the surface along a
     // constant-radius arc, so a high angle doesn't squash the framing.

@@ -1,6 +1,6 @@
 # Into the Current · Coral Garden
 
-This repository contains the student edition of the Great Barrier Reef dive. It runs in a WebGL 2 browser. The 36 observations, two 3D study viewers and searchable field guide use the files inside `site`. The student copy omits the project brief, research boards, Blender scenes and Unreal projects. The thorny seahorse photo link goes to Fishes of Australia. The turtle uses the same model as the offline dive, served as a binary GLB.
+This repository contains the student edition of the Great Barrier Reef dive. It runs in a WebGL 2 browser. The 38 observations, two 3D study viewers and searchable field guide use the files inside `site`. The student copy omits the project brief, research boards, Blender scenes and Unreal projects. The thorny seahorse photo link goes to Fishes of Australia. The turtle uses the same model as the offline dive, served as a binary GLB.
 
 ## Publish with GitHub Desktop and Render
 
@@ -21,6 +21,8 @@ Append the following paths to your site address.
 | Garden | `/` |
 | Searchable field guide and introductory video | `/reef-guide.html` |
 | Cauliflower coral | `/?watch=12` |
+| Broadclub cuttlefish in the east channel | `/?watch=40` |
+| Shoal weed meadow | `/?watch=58` |
 | Seaweed and coral tour | `/?watch=57` |
 | Whitetip reef shark | `/?watch=48` |
 | Sharksucker and changing hosts | `/?watch=56` |
@@ -30,6 +32,6 @@ Append the following paths to your site address.
 
 ## Operating notes
 
-The initial dive loads the turtle, shark and remora. The shark and remora add about 19.5 MB before transfer compression. The nursery beds reuse procedural meshes across 32 placements. Additional models load as needed. Check the [Render usage dashboard](https://dashboard.render.com/) after a small trial. Actual network transfer depends on caching, compression and the students' choices. Keep an eye on the workspace bandwidth allowance.
+The initial dive loads the turtle, shark, remora and a 0.68 MB distance model of the cuttlefish. The shark and remora add about 19.5 MB before transfer compression. The 18 nursery beds reuse procedural meshes across 68 placements. The east channel extends the full dive from 5 m to 7.75 m across. The cuttlefish samples planted colony cover and height along its circuit and switches to closer detail as needed. The shoal weed meadow uses a 2.5 cm grid to cover 60% of the exposed sand. That percentage refers to meadow area in this scene. It is not an estimate for the Great Barrier Reef. Additional models load as needed. Check the [Render usage dashboard](https://dashboard.render.com/) after a small trial. Actual network transfer depends on caching, compression and the students' choices. Keep an eye on the workspace bandwidth allowance.
 
 Run `node verify.mjs` before each release. For local viewing serve `site` over HTTP. In the original project the separate export script regenerates the student edition and checksums. Review the changes in GitHub Desktop before pushing a new version. Render normally redeploys from the connected branch after a push.

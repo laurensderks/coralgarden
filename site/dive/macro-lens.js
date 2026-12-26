@@ -125,7 +125,7 @@ window.macroLens=function(renderer){
     uniforms.photo.value=uniforms.depthMap.value=null
   }
   function draw(scene,camera,macro,level,diver){
-    const sizeOfSubject=macro.active?0:(diver?.subjectSize||0)
+    const sizeOfSubject=macro.active?0:(diver?.lensSpan||diver?.subjectSize||0)
     if(level===0){
       release();renderer.render(scene,camera);return
     }

@@ -94,17 +94,30 @@ window.addWater=function(scene,school,reef,renderer){
         shader.uniforms.bodies={value:bodies.map(f=>f.p)}
         shader.uniforms.axes={value:bodies.map(f=>f.d)}
       }
+      if(contact&&reef.cuttleShade){
+        shader.uniforms.mantle={value:reef.cuttleShade.body}
+        shader.uniforms.facing={value:reef.cuttleShade.axis}
+      }
       shader.uniforms.seaTime=clock
       shader.uniforms.tide=flow
       shader.vertexShader='varying vec3 marineP;\n'+shader.vertexShader.replace('#include <project_vertex>',`
         marineP=(modelMatrix*vec4(transformed,1.)).xyz;
         #include <project_vertex>`)
-      shader.fragmentShader=(contact?'uniform vec3 bodies[4],axes[4];\n':'')+'varying vec3 marineP;\n'+waves+lighting+'\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      shader.fragmentShader=(contact?'uniform vec3 bodies[4],axes[4],mantle,facing;\n':'')+'varying vec3 marineP;\n'+waves+lighting+'\n'+shader.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
         float a=waveLight(marineP.xy-vec2(.53,-.24)*marineP.z);
         float b=waveLight(marineP.yx*.76-vec2(-.24,.53)*marineP.z);
         vec3 albedo=diffuseColor.rgb;
         ${contact?`
+         ${reef.cuttleShade?`
+         vec3 offset=marineP-mantle;
+         vec2 bearing=normalize(facing.xy+vec2(.00001));
+         float gap=max(0.,-offset.z);
+         vec2 projected=offset.xy+gap*vec2(.20,-.14);
+         vec2 rel=vec2(dot(projected,bearing),dot(projected,vec2(-bearing.y,bearing.x)));
+         float falloff=length(rel/(vec2(.15,.063)+.23*gap));
+         albedo*=1.-.66*(1.-smoothstep(.22,1.24,falloff))*exp(-gap*3.1);
+         `:''}
          float substrate=length((marineP.xy-vec2(-.986,-.408))/vec2(.09,.084));
          albedo*=.45+.55*smoothstep(.83,1.09,substrate);
          for(int j=0;j<4;j++){
@@ -130,10 +143,11 @@ window.addWater=function(scene,school,reef,renderer){
   }
   let seed=479
   function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+  const span=reef.spill?7.75:5
   const N=930, total=school.food.length+N
   const dust=new T.BufferGeometry(),xyz=new T.BufferAttribute(new Float32Array(total*3),3)
   const sizes=new Float32Array(total)
-  const debris=Array.from({length:N},()=>new T.Vector3((rnd()-.5)*5,rnd()*4-1.55,rnd()*1.55-.24))
+  const debris=Array.from({length:N},()=>new T.Vector3(rnd()*span-2.5,rnd()*4-1.55,rnd()*1.55-.24))
   for(let i=0;i<total;i++)sizes[i]=i<school.food.length?1.14:.25+.8*rnd()
   dust.setAttribute('position',xyz);dust.setAttribute('radius',new T.BufferAttribute(sizes,1))
   const points=new T.Points(dust,new T.ShaderMaterial({
@@ -160,8 +174,8 @@ window.addWater=function(scene,school,reef,renderer){
       if(dt){
         p.addScaledVector(school.current(p,water),dt)
         p.z-=.002*dt
-        if(p.x<-2.5)p.x+=5
-        if(p.x>2.5)p.x-=5
+        if(p.x<-2.5)p.x+=span
+        if(p.x>span-2.5)p.x-=span
         if(p.y>2.45)p.y-=4
         if(p.y<-1.55)p.y+=4
         if(p.z<-.25)p.z+=1.56

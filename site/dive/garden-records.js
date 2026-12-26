@@ -64,6 +64,34 @@ window.reefRecords.push(...[
     }
   },
   {
+    "id": "40",
+    "commonName": "Broadclub cuttlefish",
+    "scientificName": "Ascarosepion latimanus",
+    "inspector": {
+      "fact": "The broadclub cuttlefish can change its colour and raise tiny skin bumps called papillae. A pale band often crosses its back. The route and timing here illustrate one possible response to contrasting backgrounds.",
+      "lookFor": "Follow it from sand to coral. Watch the edge of the mantle, then the tips of the arms.",
+      "question": "What changes along the outline as the cuttlefish leaves the sand?",
+      "references": [
+        {
+          "title": "MarineBio · Broadclub cuttlefish under the earlier name Sepia latimanus",
+          "url": "https://www.marinebio.org/species/broadclub-cuttlefishes/sepia-latimanus/"
+        },
+        {
+          "title": "Bunaken · Broadclub cuttlefish in the field · compare 0:35 and 0:45",
+          "url": "https://youtu.be/yI_1JleJU8A?t=35"
+        },
+        {
+          "title": "Visual cues and papillae in common cuttlefish",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/19294390/"
+        },
+        {
+          "title": "Australian Museum · Lizard Island Field Guide · Ascarosepion latimanus",
+          "url": "https://lifg.australian.museum/Group.html?groupId=06x7MW0Y&hierarchyId=qBHH2Q3E"
+        }
+      ]
+    }
+  },
+  {
     "id": "57",
     "commonName": "Sargassum",
     "scientificName": "Sargassum sp.",
@@ -75,6 +103,30 @@ window.reefRecords.push(...[
         {
           "title": "Reef Authority · Sargassum",
           "url": "https://elearning.gbrmpa.gov.au/mod/book/view.php?chapterid=43&id=2113"
+        }
+      ]
+    }
+  },
+  {
+    "id": "58",
+    "commonName": "Shoal weed (seagrass)",
+    "scientificName": "Halodule uninervis",
+    "inspector": {
+      "fact": "Shoal weed is a flowering plant. Its roots and horizontal stems anchor it in sand. Each narrow leaf has a central vein and three little points at its tip. It is common in shallow coastal meadows of the Great Barrier Reef.",
+      "lookFor": "Watch the tips bend, then trace a leaf down to the sand. Compare a shoot here with the Sargassum on rock.",
+      "question": "Which parts of the seagrass move when the current reverses, and which stay in place?",
+      "references": [
+        {
+          "title": "Reef Authority · Inshore seagrass monitoring",
+          "url": "https://elibrary.gbrmpa.gov.au/server/api/core/bitstreams/4c297909-f3e8-41de-8642-659d44bdf80e/content#page=165"
+        },
+        {
+          "title": "Queensland · Leaf and tip identification",
+          "url": "https://parks.qld.gov.au/__data/assets/pdf_file/0024/421638/post-flood-seagrass-monitoring-gsmp-2024.pdf#page=9"
+        },
+        {
+          "title": "Seagrass-Watch · How to identify a seagrass",
+          "url": "https://www.seagrasswatch.org/idseagrass/"
         }
       ]
     }

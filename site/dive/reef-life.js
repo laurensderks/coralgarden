@@ -1,5 +1,5 @@
 window.loadReefGLB = async function(id) {
-  if (!['48','50','56'].includes(String(id))) throw Error('Unknown animal')
+  if (!['40','40-mid','40-far','48','50','56'].includes(String(id))) throw Error('Unknown animal')
   const r = await fetch('dive/'+id+'.glb')
   if (!r.ok) throw Error('Reef animal download failed '+id)
   return new ReefPreviewThree.GLTFLoader().parseAsync(await r.arrayBuffer(),'')
