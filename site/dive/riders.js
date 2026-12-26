@@ -1,0 +1,163 @@
+/* Whitetip and sharksucker share the dive clock and the original turtle.
+   The crossing times describe a teaching sequence, not a wild activity budget. */
+window.createRiders=function({THREE:T,scene,garden,prepareSubject,notify}){
+ const V=(...p)=>new T.Vector3(...p),up=V(0,0,1),M=()=>new T.Matrix4(),Q=()=>new T.Quaternion()
+ const {clamp,smoothstep}=T.MathUtils
+ const turn=2*Math.PI,normal=V(0,1,0)
+ const turtle=garden.allFish.find(f=>f.id==='50')
+ function actor(id,length,label){
+   const root=new T.Group();root.name=label;root.visible=false;scene.add(root)
+   const f={id,root,position:V(0,-1,.6),heading:V(1,0,0),length,scale:1,state:'Loading '+label,update(){},
+     getFocus(){return id==='56'?root.position.clone():root.position.clone().addScaledVector(f.heading,.425)}}
+   f.ready=window.loadReefGLB(id).then(async file=>{
+     const model=file.scene
+     f.bones=[]
+     model.traverse(m=>{
+       if(m.isMesh){
+         m.receiveShadow=false;m.castShadow=false
+         m.boundingSphere=new T.Sphere(V(),length*.87)
+         m.frustumCulled=true
+         m.material=new T.MeshStandardMaterial().copy(m.material)
+         if(m.name.startsWith('01'))f.body=m
+         m.material.roughness=.79
+         // Soften the blue haze while the lens is tracking a distant swimmer.
+         m.material.customProgramCacheKey=()=> 'rider-distance'
+         m.material.onBeforeCompile=s=>{
+           s.vertexShader=s.vertexShader.replace('#include <fog_vertex>','#include <fog_vertex>\n#ifdef USE_FOG\n vFogDepth *= .68;\n#endif')
+         }
+       }
+       if(m.isBone)f.bones.push({b:m,rest:m.quaternion.clone(),last:m.quaternion.clone()})
+     })
+     root.add(model)
+     const mixer=new T.AnimationMixer(model)
+     mixer.clipAction(file.animations[0]).play()
+     // Sampling a fresh pose before post-animation steering avoids accumulating twists.
+     f.pose=(t,adjust)=>{
+       for(const a of f.bones)a.b.quaternion.copy(a.last)
+       mixer.setTime(t%file.animations[0].duration)
+       for(const a of f.bones){a.last.copy(a.b.quaternion);adjust(a.b,a.rest)}
+       root.updateMatrixWorld(true)
+     }
+     if(!f.body)throw Error('Missing body mesh')
+     try{await prepareSubject(model)}catch(e){console.warn('Using first draw for '+label)}
+     f.loaded=true
+   }).catch(e=>{f.state=label+' unavailable';console.error(label,e);notify(f.state)})
+   return f
+ }
+ const shark=actor('48',1.5,'Whitetip reef shark'),guest=actor('56',.36,'Sharksucker')
+ // Same material landmarks as the Changing hosts study. Offsets are in the
+ // actual local coordinates of each GLB and the result is in world coordinates.
+ function probe(m,x,y,z,flip){
+   const a=m.geometry.attributes.position,sign=flip?-1:1,p=V()
+   const ids=[[0,0],[-.032,0],[.032,0],[0,-.012],[0,.012]].map(([dx,dz])=>{
+     let best=Infinity,k=0
+     for(let i=0;i<a.count;i++){
+       p.fromBufferAttribute(a,i)
+       const d=(p.x-x-dx*sign)**2+(p.z-z-dz*sign)**2+(p.y-y)**2*(flip?.014:.055)
+       if(d<best){best=d;k=i}
+     }
+     return k
+   })
+   return ()=>{
+     const [p,front,back,lo,hi]=ids.map(i=>m.getVertexPosition(i,V()).applyMatrix4(m.matrixWorld))
+     const a=back.sub(front).normalize(),b=a.clone().cross(hi.sub(lo)).normalize()
+     return {p,q:Q().setFromRotationMatrix(M().makeBasis(a,b,a.clone().cross(b).normalize())),out:b.negate()}
+   }
+ }
+ let shell,flank
+ turtle?.ready?.then(()=>{if(turtle.shell)shell=probe(turtle.shell,.081,.18,-.074,true)})
+ const lags=[0,.082,.175,.267,.36,.455,.546,.628,.704,.771,.834,.900,.98,1.068,1.147]
+ // Arc-length sampling keeps the shark's pace steady around both ends.
+ const loop=new T.CatmullRomCurve3([
+   V(-1.65,-.43,.50),V(-.48,.25,.52),V(.98,.21,.545),V(1.92,-.55,.54),
+   V(2.03,-1.79,.465),V(1.29,-2.59,.44),V(-.32,-2.76,.446),V(-1.77,-2.33,.48),V(-2.02,-1.28,.48)
+ ],true)
+ loop.arcLengthDivisions=480
+ const length=loop.getLength(),u=s=>((s/length)%1+1)%1
+ const tangent=s=>loop.getTangentAt(u(s)),angle=s=>{const d=tangent(s);return Math.atan2(d.y,d.x)}
+ function upright(d){
+   const a=d.clone().negate(),b=a.clone().cross(up).normalize()
+   return Q().setFromRotationMatrix(M().makeBasis(a,b.clone().cross(a),b))
+ }
+ const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
+ let travel=.18
+ shark.update=(dt,time,current,level,following,macro)=>{
+   if(!shark.loaded)return
+   shark.root.visible=!macro
+   travel+=.427*dt
+   const s=travel,dir=tangent(s)
+   shark.root.position.copy(loop.getPointAt(u(s)))
+   shark.root.quaternion.copy(upright(dir))
+   shark.heading.copy(dir)
+   shark.position.copy(shark.root.position).addScaledVector(dir,-.137)
+   shark.state='Patrolling the garden edge'
+   shark.pose(time,(bone)=>{
+     if(!bone.name.startsWith('Axial'))return
+     const i=Number(bone.name.slice(5))
+     if(i>0&&i<lags.length)bone.rotateZ(clamp(wrap(angle(s-lags[i])-angle(s-lags[i-1])),-.15,.15)*.84)
+   })
+   if(!flank)flank=probe(shark.body,-.157,.074,.033,false)
+ }
+ let host=0,leg=null,wait=6,freeHeading=V(),prev=V(),started=false
+ const ease=x=>{x=clamp(x,0,1);return x*x*x*(10-15*x+6*x*x)}
+ const command=()=>{
+   if(leg)return notify('Watch the fish approach the new host.')
+   if(!shell||!guest.loaded||!shark.loaded)return notify('Waiting for both hosts to load.')
+   if(!host&&turtle.position.z>1.22)return notify('Watch for the turtle to dive first.')
+   wait=0
+ }
+ guest.transfer=shark.transfer=command
+ function roll(a,b,k){
+   // Maintain the same quaternion hemisphere through an upside-down release.
+   const q=b.clone()
+   if(a.dot(q)<0)q.set(-q.x,-q.y,-q.z,-q.w)
+   return a.clone().slerp(q,k)
+ }
+ guest.update=(dt,time,current,level,following,macro)=>{
+   if(!guest.loaded||!flank)return
+   guest.root.visible=!macro
+   const pads=[flank(),shell?.()]
+   if(!started){started=true;prev.copy(pads[0].p)}
+   if(!leg&&shell&&dt){
+     wait-=dt
+     if((host&&turtle.position.z>1.06)||wait<=0&&(host||turtle.position.z<1.18)){
+       const src=pads[host],dst=pads[1-host]
+       const dist=src.p.distanceTo(dst.p)
+       leg={t:0,duration:clamp(dist*1.18+2.45,4.7,9.8),start:src.p.clone(),out:src.out.clone(),
+          launch:V(-1,0,0).applyQuaternion(src.q),to:1-host}
+       freeHeading.copy(leg.launch)
+     }
+   }
+   let p=pads[host].p.clone(),q=pads[host].q.clone(),swim=0
+   if(leg){
+     leg.t+=dt
+     const target=pads[leg.to],age=leg.t,left=leg.duration-age,k=clamp(age/leg.duration,0,1)
+     const launch=ease(age/1.18),land=ease(left/1.32)
+     const a=leg.start.clone().addScaledVector(leg.launch,.29*age).addScaledVector(leg.out,.19)
+     const fwd=V(-1,0,0).applyQuaternion(target.q)
+     const b=target.p.clone().addScaledVector(fwd,-.21*left).addScaledVector(target.out,.23)
+     const pos=a.lerp(b,k*k*(3-2*k))
+     pos.z+=(1.36-pos.z)*Math.sin(Math.PI*k)**2
+     pos.z=Math.min(1.70,pos.z)
+     p.lerp(pos,launch).lerp(target.p,1-land)
+     const d=p.clone().sub(prev)
+     if(d.lengthSq()>.0000001&&dt){
+       d.normalize();d.z=clamp(d.z,-.86,.86);d.normalize()
+       freeHeading.lerp(d,1-Math.exp(-dt*8)).normalize()
+     }
+     swim=ease(age/.84)*ease(left/.84)
+     const mid=upright(freeHeading)
+     q=roll(roll(q,mid,ease((age-.16)/1.17)),target.q,1-ease((left-.19)/1.18))
+     if(left<=0){host=leg.to;leg=null;wait=host?6:14}
+   }
+   const label=['shark','turtle']
+   guest.state=leg?'Swimming to the '+label[leg.to]:'Riding the '+label[host]
+   guest.host=leg?null:host?'50':'48'
+   guest.contactError=leg?null:p.distanceTo(pads[host].p)
+   prev.copy(p);guest.root.position.copy(p);guest.root.quaternion.copy(q)
+   guest.heading.set(-1,0,0).applyQuaternion(q)
+   guest.position.copy(p).addScaledVector(guest.heading,-.124)
+   guest.pose(time,(bone,bind)=>bone.quaternion.slerp(bind,.86*(1-swim)))
+ }
+ return [shark,guest]
+}

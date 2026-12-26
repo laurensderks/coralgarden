@@ -365,7 +365,7 @@ window.buildGarden=function(scene,reef,school,variant=0){
    return m
  }
  // New limestone ledges grow from below the sand. The exposed top anchors each animal.
- function ledge(x,y,z,rx,ry,salt,turf=false){
+ function ledge(x,y,z,rx,ry,salt,turf=false,flatTop=false){
    const rz=(z+.315)*.56
    const g=new T.SphereGeometry(1,88,54),pos=g.attributes.position,col=[]
    for(let i=0;i<pos.count;i++){
@@ -373,7 +373,7 @@ window.buildGarden=function(scene,reef,school,variant=0){
      const n=.057*Math.sin(a*9+salt)*Math.sin(b*11-c)+.03*Math.cos(b*23+c*13+a*7+salt)+.016*Math.sin(c*28+b*39)
      const fac=1+n*(1-c*.45)
      const px=a*rx*fac,py=b*ry*fac
-     const flat=salt===39||salt===4||salt===5
+     const flat=flatTop||salt===39||salt===4||salt===5
      const top=c>0&&flat?Math.pow(c,.29)*rz+rz*n*.23:c*rz*fac
      pos.setXYZ(i,px,py,top)
      g.attributes.uv.setXY(i,px*6.5+top*2.73,py*7.5-top*2.86)
@@ -509,5 +509,6 @@ window.buildGarden=function(scene,reef,school,variant=0){
      }
    }
  }
- return {station,sand,sites,fish,animals,meshes,allFish,update,homes,step(dt,t){residents.step(dt,t);station.step(dt,t);sand?.step(dt,t)}}
+ const beds=sand&&window.plantGarden?.(T,scene,reef,school,sites,ledge)
+ return {beds,station,sand,sites,fish,animals,meshes,allFish,update,homes,step(dt,t){residents.step(dt,t);station.step(dt,t);sand?.step(dt,t)}}
 }

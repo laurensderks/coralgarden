@@ -35,12 +35,13 @@ summary{cursor:pointer}details a{display:block;margin-top:10px;overflow-wrap:any
 <video aria-label="A silent introductory dive over the reef" controls playsinline preload="none" poster="Into the Current/Into the Current.png" src="Into the Current/Into the Current.mp4"></video>
 </section>
 <div class="tools"><h2>Choose an observation</h2><input type="search" id="search" placeholder="Search the field guide" aria-label="Search by common or scientific name"></div>
-<p>The garden brings several habitats together. The timing of animal responses is illustrative. The turtle’s wink is a playful extra.</p>
+<p>The garden brings several habitats together. Find the whitetip reef shark and follow the sharksucker between hosts. Visit Sargassum to tour the eight coral and seaweed beds. The crossings and timing of animal responses are illustrative. The turtle’s wink is a playful extra.</p>
 <div class="links"><a href="reef-phase1.html">Sheltered garden</a><a href="reef-station.html">Cleaning station</a><a href="reef-sand.html">Sand flat</a></div>
 <div id="cards"></div>
 </main>
 <script src="dive/records.js"></script>
 <script src="dive/reef-life.js"></script>
+<script src="dive/garden-records.js"></script>
 <script>
 const cards=document.querySelector('#cards'),search=document.querySelector('#search')
 function element(type,text,parent){const item=document.createElement(type);item.textContent=text;parent.append(item);return item}

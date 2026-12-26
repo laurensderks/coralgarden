@@ -555,6 +555,7 @@ function glance(dt){
    animal.traverse(m=>{
      if(m.isBone){bones[m.name]=m;rest.push({bone:m,q:m.quaternion.clone()})}
      if(!m.isMesh)return
+     if(/^Carapace/i.test(m.name))f.shell=m
      m.userData.reefId='50'
      m.userData.fishIndex=root.userData.fishIndex
      if(/inner.*eyelid/i.test(m.name)){
@@ -639,4 +640,3 @@ function glance(dt){
  })
  return [f]
 }
-

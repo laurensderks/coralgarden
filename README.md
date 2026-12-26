@@ -1,6 +1,6 @@
 # Into the Current · Coral Garden
 
-This repository contains the student edition of the Great Barrier Reef dive. It runs in a WebGL 2 browser. The 33 observations, two 3D study viewers and searchable field guide use the files inside `site`. The student copy omits the project brief, research boards, Blender scenes and Unreal projects. The thorny seahorse photo link goes to Fishes of Australia. The turtle uses the same model as the offline dive, served as a binary GLB.
+This repository contains the student edition of the Great Barrier Reef dive. It runs in a WebGL 2 browser. The 36 observations, two 3D study viewers and searchable field guide use the files inside `site`. The student copy omits the project brief, research boards, Blender scenes and Unreal projects. The thorny seahorse photo link goes to Fishes of Australia. The turtle uses the same model as the offline dive, served as a binary GLB.
 
 ## Publish with GitHub Desktop and Render
 
@@ -21,12 +21,15 @@ Append the following paths to your site address.
 | Garden | `/` |
 | Searchable field guide and introductory video | `/reef-guide.html` |
 | Cauliflower coral | `/?watch=12` |
+| Seaweed and coral tour | `/?watch=57` |
+| Whitetip reef shark | `/?watch=48` |
+| Sharksucker and changing hosts | `/?watch=56` |
 | Green turtle | `/?watch=50` |
 | Pygmy seahorse | `/?watch=51` |
 | Thorny seahorse | `/?watch=52` |
 
 ## Operating notes
 
-The local HTTP check requested around 91 MB for a first visit before CDN compression, including the turtle. Additional models load as needed. Check the [Render usage dashboard](https://dashboard.render.com/) after a small trial. Actual network transfer depends on caching, compression and the students' choices. Keep an eye on the workspace bandwidth allowance.
+The initial dive loads the turtle, shark and remora. The shark and remora add about 19.5 MB before transfer compression. The nursery beds reuse procedural meshes across 32 placements. Additional models load as needed. Check the [Render usage dashboard](https://dashboard.render.com/) after a small trial. Actual network transfer depends on caching, compression and the students' choices. Keep an eye on the workspace bandwidth allowance.
 
 Run `node verify.mjs` before each release. For local viewing serve `site` over HTTP. In the original project the separate export script regenerates the student edition and checksums. Review the changes in GitHub Desktop before pushing a new version. Render normally redeploys from the connected branch after a push.

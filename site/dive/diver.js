@@ -52,7 +52,7 @@ window.createDiver=function(camera,school,obstacles,notify){
     ctrl.mode='follow';ctrl.index=index
     const f=school.fish[index]
     gaze.copy(f.position)
-    if(Number(f.id)>=50){
+    if(Number(f.id)>=50||f.id==='48'){
       special=true
       detail('whole')
       return
@@ -102,12 +102,14 @@ window.createDiver=function(camera,school,obstacles,notify){
       return
     }
     if(!special)return
-    const f=school.fish[ctrl.index], turtle=f.id==='50'
+    const f=school.fish[ctrl.index], turtle=f.id==='50'||f.id==='48'||f.id==='56'
     part=which
     const bearing=Math.atan2(f.heading.y,f.heading.x)
     orbit=turtle?bearing+(part==='face'?.32:1.03):-1.92
     elevation=turtle?(part==='face'?.10:.36):.10
     range=f.length*(turtle?(part==='whole'?1.03:.29):part==='whole'?1.71:part==='face'?.52:.48)
+    if(f.id==='56'){range=f.length*(part==='whole'?1.29:.62);elevation=part==='whole'?.56:.41;orbit=bearing+1.44}
+    if(f.id==='48'){range=f.length*(part==='whole'?.91:.37);orbit=bearing+1.29}
     near=f.length*(turtle?.17:.22)
     far=f.length*4.2
     ctrl.subjectSize=f.length*(part==='whole'?1:turtle?.52:.4)
@@ -144,8 +146,8 @@ window.createDiver=function(camera,school,obstacles,notify){
   function observe(m){
     swim();ctrl.mode='observe'
     const s=m.userData.size,id=m.userData.reefId
-    if(+id>=11||['04','05','06','08','station','sand'].includes(id))ctrl.subjectSize=s
-    fixed={position:m.userData.focus,heading:new V(1,0,0),scale:0,table:id==='11',cauliflower:id==='12',mesh:m}
+    if(m.userData.bed!=null||+id>=11||['04','05','06','08','station','sand'].includes(id))ctrl.subjectSize=s
+    fixed={position:m.userData.focus,heading:new V(1,0,0),scale:0,table:id==='11',cauliflower:id==='12'&&m.userData.bed==null,mesh:m}
     if(fixed.cauliflower){
       const source=window.reefMasters?.['12'],base=window.reefMeshes?.['12']
       const p=source?.macroPoint&&base?
@@ -171,6 +173,10 @@ window.createDiver=function(camera,school,obstacles,notify){
     range=Math.max(id==='15'?.051:id==='13'?.062:.07,s*(id==='20'?1.94:id==='13'?2.09:id==='16'?1.62:['21','22','24','25'].includes(id)?2.09:1.81))
     orbit=id==='station'?-1.67:id==='13'?-1.39:-Math.PI*.5
     elevation=({'04':.51,'05':.54,'06':.57,'08':1.1,'11':1.13,'13':.91,'15':.39,'16':.43,'17':.46,'20':.8,'21':.62,'22':.92,'23':1.04,'24':.56,'25':.42,'sand':.64})[id]||.46
+    if(m.userData.bed!=null){
+      range=s*(id==='01'||id==='21'?2.36:2.03);elevation=.65;near=s*.18;far=s*3.6
+      if([3,4,5,7].includes(m.userData.bed)){orbit=1.57;elevation=1.04}
+    }
     if(id==='08'){elevation=.36;near=s*.88;range=s*1.79}
     manual=true
   }
@@ -306,7 +312,7 @@ window.createDiver=function(camera,school,obstacles,notify){
   // Tiny residents have real-world millimetre-scale hosts. Give their
   // inspection camera the clearance of a macro lens instead of a diver.
   function trackResident(f,dt,advance,paused){
-    const turtle=f.id==='50'
+    const turtle=f.id==='50'||f.id==='48'||f.id==='56'
     const point=part==='whole'?f.position:f.getFocus?.(part)||f.position
     if(advance)dolly(-advance*dt*range*1.35)
     if(!paused&&!ctrl.reduced){
@@ -315,7 +321,7 @@ window.createDiver=function(camera,school,obstacles,notify){
       if(!resume)manual=false
     }
     if(!manual&&turtle){
-      const bearing=Math.atan2(f.heading.y,f.heading.x)+(part==='face'?.32:1.03)
+      const bearing=Math.atan2(f.heading.y,f.heading.x)+(f.id==='56'?1.44:f.id==='48'?1.29:part==='face'?.32:1.03)
       orbit=wrap(orbit+clamp(wrap(bearing-orbit),-1.6,1.6)*(1-Math.exp(-dt*2.1)))
     }
     const turn=manual||ctrl.reduced?0:Math.sin(elapsed*.41)*(turtle?.19:.12)

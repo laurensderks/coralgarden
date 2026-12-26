@@ -1,0 +1,101 @@
+/* Real nursery geometries, in metres. Keep each bed grouped for culling.
+   The original observation models remain at their own study stations. */
+window.plantGarden=function(T,scene,reef,school,sites,ledge){
+ const {initial,createPatch,species,random}=window.gardenNursery
+ const V=T.Vector3,up=new V(0,0,1),tip=new T.Quaternion().setFromAxisAngle(new V(1,0,0),Math.PI/2)
+ const patches=[],meshes=[],clock={value:0},flow={value:0}
+ const groups=[
+  // Seed, height (cm), number of shoots, nodes, number of copies, footprint radius.
+  ['sargassum',-.89,-1.10,-.096,2831,32,6,9,6,.26],
+  ['opuntia',-.56,-1.22,-.158,9301,10,7,5,6,.151],
+  ['padina',-1.18,-.91,-.115,7129,11,7,4,4,.158],
+  ['nasuta',-1.68,2.01,-.01,3367,19,7,5,2,.29],
+  ['damicornis',-.285,1.90,-.047,2994,15,7,4,3,.228],
+  ['muricata',-1.01,2.018,-.098,3661,27,5,4,2,.268],
+  ['turbinaria',-1.71,1.045,-.097,3442,17,6,5,4,.16],
+  ['cylindracea',-.064,1.498,-.137,5128,13,6,5,5,.154]
+ ]
+ const choices=new Map()
+ function material(flex){
+   const mat=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:11,specular:0x142122})
+   mat.customProgramCacheKey=()=>flex?'algae-1':'coral-1'
+   mat.onBeforeCompile=s=>{
+     Object.assign(s.uniforms,{seconds:clock,current:flow,flex:{value:flex}})
+     s.vertexShader='uniform float seconds,current,flex;attribute vec3 response;\n'+s.vertexShader.replace('#include <begin_vertex>',[
+       'vec3 transformed=position;',
+       'float h=clamp(position.y,0.,1.);',
+       'float a=seconds*1.35+dot(instanceMatrix[3].xy,vec2(5.3,3.9));',
+       'float wave=sin(a-2.1*h)+.34*sin(a*1.61-h*3.2);',
+       'if(flex>0.){',
+       ' vec3 bend=vec3(wave,.33*sin(.84*a-h),-.13*wave*wave*current);',
+       ' transformed+=transpose(mat3(instanceMatrix))*bend*(flex*current*h*h/max(.001,length(instanceMatrix[1].xyz)));',
+       '}else{transformed-=response*clamp(abs(current)*(.46+.43*h+.08*sin(a)),0.,.95);}'
+     ].join('\n'))
+     s.vertexShader=s.vertexShader.replace('#include <color_vertex>','#include <color_vertex>\nvColor.rgb*=.65+.4*clamp(position.y,0.,1.);')
+   }
+   return mat
+ }
+ for(const [type,x,y,z,seed,height,density,nodes,count,radius] of groups){
+   const sp=species[type],id=sp.id||'57',rng=random(seed+73),base=ledge(x,y,z,radius*1.47,radius*1.14,seed,false,!sp.flex)
+   const cfg={...initial(type),detail:0,seed,height,density,nodes,count,bank:4,extension:78}
+   const patch=createPatch({...cfg,count:Math.min(count,2)})
+   const anchors=[],mat=material(sp.flex),forms=patch.forms,plants=[]
+   const patchIndex=patches.length
+   let triangles=0
+   for(const [j,f] of forms.entries()){
+     const mesh=new T.InstancedMesh(f.geo,mat,Math.ceil((count-j)/forms.length))
+     mesh.castShadow=mesh.receiveShadow=true
+     mesh.name=sp.name+' · '+(j+1)
+     mesh.userData={reefId:id,bed:patchIndex,anchors:[]}
+     for(let k=0;k<mesh.count;k++){
+       const i=k*forms.length+j,az=(i*2.39996+.33),r=count===2?.69:count===3?.62:i?Math.sqrt(i/(count-1))*.83:0
+       const a=count<=3?Math.PI*2*i/count+.19:az
+       const p=new V(x+radius*r*Math.cos(a),y+.86*radius*r*Math.sin(a),1)
+       const hit=new T.Raycaster(p,new V(0,0,-1)).intersectObject(base,false)[0]
+       if(!hit)throw Error('Missing growth surface '+type)
+       p.copy(hit.point);p.z-=.004
+       const h=height*.01*(i?rng(.69,.99):1)
+       const q=new T.Quaternion().setFromAxisAngle(up,rng(0,6.283)).multiply(tip)
+       const m=new T.Matrix4().compose(p,q,new V(h*rng(.84,1.12),h,h*rng(.87,1.08)))
+       mesh.setMatrixAt(k,m)
+       mesh.setColorAt(k,new T.Color(rng(.86,1.09),rng(.89,1.08),rng(.9,1.03)))
+       const box=f.geo.boundingBox.clone().applyMatrix4(m),extent=box.getSize(new V())
+       const seat={userData:{reefId:id,bed:patchIndex,focus:box.getCenter(new V()),size:Math.max(h,extent.x,extent.y)*1.07}}
+       mesh.userData.anchors.push(seat);anchors.push(seat)
+     }
+     mesh.computeBoundingSphere?.()
+     if(mesh.boundingSphere)mesh.boundingSphere.radius+=height*.003
+     triangles+=mesh.count*f.geo.index.count/3
+     scene.add(mesh);meshes.push(mesh);plants.push(mesh)
+   }
+   const target={userData:{reefId:id,bed:patchIndex,focus:new V(x,y,z+height*.0037),size:Math.max(radius*2.1,height*.0152)}}
+   patches.push({type,id,count,triangles,target,anchors,forms,plants,cfg})
+   choices.set(id,target)
+   if(!sites[id])sites[id]=target
+   reef.obstacles.push([x,y,z+height*.003,radius*1.06,radius*.86,height*.0052])
+ }
+ // Keep just one inspection bed at nursery standard detail. Build its two
+ // seed variants separately and discard their buffers when the camera moves on.
+ let active,generation=0
+ function observe(index){
+   const next=patches[index]
+   if(next===active)return
+   if(active)active.plants.forEach((mesh,j)=>{
+     const base=active.forms[j].geo
+     if(mesh.geometry!==base){mesh.geometry.dispose();mesh.geometry=base}
+   })
+   active=next
+   const current=++generation
+   if(!active)return
+   const load=j=>{
+     if(current!==generation)return
+     const mesh=next.plants[j]
+     const {cfg}=next
+     const patch=createPatch({...cfg,count:1,seed:cfg.seed+32491*j,detail:1})
+     mesh.geometry=patch.forms[0].geo
+     if(j+1<next.plants.length)requestAnimationFrame(()=>load(j+1))
+   }
+   requestAnimationFrame(()=>load(0))
+ }
+ return {patches,meshes,choices,observe,get detailed(){return active?.plants.filter((m,i)=>m.geometry!==active.forms[i].geo).length||0},update(t){clock.value=t;flow.value=T.MathUtils.clamp(school.flowX*7,-1,1)}}
+}
