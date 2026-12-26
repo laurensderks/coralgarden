@@ -149,6 +149,10 @@ nav{width:100%;justify-content:space-around;padding:5px;gap:0}nav button{flex-di
  #subject button{min-width:32px;padding-inline:7px}
 }
 @media(max-height:550px){#world #animalTools{top:58px}}
+@media(max-width:380px){
+ #findAnimals{flex-wrap:wrap;justify-content:center}
+ #findAnimals button{font-size:.72rem;padding-inline:9px}
+}
 
 /* First paint. The two fish and the reef scenery need no model or texture downloads. */
 #arrival{

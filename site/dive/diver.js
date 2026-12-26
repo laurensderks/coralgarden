@@ -23,6 +23,7 @@ window.createDiver=function(camera,school,obstacles,notify){
   camera.up.copy(up)
   position.copy(start)
   const ctrl={keys,focusDistance:0,subjectSize:0,mode:'swim',index:-1,reduced:false,home,swim,drift,follow,detail,observe,look,dolly,scroll,stopScroll,step,
+    get schoolView(){return special&&part==='school'},
     get tablePatch(){return !!fixed?.macro&&range<.068},
     get observationMesh(){return fixed?.mesh},
     get lensSpan(){return special&&school.fish[ctrl.index]?.id==='40'?(part==='above'?1.25:part==='whole'?.74:.155):ctrl.subjectSize}}
@@ -49,14 +50,14 @@ window.createDiver=function(camera,school,obstacles,notify){
     stopScroll()
   }
   function drift(){swim();ctrl.mode='drift'}
-  function follow(index){
+  function follow(index,overview=false){
     swim()
     ctrl.mode='follow';ctrl.index=index
     const f=school.fish[index]
     gaze.copy(f.position)
     if(Number(f.id)>=50||f.id==='48'||f.id==='40'){
       special=true
-      detail('whole')
+      detail(overview&&f.id==='59'?'school':'whole')
       return
     }
     if(+f.id>=11)ctrl.subjectSize=f.length
@@ -120,7 +121,17 @@ window.createDiver=function(camera,school,obstacles,notify){
     near=f.length*(turtle?.17:.22)
     far=f.length*4.2
     ctrl.subjectSize=f.length*(part==='whole'?1:turtle?.52:.4)
-    camera.near=turtle?oldNear:f.id==='51'?.00010:.00035
+    if(f.id==='59'){
+      const group=part==='school'
+      orbit=group?-1.46:bearing+1.42
+      elevation=group?.43:.22
+      range=group?1.28:f.length*1.48
+      near=group?.76:f.length*.69
+      far=group?2.45:f.length*4.2
+      ctrl.subjectSize=group?1.45:f.length
+      camera.near=oldNear
+    }
+    else camera.near=turtle?oldNear:f.id==='51'?.00010:.00035
     camera.updateProjectionMatrix()
     manual=false;resume=0;arc=0;sweep=0;elapsed=0
   }
@@ -328,20 +339,21 @@ window.createDiver=function(camera,school,obstacles,notify){
       resume=Math.max(0,resume-dt)
       if(!resume)manual=false
     }
-    if(!manual&&(turtle||(f.id==='40'&&part!=='above'&&!ctrl.reduced))){
-      const bearing=Math.atan2(f.heading.y,f.heading.x)+(f.id==='40'?1.28:f.id==='56'?1.44:f.id==='48'?1.29:part==='face'?.32:1.03)
+    const fusilier=f.id==='59'
+    if(!manual&&(turtle||(f.id==='40'&&part!=='above'&&!ctrl.reduced)||(fusilier&&part==='whole'))){
+      const bearing=Math.atan2(f.heading.y,f.heading.x)+(fusilier?1.42:f.id==='40'?1.28:f.id==='56'?1.44:f.id==='48'?1.29:part==='face'?.32:1.03)
       orbit=wrap(orbit+clamp(wrap(bearing-orbit),-1.6,1.6)*(1-Math.exp(-dt*(f.id==='40'?4.5:2.1))))
     }
     const turn=manual||ctrl.reduced?0:Math.sin(elapsed*.41)*(turtle?.19:.12)
     arc+=(turn-arc)*(1-Math.exp(-dt*2))
-    carry.subVectors(point,gaze).clampLength(0,f.length*dt*2)
+    carry.subVectors(point,gaze).clampLength(0,fusilier?dt*.94:f.length*dt*2)
     gaze.copy(point)
-    const dist=range/(2*Math.tan(camera.fov*Math.PI/360))*Math.max(1,(turtle?1.20:f.id==='40'?1.18:.70)/camera.aspect)
+    const dist=range/(2*Math.tan(camera.fov*Math.PI/360))*Math.max(1,(fusilier||turtle?1.20:f.id==='40'?1.18:.70)/camera.aspect)
     const lift=manual||ctrl.reduced?0:.028*Math.sin(elapsed*.71)
     // Stay submerged. Tilt the sightline towards the surface along a
     // constant-radius arc, so a high angle doesn't squash the framing.
     const waterLine=f.surfaceZ??1.86
-    const ceiling=turtle?waterLine-(part==='whole'?.29:.075):Infinity
+    const ceiling=fusilier?waterLine-.11:turtle?waterLine-(part==='whole'?.29:.075):Infinity
     const upper=Math.asin(clamp((ceiling-gaze.z)/dist,-1,1))
     viewpoint(orbit+arc,Math.min(upper,clamp(elevation+lift,-.75,1.25)),dist)
     destination.z=Math.max(-.21,destination.z)

@@ -51,7 +51,12 @@ function initialise(){
  const garden=buildGarden(scene,reef,school,seed)
  const records=new Map(reefRecords.map(o=>[o.id,o]))
  const fishId=i=>i<school.fish.length?"03":garden.allFish[i].id
- const named=i=>i<school.fish.length?"Puller "+number(i):records.get(fishId(i)).commonName+(+fishId(i)>=40?'':" "+number(garden.allFish.slice(0,i).filter(f=>f.id===fishId(i)).length))
+ function named(i){
+   if(i<school.fish.length)return 'Puller '+number(i)
+   const id=fishId(i)
+   if(id==='59')return 'Fusilier '+number(garden.allFish[i].number-1)
+   return records.get(id).commonName+(+id>=40?'':' '+number(garden.allFish.slice(0,i).filter(f=>f.id===id).length))
+ }
  garden.animals.forEach((m,j)=>m.userData.fishIndex=school.fish.length+j)
 
  const polyps=makePolypDetail(reef,scene)
@@ -150,6 +155,12 @@ function initialise(){
      }
    }
  }
+ const fusiliers=garden.sand&&window.makeFusiliers?.(T,reef,school,garden,seed)
+ const shoal=fusiliers&&drawFusiliers(T,scene,ocean,fusiliers)
+ if(fusiliers)for(const f of fusiliers.fish){
+   f.index=garden.allFish.push(f)-1
+   $('choose').add(new Option(named(f.index),f.index))
+ }
  const diver=createDiver(camera,{fish:garden.allFish,current:school.current,station:garden.station.client,sand:garden.sand},reef.obstacles,notify)
  let observing=null,selectedId=null
  const macro=createMacroCamera(camera,reef,swimmers.concat(garden.animals))
@@ -187,7 +198,7 @@ function initialise(){
  const up=new V(0,0,1), lateral=new V(), dorsal=new V(), basis=new T.Matrix4()
  let selected=-1, paused=false, time=0, frames=0, accumulator=0, previous=0, level=1
  const ray=new T.Raycaster(),pointer=new T.Vector2()
- const clickable=swimmers.concat(garden.meshes,meadow?.meshes||[],garden.beds?.meshes||[],reef.corals,reef.rocks,ocean.bottom,branches.mesh,cups.meshes)
+ const clickable=swimmers.concat(shoal?.meshes||[],garden.meshes,meadow?.meshes||[],garden.beds?.meshes||[],reef.corals,reef.rocks,ocean.bottom,branches.mesh,cups.meshes)
  function pick(x,y){
    const r=canvas.getBoundingClientRect()
    pointer.set(2*(x-r.left)/r.width-1,1-2*(y-r.top)/r.height)
@@ -202,7 +213,8 @@ function initialise(){
    pickedPart=hit?.userData.reefId==='58'?meadow.targetAt(contact.point.x,contact.point.y):hit?.userData.anchors?.[contact.instanceId]||hit
    contactRaised=hit?.userData.joined&&hit.geometry.attributes.color.getY(contact.face.a)>.28
    branchPoint=hit?.userData.colony===0?contact.point:undefined
-   if(hit && hit.userData.fishIndex!==undefined)inspect(hit.userData.fishIndex,x)
+   if(hit?.userData.reefId==='59')inspect(hit.userData.indices[contact.instanceId],x)
+   else if(hit && hit.userData.fishIndex!==undefined)inspect(hit.userData.fishIndex,x)
    else if(records.has(hit?.userData.reefId))inspect(-1,x,hit.userData.reefId)
    else if(!$('card').hidden)hideCard()
    else notify('Select the body of a fish or a coral branch')
@@ -225,7 +237,7 @@ function initialise(){
    const file=fish?'Blue-green puller':'Branching coral'
    card.insertBefore($('track'),$('references'))
    $('details').innerHTML='<h2>'+record.commonName+'</h2><em>'+record.scientificName+'</em>'+
-   (fish&&+selectedId<40?'<small>'+named(index)+'</small>':'')+
+   (fish&&(+selectedId<40||selectedId==='59')?'<small>'+named(index)+'</small>':'')+
    '<img src="Into the Current/'+file+'.png" alt="Blender close-up of '+record.commonName+'"><p>'+s.fact+'</p><p class="question">'+s.question+'</p>'
    const image=$('details').querySelector('img')
    image.before($('track'))
@@ -244,7 +256,7 @@ function initialise(){
    $('track').hidden=false
    $('track').textContent=!fish?(macro.active?'Back to dive':branchPoint?'Inspect a nearby tip':'Inspect the central colony'):index===diver.index?'Stop following':'Follow fish '+number(index)
    if((selectedId!=='01'||pickedPart?.userData.bed!=null)&&!fish)$('track').textContent=diver.mode==='observe'&&observing===selectedId?'Return to swim':'Look closer'
-   if(fish&&selectedId!=='03')$('track').textContent=index===diver.index?'Stop following':'Follow this fish'
+   if(fish&&selectedId!=='03')$('track').textContent=index===diver.index&&!diver.schoolView?'Stop following':'Follow this fish'
    if(selectedId==='40'&&index!==diver.index)$('track').textContent='Follow the cuttlefish'
    if(selectedId==='50'&&index!==diver.index)$('track').textContent='Follow the turtle'
    if(s.discovery){
@@ -295,7 +307,7 @@ function initialise(){
    $('subject').hidden=diver.mode!=='follow'&&!fixed
    $('tip').hidden=diver.mode==='follow'
    if(diver.mode==='follow'){
-     $('who').textContent=named(diver.index)
+     $('who').textContent=diver.schoolView?'30 yellowtail fusiliers':named(diver.index)
      $('choose').value=diver.index
    }
    if(fixed){
@@ -307,11 +319,11 @@ function initialise(){
  function release(){
    leaveMacro();diver.swim();hideCard();labels()
  }
- function follow(i){
+ function follow(i,overview=false){
    leaveMacro()
    $('notice').textContent=''
    hideCard()
-   diver.follow((i+garden.allFish.length)%garden.allFish.length)
+   diver.follow((i+garden.allFish.length)%garden.allFish.length,overview)
    labels()
  }
  function nearestVisible(){
@@ -348,13 +360,19 @@ function initialise(){
    labels();canvas.focus()
  }
  $('track').onclick=()=>{
-   if(selected>=0)return selected===diver.index?release():follow(selected)
+   if(selected>=0)return selected===diver.index&&!diver.schoolView?release():follow(selected)
    if(selectedId==='01'&&pickedPart?.userData.bed==null)return macro.active?leaveMacro():startMacro(branchPoint)
    if(diver.mode==='observe'&&observing===selectedId)return release()
    see(selectedId,pickedPart?.userData.reefId===selectedId?pickedPart:garden.sites[selectedId])
  }
- $('next').onclick=()=>follow(diver.index+1)
- $('prev').onclick=()=>follow(diver.index-1)
+ function neighbour(step){
+   const f=garden.allFish[diver.index]
+   if(f?.id!=='59')return follow(diver.index+step)
+   const fish=fusiliers.fish
+   follow(fish[(f.number-1+step+fish.length)%fish.length].index)
+ }
+ $('next').onclick=()=>neighbour(1)
+ $('prev').onclick=()=>neighbour(-1)
  $('who').onclick=()=>{pickedPart=diver.observationMesh;return diver.mode==='observe'&&observing==='sand'?inspect(garden.allFish.indexOf(garden.sand.gobies[0])):diver.mode==='observe'&&observing==='station'?inspect(garden.allFish.indexOf(garden.station.attendant)):inspect(diver.index,innerWidth/2,observing)}
  $('release').onclick=$('swim').onclick=release
  $('closeCard').onclick=()=>{hideCard();canvas.focus()}
@@ -393,7 +411,7 @@ function initialise(){
      const watching=$('lookFirst').checked
      if(watching&&nearStation&&(id==='18'||id==='19'))$('stationView').click()
      else if(i>=0){
-       follow(i)
+       follow(i,id==='59')
        if(watching&&id!=='40')diver.dolly(({'03':.18,'07':.105,'09':.145,'10':.15,'14':.105,'28':.059})[id]||0)
      }
      else if(garden.beds?.choices.has(id)&&(id==='57'||new URLSearchParams(location.search).get('bed')===id)){
@@ -452,16 +470,23 @@ function initialise(){
      if(observing!=='57')action('Study specimen',()=>{pickedPart=null;if(observing==='01')startMacro();else see(observing)})
      return
    }
+   if(id==='59'){
+     const switchTo=part=>{diver.detail(part);labels()}
+     action('School',()=>switchTo('school')).setAttribute('aria-pressed',String(diver.schoolView))
+     action('Fish '+number(animal.number-1),()=>switchTo('whole')).setAttribute('aria-pressed',String(!diver.schoolView))
+     action('Plankton',()=>{
+       if(paused)$('pause').click()
+       fusiliers.feed()
+       notify('Watch for a quick bite as a fish reaches a drifting speck.')
+     })
+     action('Reverse flow',reverseFlow)
+     return
+   }
    if(id==='58'){
      const point=diver.observationMesh.userData.focus
      action('Blades',()=>see('58',meadow.targetAt(point.x,point.y,.15)))
      action('Meadow',()=>see('58',meadow.targetAt(point.x,point.y,.84)))
-     action('Reverse flow',()=>{
-       $('current').value=school.flowX>0?'-.082':'.10'
-       $('current').onchange()
-       if(paused)$('pause').click()
-       notify('Current flowing '+(school.flowX>0?'right':'left'))
-     })
+     action('Reverse flow',reverseFlow)
      action('Cuttlefish',()=>follow(garden.allFish.findIndex(a=>a.id==='40')))
      return
    }
@@ -521,15 +546,20 @@ function initialise(){
      if(paused)$('pause').click()
      if(!animal.changePerch())notify('Watch the tail as the seahorse changes its grip.')
    })
-   if(id!=='50')action('Reverse flow',()=>{
+   if(id!=='50')action('Reverse flow',reverseFlow)
+ }
+ function reverseFlow(){
      $('current').value=school.flowX>0?'-.082':'.10'
      $('current').onchange()
      if(paused)$('pause').click()
      notify('Current flowing '+(school.flowX>0?'right':'left'))
-   })
  }
  if(additions.length)for(const button of $('findAnimals').querySelectorAll('button')){
-   button.onclick=()=>{const f=additions.find(a=>a.id===button.dataset.follow);if(f)follow(f.root.userData.fishIndex)}
+   button.onclick=()=>{
+     const id=button.dataset.follow
+     const index=garden.allFish.findIndex(f=>f.id===id)
+     if(index>=0)follow(index,id==='59')
+   }
  }
  function showPanel(settings){
    resetInput()
@@ -734,6 +764,7 @@ function initialise(){
      while(accumulator>=1/60){
        school.step(1/60)
        garden.step(1/60,time)
+       fusiliers?.step(1/60)
        time+=1/60
        simulated+=1/60
        accumulator-=1/60
@@ -783,6 +814,12 @@ function initialise(){
      const slack=portrait?Math.min(2.7,Math.max(1.29,.68*innerHeight/Math.max(1,box.top-68))):Math.min(1.67,1+(box.width+24)/innerWidth*(innerWidth<1080?1.32:.96))
      camera.setViewOffset(innerWidth,innerHeight,innerWidth*(.5-fx*slack),innerHeight*(.5-fy*slack),innerWidth*slack,innerHeight*slack)
    }else if(camera.view?.enabled)camera.clearViewOffset()
+   if(!macro.active&&diver.mode==='follow'&&fishId(diver.index)==='59'){
+     const count=diver.schoolView?fusiliers.bites:garden.allFish[diver.index].catches
+     const subject=diver.schoolView?'30 fusiliers':named(diver.index)
+     const label=subject+' · '+count+(count===1?' bite':' bites')
+     if($('who').textContent!==label)$('who').textContent=label
+   }
    if(garden.sand&&!macro.active&&diver.mode==='observe'&&observing==='sand'){
      const count=garden.sand.stats.sifts
      const label='Sand sifts  ·  '+count
@@ -813,6 +850,7 @@ function initialise(){
    updateCloseFish?.(macro.active?-1:selected>=0?selected:diver.index,level,!macro.active&&diver.mode==='observe'&&observing==='station')
    ocean.update(simulated,time,camera,level)
    meadow?.update(camera,level,time,macro.active)
+   shoal?.update(camera,level,macro.active,diver.schoolView?-1:diver.index)
    renderView(scene,camera,macro,level,diver)
    if(!frames++){
      $('waiting').hidden=true
@@ -834,6 +872,10 @@ function initialise(){
      })
      return {subjects,meadow:meadow?.stats,bedDetail:garden.beds?.detailed,beds:garden.beds?.patches.map(b=>[b.type,b.count,b.triangles]),bed:diver.observationMesh?.userData.bed,fine:swimmers.concat(garden.meshes).filter(o=>o.userData.inspectionDetail&&o.geometry?.userData.master).map(o=>[o.userData.reefId,o.userData.fishIndex,o.geometry.userData.master]),frames,time,level,sand:garden.sand?.stats,assets,seed,visits:garden.station.visits,contacts:garden.station.attendant?.catches,life:garden.fish.map(f=>[f.id,f.state,f.catches,f.p.toArray()]),observing,selectedId,macro:macro.active,joined:skin.count,zoom:camera.zoom,cups:cups.stats,tips:branches.mesh.visible,polyps:polyps.mesh.visible,position:camera.position.toArray(),yaw:camera.rotation.z,
        mode:diver.mode,index:diver.index,selected,paused,draws:renderer.info.render.calls,performanceLog,resolution:[canvas.width,canvas.height],focusDistance:diver.focusDistance,
+       fusiliers:fusiliers&&{...fusiliers.stats(),overview:diver.schoolView,drawn:shoal.meshes.map(m=>m.count),fish:fusiliers.fish.map(f=>{
+         const p=f.position.clone().project(camera)
+         return {index:f.index,position:f.position.toArray(),heading:f.heading.toArray(),state:f.state,catches:f.catches,screen:[innerWidth*(1+p.x)*.5,innerHeight*(1-p.y)*.5,p.z]}
+       })},
        catches:school.catches,flow:school.flowX,triangles:renderer.info.render.triangles}
    }
  }

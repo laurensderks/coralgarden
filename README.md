@@ -1,6 +1,6 @@
 # Into the Current · Coral Garden
 
-This repository contains the student edition of the Great Barrier Reef dive. It runs in a WebGL 2 browser. The 38 observations, two 3D study viewers and searchable field guide use the files inside `site`. The student copy omits the project brief, research boards, Blender scenes and Unreal projects. The thorny seahorse photo link goes to Fishes of Australia. The turtle uses the same model as the offline dive, served as a binary GLB.
+This repository contains the student edition of the Great Barrier Reef dive. It runs in a WebGL 2 browser. The 39 observations, two 3D study viewers and searchable field guide use the files inside `site`. The student copy omits the project brief, research boards, Blender scenes and Unreal projects. The thorny seahorse photo link goes to Fishes of Australia. The turtle uses the same model as the offline dive, served as a binary GLB.
 
 ## Publish with GitHub Desktop and Render
 
@@ -22,6 +22,7 @@ Append the following paths to your site address.
 | Searchable field guide and introductory video | `/reef-guide.html` |
 | Cauliflower coral | `/?watch=12` |
 | Broadclub cuttlefish in the east channel | `/?watch=40` |
+| School of 30 yellowtail fusiliers | `/?watch=59` |
 | Shoal weed meadow | `/?watch=58` |
 | Seaweed and coral tour | `/?watch=57` |
 | Whitetip reef shark | `/?watch=48` |

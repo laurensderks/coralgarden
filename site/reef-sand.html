@@ -20,7 +20,7 @@
 <header>
 <div class="identity">
 <svg viewBox="0 0 44 44" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.65"><circle cx="22" cy="22" r="20.5"/><path d="M7 22q5-6 10-1t10 0 10 0M10 28q4-4 8-1t9 0 7-1M16 15a6 6 0 0 1 12 0"/></svg>
-<div><div class="region">Great Barrier Reef · 38 observations</div><h1>Into the Current</h1></div>
+<div><div class="region">Great Barrier Reef · 39 observations</div><h1>Into the Current</h1></div>
 </div>
 <div class="actions">
 <button id="explore" class="glass" title="Find reef life"><i data-icon="lens"></i><span>Explore</span></button>
@@ -41,6 +41,7 @@
 <div id="bottom">
 <div id="notice" role="status" aria-live="polite"></div>
 <div id="findAnimals" class="glass" role="group" aria-label="Follow a reef animal">
+<button data-follow="59" title="Watch the school of 30 yellowtail fusiliers">Fusiliers</button>
 <button data-follow="50" title="Follow the green turtle (7)" aria-keyshortcuts="7">Green turtle</button><button data-follow="51" title="Follow the pygmy seahorse (8)" aria-keyshortcuts="8">Pygmy seahorse</button><button data-follow="52" title="Follow the thorny seahorse (9)" aria-keyshortcuts="9">Thorny seahorse</button><button data-follow="40" title="Follow the broadclub cuttlefish in the east channel">Cuttlefish</button>
 </div>
 <div id="subject" class="glass" hidden><button id="prev" aria-label="Previous fish"><i data-icon="left"></i></button><button id="who" aria-label="Inspect followed fish"></button><button id="next" aria-label="Next fish"><i data-icon="right"></i></button><button id="release" aria-label="Stop following"><i data-icon="x"></i></button></div>
@@ -81,6 +82,7 @@
 <dt>Explore</dt><dd>Find a resident by name. Drag to look around it and scroll to change distance. Select the name above the controls to read its field notes.</dd>
 <dt>Camouflage in the east channel</dt><dd>Choose Cuttlefish and follow it between sand and branching coral. Choose Skin, pause over coral and compare the outline with Flatten skin. Choose Above to see the route.</dd>
 <dt>Seagrass meadow</dt><dd>In Explore choose Shoal weed. Compare the leaf tips with their bases, then reverse the current. Try Meadow for a wider view.</dd>
+<dt>Yellowtail fusiliers</dt><dd>Choose Fusiliers to follow the school. Switch to a numbered fish, or select any member in the water. Plankton releases food. The bite count shows how many particles the school or the selected fish has caught since you entered. Reverse flow changes the current for the whole garden.</dd>
 <dt>Reef visitors</dt><dd>Find the whitetip reef shark, follow the sharksucker and choose Change host. Look for the gap under its head. Switch to Sargassum to explore the new coral and seaweed beds.</dd>
 <dt>Turtle and seahorses</dt><dd>Follow the turtle to its feeding patch. Try reversing the flow while watching a seahorse’s tail grip. On the thorny seahorse, choose Change perch and watch where the tail touches down first.</dd>
 <dt>Table coral · 11</dt><dd>Choose the table coral and close the Inspector. Try Below to trace sunlight through a gap. Switch to Polyps and choose Reverse flow. Which parts move, and which stay still?</dd>
@@ -164,6 +166,8 @@
 <script defer src="dive/riders.js"></script>
 <script defer src="dive/cuttlefish.js"></script>
 <script defer src="dive/shoal-weed.js"></script>
+<script defer src="dive/fusiliers.js"></script>
+<script defer src="dive/fusilier-model.js"></script>
 <script defer src="dive/dive.js"></script>
 </body>
 </html>

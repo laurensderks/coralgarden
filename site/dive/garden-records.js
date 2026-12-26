@@ -130,5 +130,34 @@ window.reefRecords.push(...[
         }
       ]
     }
+  },
+  {
+    "id": "59",
+    "commonName": "Yellowtail fusilier",
+    "scientificName": "Caesio cuning",
+    "inspector": {
+      "fact": "Yellowtail fusiliers swim in midwater and eat tiny drifting animals called zooplankton. Look for yellow on the forked tail and the soft rear part of the back fin. At Lizard Island, researchers found that larger fusiliers at exposed reefs travelled farther from the reef and formed larger schools.",
+      "lookFor": "Follow one yellow tail through a turn. Watch for a quick movement of its mouth as it reaches a drifting speck.",
+      "question": "When the shark approaches, what happens to the gaps between fish? Compare this with a turn around a coral head.",
+      "discovery": {
+        "label": "Try a feeding experiment",
+        "answer": "Choose Plankton to release a small patch ahead of the school. Watch a numbered fish, then reverse the current. Which way do the specks travel?",
+        "followUp": "These 30 simulated fish respond to their neighbours, the reef and the shark. Their route and reaction distances are examples for observation. Wild schools vary in size and behaviour."
+      },
+      "references": [
+        {
+          "title": "Australian Museum · Yellowtail fusilier",
+          "url": "https://australian.museum/learn/animals/fishes/yellowtail-fusilier-caesio-cuning-bloch-1791/"
+        },
+        {
+          "title": "James Cook University · Fusiliers at Lizard Island",
+          "url": "https://researchonline.jcu.edu.au/70574/"
+        },
+        {
+          "title": "Lizard Island · Schooling on coral reefs",
+          "url": "https://lirrf.org/schooling-on-coral-reefs/"
+        }
+      ]
+    }
   }
 ])
