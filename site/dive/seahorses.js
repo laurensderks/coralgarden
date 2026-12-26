@@ -289,6 +289,7 @@ window.createSeahorses=function({THREE:T,scene,camera,reef,school,ocean,notify})
     rock.scale.set(tiny?.065:.134,tiny?.055:.108,.133)
     rock.position.copy(origin).add(V(.004,.003,lower*.001-.133))
     rock.userData.skipInspect=true;scene.add(rock)
+    f.spur=rock
     reef.obstacles.push([...rock.position.toArray(),...rock.scale.toArray()])
     const lod=[],loading=[]
     function load(full){

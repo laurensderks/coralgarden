@@ -1,6 +1,6 @@
 # Into the Current · Coral Garden
 
-This repository contains the student edition of the Great Barrier Reef dive. It runs in a WebGL 2 browser. The 39 observations, two 3D study viewers and searchable field guide use the files inside `site`. The student copy omits the project brief, research boards, Blender scenes and Unreal projects. The thorny seahorse photo link goes to Fishes of Australia. The turtle uses the same model as the offline dive, served as a binary GLB.
+This repository contains the student edition of the Great Barrier Reef dive. It runs in a WebGL 2 browser. The 44 illustrated observations, two 3D study viewers and searchable field guide use the files inside `site`. The student copy omits the project brief, research boards, Blender scenes and Unreal projects. The thorny seahorse photo link goes to Fishes of Australia. The turtle uses the same model as the offline dive, served as a binary GLB.
 
 ## Publish with GitHub Desktop and Render
 
@@ -20,6 +20,11 @@ Append the following paths to your site address.
 | --- | --- |
 | Garden | `/` |
 | Searchable field guide and introductory video | `/reef-guide.html` |
+| Yellow-knobbed sea slug on the west terrace | `/?watch=31` |
+| Blue sea star and the movable biofilm patch | `/?watch=32` |
+| Long-spined sea urchin on the south rim | `/?watch=33` |
+| Night ledge and crimson soldierfish | `/?watch=34` |
+| Slender squirrelfish | `/?watch=35` |
 | Cauliflower coral | `/?watch=12` |
 | Broadclub cuttlefish in the east channel | `/?watch=40` |
 | School of 30 yellowtail fusiliers | `/?watch=59` |
@@ -31,8 +36,14 @@ Append the following paths to your site address.
 | Pygmy seahorse | `/?watch=51` |
 | Thorny seahorse | `/?watch=52` |
 
+## Teaching with the garden
+
+**Explore** offers six stops and a searchable list. Each resident has a question, observation prompt, sources, an explanation and a second resident to compare. The field guide includes a short investigation and teacher notes.
+
+At the night ledge, choose **Both fish** and switch from **Day** through **Dusk** to **Night**. Compare feeding heights, then choose **Hide prey**. Time and observation lighting change across the dive. The two ledge fish and urchin respond to the light change. The other residents keep their usual routines. Movement on the three rock shelves is accelerated. Prey, biofilm location, travel rates and the garden layout are teaching choices.
+
 ## Operating notes
 
-The initial dive loads the turtle, shark, remora and a 0.68 MB distance model of the cuttlefish. The shark and remora add about 19.5 MB before transfer compression. The 18 nursery beds reuse procedural meshes across 68 placements. The east channel extends the full dive from 5 m to 7.75 m across. The cuttlefish samples planted colony cover and height along its circuit and switches to closer detail as needed. The shoal weed meadow uses a 2.5 cm grid to cover 60% of the exposed sand. That percentage refers to meadow area in this scene. It is not an estimate for the Great Barrier Reef. Additional models load as needed. Check the [Render usage dashboard](https://dashboard.render.com/) after a small trial. Actual network transfer depends on caching, compression and the students' choices. Keep an eye on the workspace bandwidth allowance.
+The initial dive loads the turtle, shark, remora and a 0.68 MB distance model of the cuttlefish. The shark and remora add about 19.5 MB before transfer compression. The five new residents start with distant models and load finer geometry on approach. The 18 nursery groups reuse procedural meshes across 68 placements. The east channel and north ledge bring the garden to 7.75 m by 6.50 m. The cuttlefish samples planted colony cover and height along its circuit and switches to closer detail as needed. The shoal weed meadow uses a 2.5 cm grid to cover 60% of the exposed sand. That percentage refers to meadow area in this scene. It is not an estimate for the Great Barrier Reef. Additional models load as needed. Check the [Render usage dashboard](https://dashboard.render.com/) after a small trial. Actual network transfer depends on caching, compression and the students' choices. Keep an eye on the workspace bandwidth allowance.
 
 Run `node verify.mjs` before each release. For local viewing serve `site` over HTTP. In the original project the separate export script regenerates the student edition and checksums. Review the changes in GitHub Desktop before pushing a new version. Render normally redeploys from the connected branch after a push.

@@ -21,7 +21,15 @@ button:hover,header a:hover,.glass button:hover{background:#c1fff224}
 button:active{transform:scale(.98)}
 .actions{gap:8px;pointer-events:auto}
 .actions>*{border-radius:100px;padding-inline:15px}
-#settings{padding-inline:0}
+#settings,#sound{padding-inline:0}
+#sound[aria-pressed="true"]{color:var(--mint);border-color:var(--mint)}
+#reefVolume{width:100%;accent-color:var(--mint)}
+@media(max-width:444px){
+  header:has(#sound) .region{display:none}
+  header:has(#sound) h1{font-size:clamp(.98rem,4.5vw,1.25rem)}
+  header:has(#sound) #explore i{display:inline-flex}
+  header:has(#sound) #explore span{display:none}
+}
 .glass,.controlPad button{background:#022839ce;border:1px solid var(--stroke);box-shadow:0 6px 24px #00122029;backdrop-filter:blur(18px)}
 .actions .glass:hover,.controlPad button:hover{background:#073f54e8}
 i{display:inline-flex;align-items:center}
@@ -200,4 +208,26 @@ nav{width:100%;justify-content:space-around;padding:5px;gap:0}nav button{flex-di
  #arrival .dive-title{font-size:min(8vw,10svh)}
  #arrival .location{font-size:9px}
  #arrival .fallback{margin-top:3px;font-size:13px}
+}
+
+.stops{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:16px 0}
+.stops button{display:block;text-align:left;border:1px solid var(--stroke);padding:11px 13px;border-radius:12px;font-size:.94rem;background:#9aeeda09}
+.stops button:hover{background:#9aeeda20}
+.stops span,.searchLabel{font-size:.69rem;color:var(--mint);display:block;letter-spacing:.08em;text-transform:uppercase;margin:0 0 4px}
+.gardenSearch{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;justify-content:space-between;margin-bottom:5px}
+.gardenSearch .searchLabel{margin:0}
+.gardenSearch a{color:var(--mint);font-size:.84rem;padding:4px 0}
+#reefSearch{width:100%;border-radius:12px;padding:10px 12px;background:#06202c;border:1px solid #609399;color:#fff;font:inherit;margin:3px 0 12px}
+#reefSearch::placeholder{color:#b7ced0}
+#details .watchFor{color:#b2e5dc;font-size:.91rem}
+#details .compareReef{display:block;color:var(--mint);font-size:.9rem;text-align:left;padding:12px 0}
+#lightLabel{position:absolute;left:3vw;top:82px;color:#b1ece6;padding:6px 12px;border-radius:16px;font-size:.78rem;pointer-events:none}
+#world:has(#questionBox:not([hidden])) #lightLabel{display:none}
+#animalTools{flex-wrap:wrap;justify-content:center}
+#findAnimals{flex-wrap:wrap;justify-content:center;max-width:94vw}
+@media(max-width:760px),(max-height:550px){
+ #lightLabel{left:auto;right:3vw;top:auto;bottom:146px;font-size:11px}
+ #world.inspecting #lightLabel{display:none}
+ #animalTools button{min-height:32px}
+ #subject #who{white-space:normal;text-align:center}
 }

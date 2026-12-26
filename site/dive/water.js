@@ -30,16 +30,17 @@ window.addWater=function(scene,school,reef,renderer){
   renderer.shadowMap.type=T.PCFSoftShadowMap
   renderer.shadowMap.autoUpdate=false
   renderer.shadowMap.needsUpdate=true
+  const darkness=reef.ledge?.dark||{value:0}
   const waves=`
     uniform float seaTime;
-    uniform float tide;
+    uniform float tide,nightMix;
     float waveLight(vec2 p) {
       p.x-=tide*.16;
       float t=seaTime*.61;
       vec2 q=p*18.;
       q+=.91*sin(q.yx*1.19+vec2(t,-.6*t))+.68*cos(q*.94+vec2(-t,t*.71));
       float a=sin(q.x*1.31+t)+sin(q.y-.8*t)+sin((q.y+q.x)*.82+t*.4);
-      return .032/(.032+a*a);
+      return (1.-nightMix)*.032/(.032+a*a);
     }`
   const lighting=`    float strands(vec2 p){
       float j=p.x*21.6+p.y*4.5;
@@ -59,11 +60,12 @@ window.addWater=function(scene,school,reef,renderer){
       blue+=vec3(.021,.22,.32)*pow(glow,4.)+vec3(.8,.95,.88)*pow(glow,68.);
       vec2 wavesAt=cameraPosition.xy+(1.86-cameraPosition.z)*rd.xy/max(.06,rd.z);
       blue+=smoothstep(.12,.72,rd.z)*(.025+.17*waveLight(wavesAt*.41))*vec3(.57,.94,1.);
-      return blue;
+      return mix(blue,vec3(.0006,.004,.014)+vec3(.002,.018,.038)*h,nightMix);
     }`
   // Water colour is directional. Use the same ray and attenuation as the
   // open water for every submerged surface, even in offscreen passes.
   function waterColumn(shader,ray){
+    shader.uniforms.nightMix=darkness
     if(!ray){
       // mvPosition already includes the final pose, instance and current.
       shader.vertexShader='varying vec3 reefRay;\n'+shader.vertexShader.replace(
@@ -109,7 +111,7 @@ window.addWater=function(scene,school,reef,renderer){
     })
   }
   const sky=new T.Mesh(new T.SphereGeometry(11,48,32),new T.ShaderMaterial({
-    side:T.BackSide,depthWrite:false,uniforms:{seaTime:clock,tide:flow},
+    side:T.BackSide,depthWrite:false,uniforms:{seaTime:clock,tide:flow,nightMix:darkness},
     vertexShader:`varying vec3 ray;
       void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec3 ray;
@@ -146,14 +148,35 @@ window.addWater=function(scene,school,reef,renderer){
       }
       shader.uniforms.seaTime=clock
       shader.uniforms.tide=flow
+      if(reef.ledge){
+        const {shade,film,states}=reef.ledge
+        Object.assign(shader.uniforms,{passing:shade,film,slugCentre:{value:states[31].p},starCentre:{value:states[32].p},spines:{value:states[33].p}})
+      }
       shader.vertexShader='varying vec3 marineP;\n'+shader.vertexShader.replace('#include <project_vertex>',`
         marineP=(modelMatrix*vec4(transformed,1.)).xyz;
         #include <project_vertex>`)
-      shader.fragmentShader=(contact?'uniform vec3 bodies[4],axes[4],mantle,facing;\n':'')+'varying vec3 marineP;\n'+waves+lighting+'\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      shader.fragmentShader=(reef.ledge?'uniform vec3 passing,film,slugCentre,starCentre,spines;\n':'')+(contact?'uniform vec3 bodies[4],axes[4],mantle,facing;\n':'')+'varying vec3 marineP;\n'+waves+lighting+'\n'+shader.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
         float a=waveLight(marineP.xy-vec2(.53,-.24)*marineP.z);
         float b=waveLight(marineP.yx*.76-vec2(-.24,.53)*marineP.z);
         vec3 albedo=diffuseColor.rgb;
+        ${reef.ledge?`
+          float cave=(1.-smoothstep(.69,1.,length((marineP.xy-vec2(1.81,2.73))/vec2(.91,.66))))*(1.-smoothstep(.735,.905,marineP.z));
+          a*=1.-cave;b*=1.-cave;
+          albedo*=1.-.61*cave;
+          float fleck=sin(276.*marineP.x)*sin(283.*marineP.y)*.12;
+          float algae=1.-smoothstep(.046,.071+fleck*.06,distance(marineP,film));
+          albedo=mix(albedo,vec3(.13,.23,.045),algae*(.81+fleck));
+          float turf=1.-smoothstep(.10,.17+fleck*.31,length(marineP.xy-vec2(1.27,-2.58)));
+          albedo=mix(albedo,vec3(.093,.152,.032),.72*turf);
+          albedo*=1.-.77*passing.z*(1.-smoothstep(.098,.24,distance(marineP.xy,passing.xy)));
+          albedo*=.33+.67*smoothstep(.012,.036,distance(marineP,slugCentre));
+          albedo*=.38+.62*smoothstep(.026,.088,distance(marineP,spines));
+          vec2 r=marineP.xy-starCentre.xy;
+          float rayDist=length(r);
+          float sector=abs(sin(2.5*(atan(r.y,r.x)-.28)));
+          albedo*=1.-.55*(1.-smoothstep(.018,.068,sector*rayDist))*(1.-smoothstep(.09,.145,rayDist));
+        `:''}
         ${contact?`
          ${reef.cuttleShade?`
          vec3 offset=marineP-mantle;
@@ -186,11 +209,11 @@ window.addWater=function(scene,school,reef,renderer){
   }
   let seed=479
   function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
-  const span=reef.spill?7.75:5
+  const span=reef.spill?7.75:5,extent=reef.spill?6.5:4,lower=reef.spill?-3.2:-1.55
   const N=930, total=school.food.length+N
   const dust=new T.BufferGeometry(),xyz=new T.BufferAttribute(new Float32Array(total*3),3)
   const sizes=new Float32Array(total)
-  const debris=Array.from({length:N},()=>new T.Vector3(rnd()*span-2.5,rnd()*4-1.55,rnd()*1.55-.24))
+  const debris=Array.from({length:N},()=>new T.Vector3(rnd()*span-2.5,rnd()*extent+lower,rnd()*1.55-.24))
   for(let i=0;i<total;i++)sizes[i]=i<school.food.length?1.14:.25+.8*rnd()
   dust.setAttribute('position',xyz);dust.setAttribute('radius',new T.BufferAttribute(sizes,1))
   const points=new T.Points(dust,new T.ShaderMaterial({
@@ -210,6 +233,10 @@ window.addWater=function(scene,school,reef,renderer){
   function update(dt,time,camera,level){
     clock.value=time
     flow.value+=dt*school.flowX
+    const night=darkness.value
+    sun.intensity=3.72*(1-night)
+    back.intensity=1.14*(1-.78*night)
+    ambient.intensity=1.88*(1-.46*night)
     sky.position.copy(camera.position)
     let idx=0
     for(const p of school.food)xyz.setXYZ(idx++,p.x,p.y,p.z)
@@ -219,8 +246,8 @@ window.addWater=function(scene,school,reef,renderer){
         p.z-=.002*dt
         if(p.x<-2.5)p.x+=span
         if(p.x>span-2.5)p.x-=span
-        if(p.y>2.45)p.y-=4
-        if(p.y<-1.55)p.y+=4
+        if(p.y>lower+extent)p.y-=extent
+        if(p.y<lower)p.y+=extent
         if(p.z<-.25)p.z+=1.56
       }
       xyz.setXYZ(idx++,p.x,p.y,p.z)

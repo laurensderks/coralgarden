@@ -5,13 +5,14 @@ window.createDiver=function(camera,school,obstacles,notify){
   const garden=school.sand&&new URLSearchParams(location.search).has('garden')
   // The full dive includes a southern patch of open sand for the ray's
   // gliding turns. Keep the compact garden and station bounds elsewhere.
-  const south=school.sand?-3.2:-1.55,east=school.sand?5.25:2.5
+  const south=school.sand?-3.2:-1.55,east=school.sand?5.25:2.5,north=school.sand?3.3:2.45
   // Look down across the main coral beds from the top of the swimming range.
   const start=garden?new V(-.21,-2.65,1.12):school.sand?new V(-1.51,-1.38,.315):school.station?new V(1.31,-.956,.347):new V(0,-1.015,.278), up=new V(0,0,1)
   const initialYaw=garden?.16:0, initialPitch=garden?-.352:school.sand?-.27:-.03
   const position=camera.position, velocity=new V(), move=new V(), direction=new V()
   const gaze=new V(),destination=new V(),delta=new V(),old=new V(),normal=new V()
   const current=new V(),buoy=new V(),carry=new V()
+  const route=createFollowPath(camera,school.fish,obstacles,school.geometry),goal=new V()
   const lensLag=new V(),subjectStep=new V()
   let riseSpeed=0
   let elapsed=0,sweep=0,sense=1,arc=0,heave=0,surge=0,clearance=0,resume=0
@@ -38,6 +39,7 @@ window.createDiver=function(camera,school,obstacles,notify){
     notify(garden?'Back at the coral garden':school.sand?'Back over the sand':school.station?'Back at the cleaning station':'Back at the coral garden')
   }
   function swim(){
+    route.reset()
     if(fixed?.mesh?.userData.pocket)fixed.mesh.userData.pocket.visible=true
     if(special){
       camera.near=oldNear;camera.updateProjectionMatrix()
@@ -207,6 +209,19 @@ window.createDiver=function(camera,school,obstacles,notify){
       range=s*(id==='01'||id==='21'?2.36:2.03);elevation=.65;near=s*.18;far=s*3.6
       if([3,4,5,7].includes(m.userData.bed)){orbit=1.57;elevation=1.04}
     }
+    if(m.userData.tilt!=null){
+      elevation=m.userData.tilt;orbit=m.userData.angle
+      // Adjust the working distance on resize as well as on selection.
+      // Enter the cave along its clear approach, below the overhang.
+      fixed.ledge=true
+      fixed.chamber=id==='34'||id==='35'
+      if(position.distanceTo(gaze)>.92){
+        if(fixed.chamber)position.set(1.8,1.36,.76)
+        else position.set(gaze.x,gaze.y-.25,.88)
+      }
+      range=s*1.51
+      far=range*2.4;near=s*.54
+    }
     if(id==='58'){elevation=s>.4?1.13:.49;range=s*1.60;near=.067;far=2.2}
     if(m.userData.satellite){
       if(m.userData.lensPoint){
@@ -261,19 +276,14 @@ window.createDiver=function(camera,school,obstacles,notify){
       if(!active)break
     }
     for(const f of school.fish){
-      const desired=f.length?.018+f.length*.46:.029+.05*f.scale
-      // Prefer generous room for the target camera, but don't let two
-      // passing neighbours shove the moving lens back and forth between
-      // their overlapping safety margins. Keep the near plane outside both.
-      const gap=p===position&&ctrl.mode==='follow'
-        ?Math.min(desired,.5*(f.length||.1*f.scale)+camera.near+.005):desired
+      const gap=f.length?.018+f.length*.46:.029+.05*f.scale
       if(p.distanceToSquared(f.position)<gap*gap){
         normal.subVectors(p,f.position).normalize()
         p.copy(f.position).addScaledVector(normal,gap)
       }
     }
     const shellView=ctrl.mode==='observe'&&fixed?.mesh?.userData.reefId==='08'
-    p.x=clamp(p.x,-2.5,east);p.y=clamp(p.y,south,2.45);p.z=clamp(p.z,shellView?reefSandHeight(p.x,p.y)+.015:-.18,1.12)
+    p.x=clamp(p.x,-2.5,east);p.y=clamp(p.y,south,north);p.z=clamp(p.z,shellView?reefSandHeight(p.x,p.y)+.015:-.18,1.12)
     return p
   }
   function slide(to){
@@ -379,8 +389,8 @@ window.createDiver=function(camera,school,obstacles,notify){
     viewpoint(orbit+arc,Math.min(upper,clamp(elevation+lift,-.75,1.25)),dist)
     destination.z=Math.max(-.21,destination.z)
     const blend=1-Math.exp(-dt*(ctrl.reduced?18:turtle?6:9))
-    position.add(carry).lerp(destination,blend)
-    if(turtle)position.z=Math.min(waterLine-.055,position.z)
+    delta.copy(position).add(carry).lerp(destination,blend)
+    route.move(position,delta,destination,-.21,waterLine-.055)
     ctrl.focusDistance=position.distanceTo(gaze)
     direction.subVectors(gaze,position).normalize()
     const aim=Math.atan2(direction.x,direction.y),tilt=Math.asin(clamp(direction.z,-1,1))
@@ -452,8 +462,21 @@ window.createDiver=function(camera,school,obstacles,notify){
       clearance=clamp(clearance+riseSpeed*dt,0,1.24)
       viewpoint(angle,Math.min(1.24,alt+clearance),dist)
     }
-    legal(destination)
-    if(!fixed){
+    if(fixed?.chamber){
+      // On a narrow screen widen the lens before retreating through coral.
+      if(destination.y<.96)destination.lerp(gaze,(.96-destination.y)/(gaze.y-destination.y))
+      destination.y=Math.min(2.65,destination.y)
+      if(destination.y>2.13){
+        destination.z=clamp(destination.z,.529,.742)
+        destination.x=clamp(destination.x,1.38,2.24)
+      }
+    }
+    if(fixed)legal(destination)
+    else{
+      destination.x=clamp(destination.x,-2.5,east)
+      destination.y=clamp(destination.y,south,north)
+      destination.z=clamp(destination.z,-.18,1.12)
+      goal.copy(destination)
       buoy.add(carry).lerp(destination,1-Math.exp(-dt*(ctrl.reduced?26:10)))
       destination.copy(buoy)
     }
@@ -476,9 +499,10 @@ window.createDiver=function(camera,school,obstacles,notify){
       }
       destination.copy(position).add(delta)
     }
-    slide(destination)
+    if(!fixed)route.move(position,destination,goal,-.18,1.12)
     if(fixed){
-      const closer=clamp(position.distanceTo(gaze)/dist,1,fixed.macro?2.4:4.4)
+      slide(destination)
+      const closer=clamp(position.distanceTo(gaze)/dist,fixed?.ledge?.28:1,fixed.macro?2.4:4.4)
       const z=camera.zoom+(closer-camera.zoom)*(1-Math.exp(-dt*10))
       if(Math.abs(z-camera.zoom)>.0001){camera.zoom=z;camera.updateProjectionMatrix()}
     }
@@ -547,4 +571,217 @@ window.createDiver=function(camera,school,obstacles,notify){
   }
   step(0,false)
   return ctrl
+}
+
+/* Follow navigation. A camera move is a segment, even on a slow frame.
+   Fish centres move along that same time interval. Work in their relative
+   frame so a passing animal can intercept a stationary camera. */
+window.createFollowPath=function(camera,fish,obstacles,geometry){
+  const V=THREE.Vector3,clamp=THREE.MathUtils.clamp
+  const fixed=[],bodies=[],nearby=[],dir=new V(),side=new V(),vertical=new V()
+  const step=new V(),via=new V(),best=new V(),probe=new V(),off=new V(),aim=new V()
+  const last=new V(),waypoint=new V(),relative=new V()
+  const corner=new V(),exitPoint=new V()
+  let ready=false,turning=false,margin=0,low,high,first,entry
+  // A string of overlapping spheres follows the length of each animal.
+  // Include outstretched fins, but allow macro views beside the head.
+  for(const f of fish){
+    const length=f.length||.10*f.scale
+    const shape=f.id==='50'?[[.04,.39],[-.24,.24],[.36,.16]]:
+      f.id==='48'?[[-.39,.19],[-.18,.16],[.03,.24],[.22,.18],[.41,.135]]:
+      f.id==='30'?[[0,.42],[.32,.2],[-.34,.18]]:
+      [[-.36,.21],[0,.25],[.33,.20]]
+    for(const [at,r] of shape)bodies.push({f,at:at*length,r:r*length,c:new V(),delta:new V()})
+  }
+  function update(a,b){
+    const boxes=geometry?geometry():obstacles
+    for(let i=fixed.length;i<boxes.length;i++){
+      const [x,y,z,w,d,h]=boxes[i]
+      fixed.push({c:new V(x,y,z),w,d,h,r:Math.max(w,d,h)})
+    }
+    nearby.length=0
+    const x0=Math.min(a.x,b.x,step.x)-1,x1=Math.max(a.x,b.x,step.x)+1
+    const y0=Math.min(a.y,b.y,step.y)-1,y1=Math.max(a.y,b.y,step.y)+1
+    for(const o of fixed){
+      const c=o.c
+      if(c.x+o.w>x0&&c.x-o.w<x1&&c.y+o.d>y0&&c.y-o.d<y1)nearby.push(o)
+    }
+    for(const o of bodies){
+      const f=o.f
+      o.delta.copy(o.c)
+      o.c.copy(f.position)
+      if(f.id==='51'||f.id==='52')o.c.z+=o.at
+      else o.c.addScaledVector(f.heading,o.at)
+      if(ready)o.delta.subVectors(o.c,o.delta)
+      else o.delta.set(0,0,0)
+      nearby.push(o)
+    }
+    ready=true
+  }
+  // Return first time of impact. Test all three slabs for a habitat box
+  // and the exact quadratic for a moving sphere. From an already embedded
+  // observation view only allow motion towards the nearest exit.
+  function hit(a,b,swept){
+    let t=1,which=null
+    const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z
+    for(const o of nearby){
+      const c=o.c
+      let x=a.x-c.x,y=a.y-c.y,z=a.z-c.z
+      if(o.f){
+        const v=o.delta,r=o.r+margin
+        if(swept){x+=v.x;y+=v.y;z+=v.z}
+        const i=dx-(swept?v.x:0),j=dy-(swept?v.y:0),k=dz-(swept?v.z:0)
+        const dot=x*i+y*j+z*k
+        if(dot>=0)continue
+        const len=i*i+j*j+k*k,gap=x*x+y*y+z*z-r*r
+        const disc=dot*dot-len*gap
+        if(disc<=0)continue
+        const u=Math.max(0,(-dot-Math.sqrt(disc))/len)
+        if(u<t){t=u;which=o}
+      }else{
+        const w=o.w+margin,d=o.d+margin,h=o.h+margin
+        if(Math.abs(x)>w+Math.abs(dx)||Math.abs(y)>d+Math.abs(dy)||Math.abs(z)>h+Math.abs(dz))continue
+        if(Math.abs(x)<w&&Math.abs(y)<d&&Math.abs(z)<h){
+          const gap=Math.min(w-Math.abs(x),d-Math.abs(y),h-Math.abs(z))
+          if((w-Math.abs(x)===gap&&x*dx>=0)||(d-Math.abs(y)===gap&&y*dy>=0)||(h-Math.abs(z)===gap&&z*dz>=0))continue
+          t=0;which=o;break
+        }
+        const ix=1/(dx||1e-20),iy=1/(dy||1e-20),iz=1/(dz||1e-20)
+        const u=Math.max(0,((dx<0?w:-w)-x)*ix,((dy<0?d:-d)-y)*iy,((dz<0?h:-h)-z)*iz)
+        if(u>=t)continue
+        if(u<Math.min(((dx<0?-w:w)-x)*ix,((dy<0?-d:d)-y)*iy,((dz<0?-h:h)-z)*iz)){t=u;which=o}
+      }
+    }
+    entry=t;first=which
+    return which
+  }
+  function basis(v){
+    side.set(-v.y,v.x,0)
+    if(side.lengthSq()<1e-10)side.set(1,0,0)
+    side.normalize()
+    vertical.crossVectors(v,side).normalize()
+  }
+  function ray(i){
+    return off.copy(side).multiplyScalar(Math.cos(i*Math.PI/4)).addScaledVector(vertical,Math.sin(i*Math.PI/4))
+  }
+  function inside(p,o){
+    relative.subVectors(p,o.c)
+    return o.f?relative.lengthSq()<(o.r+margin)**2:
+      Math.abs(relative.x)<o.w+margin&&Math.abs(relative.y)<o.d+margin&&Math.abs(relative.z)<o.h+margin
+  }
+  // If the requested orbit itself is occupied, find the nearest free
+  // endpoint. Preserve the original orbit so it returns when space opens.
+  function freeGoal(p,a){
+    if(!nearby.some(o=>inside(p,o)))return
+    let distance=Infinity
+    for(let i=0;i<7;i++){
+      off.set(0,0,0)
+      if(i===6)off.subVectors(a,p).normalize()
+      else off.setComponent(i>>1,i%2?1:-1)
+      probe.copy(p)
+      for(let j=0;j<16;j++){
+        const o=nearby.find(q=>inside(probe,q))
+        if(!o)break
+        let reach
+        if(o.f){
+          const d=relative.dot(off)
+          reach=Math.sqrt(d*d+(o.r+margin)**2-relative.lengthSq())-d
+        }else{
+          const exit=(x,d,r)=>d?((d>0?1:-1)*(r+margin)-x)/d:Infinity
+          reach=Math.min(exit(relative.x,off.x,o.w),exit(relative.y,off.y,o.d),exit(relative.z,off.z,o.h))
+        }
+        probe.addScaledVector(off,reach+.002)
+      }
+      const cost=probe.distanceTo(p)+.08*probe.distanceTo(a)
+      if(cost<distance&&probe.z>=low&&probe.z<=high&&!nearby.some(o=>inside(probe,o))){
+        distance=cost;best.copy(probe)
+      }
+    }
+    p.copy(Number.isFinite(distance)?best:a)
+  }
+  function plan(a,b,block){
+    const length=dir.subVectors(b,a).length()
+    if(length<1e-6)return false
+    dir.divideScalar(length);basis(dir)
+    const at=clamp(relative.subVectors(block.c,a).dot(dir),0,length)
+    const radius=block.r+margin
+    // Wide shelves need two corners. Start the parallel leg just before
+    // the near face and end it beyond the far face of the projection.
+    const span=block.f?radius*.52:Math.abs(dir.x)*(block.w+margin)+
+      Math.abs(dir.y)*(block.d+margin)+Math.abs(dir.z)*(block.h+margin)
+    const legs=[[at,at],[Math.max(0,at-span-.001),Math.min(length,at+span+.001)]]
+    let score=Infinity
+    // Try both sides, above, below and four diagonals. Refine each clear
+    // path by pulling its bend back towards the original line of travel.
+    for(let i=0;i<8;i++){
+      ray(i)
+      for(const [start,end] of legs){
+        const clear=r=>{
+          via.copy(a).addScaledVector(dir,start).addScaledVector(off,r)
+          corner.copy(via).addScaledVector(dir,end-start)
+          return via.z>=low&&via.z<=high&&corner.z>=low&&corner.z<=high&&
+            !hit(a,via,false)&&(start===end||!hit(via,corner,false))&&!hit(corner,b,false)
+        }
+        let lo=0,hi=clamp(radius*.32,.006,.11)
+        while(hi<.96&&!clear(hi)){lo=hi;hi*=1.62}
+        if(hi>=.96)continue
+        for(let j=0;j<6;j++){
+          const mid=(lo+hi)*.5
+          if(clear(mid))hi=mid
+          else lo=mid
+        }
+        clear(hi)
+        const cost=a.distanceTo(via)+(end-start)+corner.distanceTo(b)
+        if(cost<score){score=cost;waypoint.copy(via);exitPoint.copy(corner)}
+      }
+    }
+    return Number.isFinite(score)
+  }
+  function move(a,requested,goal,minZ=-.21,maxZ=1.80){
+    low=minZ;high=maxZ
+    margin=Math.max(.00025,camera.near*Math.hypot(1,Math.tan(camera.fov*Math.PI/360)*Math.hypot(1,camera.aspect))+.0002)
+    aim.copy(goal);aim.z=clamp(aim.z,low,high)
+    step.copy(requested);step.z=clamp(step.z,low,high)
+    const budget=a.distanceTo(step)
+    update(a,aim)
+    freeGoal(aim,a)
+    const block=hit(a,aim,false)
+    if(!block)turning=false
+    else{
+      if(turning&&a.distanceToSquared(waypoint)<1e-12)waypoint.copy(exitPoint)
+      if(!turning||a.distanceToSquared(waypoint)<1e-12||hit(a,waypoint,false)||
+          hit(waypoint,exitPoint,false)||hit(exitPoint,aim,false))
+        turning=plan(a,aim,block)
+    }
+    if(turning||aim.distanceToSquared(goal)>1e-10){
+      step.subVectors(turning?waypoint:aim,a).clampLength(0,budget).add(a)
+    }
+    if(!hit(a,step,true)){a.copy(step);return}
+    // Even the damped step or a held camera may be intercepted by an
+    // animal. Search in relative motion space, validating the entire
+    // escape segment against every other body before accepting it.
+    const blocker=first,stop=entry
+    last.lerpVectors(a,step,Math.max(0,stop-.001/Math.max(.001,budget)))
+    let score=hit(a,last,true)?Infinity:last.distanceTo(aim)
+    if(blocker.f){
+      dir.subVectors(step,a).sub(blocker.delta)
+      basis(dir)
+      for(let i=0;i<8;i++){
+        ray(i)
+        for(let r=.002;r<1;r*=1.75){
+          probe.copy(step).addScaledVector(off,r)
+          if(probe.z<low||probe.z>high||hit(a,probe,true))continue
+          const cost=probe.distanceTo(aim)+.12*r
+          if(cost<score){score=cost;last.copy(probe)}
+          break
+        }
+      }
+      probe.copy(a).add(blocker.delta)
+      if(probe.z>=low&&probe.z<=high&&probe.distanceTo(aim)<score&&!hit(a,probe,true)){
+        score=probe.distanceTo(aim);last.copy(probe)
+      }
+    }
+    if(Number.isFinite(score))a.copy(last)
+  }
+  return {move,reset(){ready=turning=false}}
 }

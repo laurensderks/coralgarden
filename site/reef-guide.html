@@ -1,82 +1,156 @@
 <!doctype html>
 <html lang="en-AU">
+<head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Field guide · Into the Current</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#051b23;color:#ecf6f7;font:17px/1.55 system-ui,sans-serif}
-main,header{width:min(1130px,91%);margin:auto}
-header,.tools,.links{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px}
-header{padding:20px 0;border-bottom:1px solid #2e4b52}
-h1,h2,h3,header b{font:normal 1.5rem/1.08 Georgia,serif;margin:0}
-h1{font-size:clamp(2.4rem,5vw,4.6rem);letter-spacing:-.035em}
-h2{font-size:2.1rem}h3{font-size:1.6rem}
-a{color:#91ebd6;text-underline-offset:4px}
-.btn{display:inline-block;text-decoration:none;background:#93edd4;color:#00232d;padding:10px 20px;border-radius:30px;font-weight:650;font-size:1rem}
-.hero{display:grid;align-items:center;grid-template-columns:4fr 5fr;gap:5%;padding:52px 0}
-video{width:100%;border-radius:16px;background:#082a34;aspect-ratio:16/9;object-fit:contain}
-p{margin:14px 0;color:#c4d9df}
-em{color:#a8c8d1}small{font-size:.76rem;text-transform:uppercase;color:#93edd4;letter-spacing:.15em;display:block;margin-bottom:14px}
-input{min-width:min(290px,100%);background:#0d303b;padding:11px 18px;border:1px solid #54828d;border-radius:28px;font:inherit;color:inherit}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--mint:#99f1d5;--ink:#051e28;--line:#30525b;--pale:#bed6dc}
+body{margin:0;background:#051b23;color:#effafb;font:16px/1.52 system-ui,sans-serif}
+main,header{width:min(1180px,91%);margin:auto}
+header,.tools,.links,.filters{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+header{padding:19px 0;border-bottom:1px solid var(--line)}
+h1,h2,h3,header b{font:normal 1.5rem/1.12 Georgia,serif;margin:0}
+h1{font-size:clamp(2.55rem,4.8vw,4.8rem);letter-spacing:-.042em}
+h2{font-size:2.1rem}h3{font-size:1.65rem}
+a{color:var(--mint);text-underline-offset:4px}
+.btn{display:inline-flex;align-items:center;text-decoration:none;background:var(--mint);color:var(--ink);padding:10px 19px;border-radius:30px;font-weight:650;font-size:.96rem}
+.hero{display:grid;align-items:center;grid-template-columns:4fr 5fr;gap:6%;padding:44px 0 36px}
+.hero img,video{width:100%;border-radius:16px;background:#082a34;display:block}
+.hero img{aspect-ratio:1.72;object-fit:cover}
+.hero p{font-size:1.09rem;margin:20px 0}
+p{margin:12px 0;color:var(--pale)}
+em{color:#a8c8d1;margin-top:4px}
+small{font-size:.71rem;text-transform:uppercase;color:var(--mint);letter-spacing:.13em;display:block;margin-bottom:12px;font-weight:600}
+input,select{background:#0d303b;padding:11px 15px;border:1px solid #54828d;border-radius:26px;font:inherit;color:inherit;max-width:100%}
 input::placeholder{color:#c4d9df}
-#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;padding:20px 0 48px}
-article{background:#0b2c36;padding:24px;border-radius:14px;display:flex;flex-direction:column;align-items:start}
-article p{flex:1}details{width:100%;margin:15px 0 0;border-top:1px solid #36505c;padding-top:12px;font-size:.94rem}
-summary{cursor:pointer}details a{display:block;margin-top:10px;overflow-wrap:anywhere}
-:focus-visible{outline:3px solid #ffda92;outline-offset:4px}.links{justify-content:start;font-size:.95rem}
-@media(max-width:800px){.hero{grid-template-columns:1fr;gap:22px;padding:30px 0}header b{font-size:1.2rem}input{width:100%}}
+#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,328px),1fr));gap:21px;padding:23px 0 40px;align-items:start}
+article{background:#0b2c36;overflow:hidden;border-radius:15px;scroll-margin-top:15px}
+article img{width:100%;aspect-ratio:800/520;object-fit:cover;display:block}
+article div{padding:22px 24px}
+article p{margin:14px 0}
+article .question{color:#effafb}
+article .jump{font-weight:600;text-decoration:none}
+article .jump:hover{text-decoration:underline}
+details{width:100%;margin:17px 0 0;border-top:1px solid var(--line);padding-top:12px;font-size:.94rem}
+summary{cursor:pointer;font-weight:600}
+details a{display:block;margin-top:10px;overflow-wrap:anywhere}
+details strong{color:#ecfbf7}
+:focus-visible{outline:3px solid #ffda92;outline-offset:4px}
+.links{justify-content:start;font-size:.95rem;gap:8px 20px;margin-bottom:22px}
+#trail{border-block:1px solid var(--line);padding:18px 0;margin-bottom:36px}
+#trail .links{margin:0}
+#trail small{margin:0 0 8px}
+#result{font-size:.9rem;margin:9px 0 0}
+footer{padding:20px 0 42px;border-top:1px solid var(--line)}
+video{max-width:660px;margin:18px 0}
+@media(max-width:850px){
+ .hero{grid-template-columns:1fr;gap:22px;padding:30px 0}header b{font-size:1.1rem}
+ .filters,input{width:100%}select{flex:1}.btn{font-size:.85rem;padding:10px 13px}
+ .hero img{aspect-ratio:1.55}#trail{margin-bottom:24px}
+}
 </style>
-<header><b>Great Barrier Reef</b><a class="btn" href="reef-dive.html">Dive into the garden ↗</a></header>
+</head>
+<body>
+<header><b>Into the Current</b><a class="btn" href="reef-dive.html">Dive into the garden ↗</a></header>
 <main>
 <section class="hero">
-<div><small>Into the Current · Field guide</small><h1>Who lives between the branches?</h1>
-<p>Watch the striped fish near the cauliflower coral. Choose <strong>Shelter</strong> and follow one fish. Where does it go? Try again with another fish.</p>
-<a href="reef-dive.html?watch=12">Observe the colony →</a></div>
-<video aria-label="A silent introductory dive over the reef" controls playsinline preload="none" poster="Into the Current/Into the Current.png" src="Into the Current/Into the Current.mp4"></video>
+<div><small>Great Barrier Reef · Field guide</small>
+<h1>Who comes out after dark?</h1>
+<p>Find two big-eyed fish under the same ledge. Choose <strong>Both fish</strong>, then <strong>Night</strong>. Which one stays closer to the bottom? Hide the prey and try again.</p>
+<a class="btn" href="reef-dive.html?watch=34">Visit the night ledge →</a></div>
+<a href="reef-dive.html?watch=34"><img width="800" style="height:auto" alt="Crimson soldierfish sheltering in the modelled cave" src="dive/portraits/34.jpg"></a>
 </section>
-<div class="tools"><h2>Choose an observation</h2><input type="search" id="search" placeholder="Search the field guide" aria-label="Search by common or scientific name"></div>
-<p>The garden brings several habitats together. Find the whitetip reef shark and follow the sharksucker between hosts. Visit Sargassum to tour 18 coral and seaweed beds. The crossings and timing of animal responses are illustrative. The turtle’s wink is a playful extra.</p>
-<p><a href="reef-dive.html?watch=40"><strong>Follow the broadclub cuttlefish →</strong></a> Watch its skin change between the sand and corals in the east channel. Pause over a colony and try Flatten skin.</p>
-<p><a href="reef-dive.html?watch=58">Explore the seagrass meadow →</a> Reverse the current and compare the tips and the bases of the leaves. The meadow covers 60% of the exposed sand in this model.</p>
-<p><a href="reef-dive.html?watch=59">Swim with 30 yellowtail fusiliers →</a> Watch the school divide around coral, then follow one fish. Choose Plankton and look for a feeding strike. How does the spacing change near the shark?</p>
-<div class="links"><a href="reef-phase1.html">Sheltered garden</a><a href="reef-station.html">Cleaning station</a><a href="reef-sand.html">Sand flat</a></div>
+<nav id="trail" aria-label="Garden trail">
+<small>Six stops around the garden</small>
+<div class="links">
+<a href="reef-dive.html?watch=31">01 · Slug terrace</a>
+<a href="reef-dive.html?watch=34">02 · Night ledge</a>
+<a href="reef-dive.html?watch=32">03 · Blue star shelf</a>
+<a href="reef-dive.html?watch=40">04 · Cuttlefish channel</a>
+<a href="reef-dive.html?watch=33">05 · Urchin rim</a>
+<a href="reef-dive.html?watch=06">06 · Anemone garden</a>
+</div>
+</nav>
+<div class="tools"><h2>Choose an observation</h2><div class="filters">
+<select id="filter" aria-label="Choose a group">
+<option value="">All reef life</option><option value="new">Five new residents</option><option value="fish">Fish</option><option value="coral">Corals</option><option value="green">Seaweeds &amp; seagrass</option><option value="other">Other animals</option>
+</select>
+<input type="search" id="search" placeholder="Name, habitat or food" aria-label="Search the field guide">
+</div></div>
+<p id="result" aria-live="polite"></p>
 <div id="cards"></div>
+<noscript>Enable JavaScript for the searchable field notes.</noscript>
+<footer>
+<h2>From observation to explanation</h2>
+<p>This model brings selected reef habitats together. The day and night comparison applies to the ledge fish and urchin. Movements of the slug, sea star and urchin are sped up. Positions, routes and encounter rates are illustrative. The green patch represents biofilm and the bright specks represent prey.</p>
+<details><summary>Try a 15-minute investigation</summary>
+<p><strong>3 min · Observe.</strong> Sketch the cave in daylight. Mark both fish and a fixed rock edge. Keep the same view and choose Night.</p>
+<p><strong>4 min · Compare.</strong> Record one position for each fish every ten seconds. Repeat with prey hidden. Note any moment when the rock obscures a fish.</p>
+<p><strong>5 min · Explain.</strong> Draw arrows from food to consumer. Label a shelter link separately. Support each link with a field note and its source.</p>
+<p><strong>3 min · Predict.</strong> Which behaviour might a daytime survey miss? Suggest a second observation that could test your idea in the wild.</p>
+<details><summary>Teacher notes</summary><p>Look for a distinction between being visible and being present. Both fish use daytime shelter. The soldierfish takes zooplankton and the squirrelfish can take small crustaceans. A bright marker shows simulated prey contact. It cannot establish the diet of a wild fish. The simulated response to removing food is a prediction to test.</p></details>
+</details>
+<details><summary>Watch the introductory reef film</summary>
+<video aria-label="Silent introductory dive over branching coral" controls playsinline preload="none" poster="Into the Current/Into the Current.png" src="Into the Current/Into the Current.mp4"></video></details>
+<p>For a shorter dive</p><div class="links"><a href="reef-phase1.html">Sheltered garden</a><a href="reef-station.html">Cleaning station</a><a href="reef-sand.html">Sand flat</a></div>
+</footer>
 </main>
 <script src="dive/records.js"></script>
 <script src="dive/reef-life.js"></script>
 <script src="dive/garden-records.js"></script>
+<script src="dive/lessons.js"></script>
 <script>
-const cards=document.querySelector('#cards'),search=document.querySelector('#search')
+const cards=document.querySelector('#cards'),search=document.querySelector('#search'),filter=document.querySelector('#filter')
+const records=new Map(reefRecords.map(r=>[r.id,r]))
+const first=['31','32','33','34','35']
+const order=[...first,...Array.from(records.keys()).filter(id=>!first.includes(id)).sort()]
 function element(type,text,parent){const item=document.createElement(type);item.textContent=text;parent.append(item);return item}
+function category(group){
+ if(group==='Fish')return 'fish'
+ if(/coral/i.test(group))return 'coral'
+ return /alga|seaweed|seagrass/i.test(group)?'green':'other'
+}
 function show(){
  const q=search.value.toLowerCase().trim()
  cards.replaceChildren()
- for(const r of reefRecords){
-   if(!(r.commonName+' '+r.scientificName).toLowerCase().includes(q))continue
-   const box=element('article','',cards)
-   element('small','Observation '+r.id,box)
+ for(const id of order){
+   const r=records.get(id),s=r.inspector,d=s.discovery
+   if(filter.value==='new'?!first.includes(id):filter.value&&category(r.group)!==filter.value)continue
+   if(![id,r.commonName,r.scientificName,r.zone,r.group,s.fact,s.question,s.lookFor].join(' ').toLowerCase().includes(q))continue
+   const card=element('article','',cards)
+   card.id='model-'+id
+   const pic=element('img','',card)
+   pic.loading='lazy';pic.width=800;pic.style.height='auto';pic.src='dive/portraits/'+id+'.jpg';pic.alt=r.commonName+' in the modelled reef'
+   const box=element('div','',card)
+   element('small',id+' · '+r.zone,box)
    element('h3',r.commonName,box)
    element('em',r.scientificName,box)
-   if(r.id==='08'){
-     const photo=element('img','',box)
-     photo.src='dive/portraits/08.jpg'
-     photo.alt='Blue mantle spread over the folded ivory shell of a boring giant clam'
-     photo.loading='lazy'
-     photo.style.cssText='width:100%;aspect-ratio:800/520;margin-top:14px;border-radius:8px'
-   }
-   element('p',r.inspector.question||r.inspector.lookFor,box)
+   element('p',s.question,box).className='question'
    const link=element('a','Observe in the garden →',box)
-   link.href='reef-dive.html?watch='+r.id
+   link.className='jump';link.href='reef-dive.html?watch='+id
    const notes=element('details','',box)
    element('summary','Field notes and sources',notes)
-   element('p',r.inspector.fact,notes)
-   for(const source of r.inspector.references){
+   element('p',[r.group,r.scale].filter(Boolean).join(' · '),notes)
+   element('strong','Watch for',notes)
+   element('p',s.lookFor,notes)
+   element('p',s.fact,notes)
+   for(const source of s.references){
      const a=element('a',source.title+' ↗',notes)
      a.href=source.url;a.target='_blank';a.rel='noopener noreferrer'
    }
+   const compare=element('details','',box)
+   element('summary',d.label,compare)
+   if(d.prompt)element('p',d.prompt,compare)
+   element('p',d.answer,compare)
+   element('p',d.followUp,compare)
+   element('a','Compare with '+records.get(s.compare).commonName+' →',compare).href='reef-dive.html?watch='+s.compare
  }
- if(!cards.children.length)element('p','No matching species. Try a shorter name.',cards)
+ document.querySelector('#result').textContent=cards.children.length+' of '+records.size+' observations'
+ if(!cards.children.length)element('p','No matching species. Try a shorter name or choose All reef life.',cards)
 }
-search.oninput=show;show()
+search.oninput=filter.onchange=show
+show()
 </script>
-</html>
+</body></html>

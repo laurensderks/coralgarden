@@ -2,7 +2,7 @@
    plan view, irrespective of blade spacing, animation or drawing detail. */
 window.plantShoalWeed=function(T,scene,reef,garden,school,bottom){
  const V=(...v)=>new T.Vector3(...v),{smoothstep,clamp}=T.MathUtils
- const dx=.025,x0=-2.5,y0=-3.2,nx=310,ny=226,n=nx*ny
+ const dx=.025,x0=-2.5,y0=-3.2,nx=310,ny=260,n=nx*ny
  const sand=new Float32Array(n),rock=new Uint8Array(n),planted=new Uint8Array(n)
  const px=i=>x0+(i%nx+.5)*dx,py=i=>y0+(Math.floor(i/nx)+.5)*dx
  for(let i=0;i<n;i++)sand[i]=reefSandHeight(px(i),py(i))
@@ -49,6 +49,10 @@ window.plantShoalWeed=function(T,scene,reef,garden,school,bottom){
  // the denominator. Rank the other cells to hit the requested fraction.
  const score=new Float32Array(n),order=[]
  function openSand(x,y){
+   // Leave a sandy approach to the cave and a break between the two
+   // northern rock gardens. Count both in the exposed sand survey.
+   if(((x-1.81)/.91)**2+((y-2.07)/.81)**2<1)return true
+   if(y>2.12&&Math.abs(x-.18*Math.sin(5*y)+.67)<.19)return true
    if(((x+1.50)/.71)**2+((y+.51)/.50)**2<1)return true
    if(((x+1.10)/1.13)**2+((y+1.93)/1.13)**2<1)return true
    if((x+.445)**2+(y+.692)**2<.044)return true
@@ -108,7 +112,7 @@ window.plantShoalWeed=function(T,scene,reef,garden,school,bottom){
    shader.fragmentShader='uniform sampler2D rootShade;\n'+shader.fragmentShader.replace(
      'vec3 albedo=diffuseColor.rgb;',[
       'vec3 albedo=diffuseColor.rgb;',
-      'vec2 tile=(marineP.xy+vec2(2.5,3.2))/vec2(7.75,5.65);',
+      'vec2 tile=(marineP.xy+vec2(2.5,3.2))/vec2(7.75,6.5);',
       'if(all(greaterThanEqual(tile,vec2(0.)))&&all(lessThan(tile,vec2(1.))))albedo*=1.-texture2D(rootShade,tile).r;'
      ].join('\n'))
  }

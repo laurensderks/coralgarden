@@ -20,7 +20,7 @@ for(const [f,hash] of Object.entries(files)){
  const data=fs.readFileSync(path.join(site,f))
  assert.equal(createHash('sha256').update(data).digest('hex'),hash,f)
  assert(data.length<100*1024*1024 && data.length>0,f)
- assert(/\.(js|css|html|mesh|glb|png|jpg|mp4|txt)$/.test(f),f)
+ assert(/\.(js|css|html|mesh|glb|jpg|png|mp3|mp4|txt)$/.test(f),f)
  for(const s of ['C:\\Users\\','C:/Users/','file:///C:', 'C:\\\\Users\\\\'])assert(!data.includes(s),'Local path in '+f)
  if(!f.endsWith('.html'))continue
  for(const m of data.toString('utf8').matchAll(/<(?:link|script|video|a|img)\b[^>]{0,450}?\b(?:href|poster|src)="([^"]{1,300})"/gi)){

@@ -137,12 +137,12 @@ window.reefRecords.push(...[
     "scientificName": "Caesio cuning",
     "inspector": {
       "fact": "Yellowtail fusiliers swim in midwater and eat tiny drifting animals called zooplankton. Look for yellow on the forked tail and the soft rear part of the back fin. At Lizard Island, researchers found that larger fusiliers at exposed reefs travelled farther from the reef and formed larger schools.",
-      "lookFor": "Follow one yellow tail through a turn. Watch for a quick movement of its mouth as it reaches a drifting speck.",
+      "lookFor": "Follow one yellow tail through a turn. Occasionally the school slows to feed. Watch which fish takes a bite first and which starts swimming on.",
       "question": "When the shark approaches, what happens to the gaps between fish? Compare this with a turn around a coral head.",
       "discovery": {
         "label": "Try a feeding experiment",
         "answer": "Choose Plankton to release a small patch ahead of the school. Watch a numbered fish, then reverse the current. Which way do the specks travel?",
-        "followUp": "These 30 simulated fish respond to their neighbours, the reef and the shark. Their route and reaction distances are examples for observation. Wild schools vary in size and behaviour."
+        "followUp": "These 30 simulated fish respond to their neighbours, the reef and the shark. Their route, feeding pauses and reaction distances are examples for observation. Wild schools vary in size and behaviour."
       },
       "references": [
         {
@@ -158,6 +158,145 @@ window.reefRecords.push(...[
           "url": "https://lirrf.org/schooling-on-coral-reefs/"
         }
       ]
+    }
+  },
+  {
+    "id": "31",
+    "commonName": "Yellow-knobbed sea slug",
+    "scientificName": "Phyllidia varicosa",
+    "group": "Sea slug",
+    "zone": "West terrace",
+    "scale": "68 mm long in this model",
+    "inspector": {
+      "fact": "This sea slug belongs to a group called nudibranchs. Raised blue-grey ridges run along its back. Look for the yellow tips on the bumps and a ridge down the middle.",
+      "lookFor": "Trace the dark channels between the yellow-tipped bumps. Watch the front edge at a bend.",
+      "question": "What changes first when the slug reaches the edge of the rock?",
+      "references": [
+        {
+          "title": "Australian Museum · Brunckhorst (1993), Phyllidia varicosa (PDF)",
+          "url": "https://media.australian.museum/media/Uploads/Journals/17777/79_complete.pdf#page=29"
+        },
+        {
+          "title": "Australian Museum Sea Slug Forum · Phyllidia varicosa",
+          "url": "https://seaslugforum.net/find/phylvari"
+        },
+        {
+          "title": "Lizard Island Field Guide · Ridges and yellow caps",
+          "url": "https://lifg.australian.museum/Group.html?groupId=S6XnXcVC&hierarchyId=qBHH2Q3E"
+        }
+      ],
+      "catalogueNotes": [
+        {
+          "title": "Australian Museum · Lizard Island Field Guide · Phyllidia varicosa",
+          "url": "https://lifg.australian.museum/Group.html?groupId=S6XnXcVC&hierarchyId=qBHH2Q3E"
+        }
+      ]
+    }
+  },
+  {
+    "id": "32",
+    "commonName": "Blue sea star",
+    "scientificName": "Linckia laevigata",
+    "group": "Sea star",
+    "zone": "Blue star shelf",
+    "scale": "About 25 cm across in this model",
+    "inspector": {
+      "fact": "This sea star often has five thick arms and a tiny central disc. It eats the thin coating of living things on reef surfaces. Scientists call this coating a biofilm.",
+      "lookFor": "Use a speck of rock as a marker. Move the green patch of biofilm and watch again.",
+      "question": "How could you tell which arm moves first?",
+      "references": [
+        {
+          "title": "Western Australian Museum · Blue sea star",
+          "url": "https://museum.wa.gov.au/online-collections/names/Linckia-laevigata/"
+        },
+        {
+          "title": "Garm and Nilsson · Eyes, tube feet and movement",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3896028/"
+        }
+      ],
+      "catalogueNotes": [
+        {
+          "title": "Australian Museum · Lizard Island Field Guide · Linckia laevigata",
+          "url": "https://lifg.australian.museum/Group.html?groupId=RtcVGxAf&hierarchyId=PVWrQCLG"
+        }
+      ]
+    }
+  },
+  {
+    "id": "33",
+    "commonName": "Long-spined sea urchin",
+    "scientificName": "Diadema setosum",
+    "group": "Sea urchin",
+    "zone": "South rim",
+    "scale": "6 cm shell in this model",
+    "inspector": {
+      "fact": "This urchin grazes mostly at night. Five pale spots surround a small orange or red ring on top. A passing shadow can trigger a wave of spine movements.",
+      "lookFor": "Find the orange ring among the five pale spots. Choose Pass shadow and watch the spines.",
+      "question": "Do the spines and the body respond to a shadow in the same way?",
+      "references": [
+        {
+          "title": "Western Australian Museum · Long-spined sea urchin",
+          "url": "https://museum.wa.gov.au/online-collections/names/Diadema-setosum/"
+        },
+        {
+          "title": "Motokawa and Fuchigami · Spine movements in shadow",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/25740901/"
+        }
+      ],
+      "catalogueNotes": [
+        {
+          "title": "Australian Museum · Lizard Island Field Guide · Diadema setosum",
+          "url": "https://lifg.australian.museum/Group.html?groupId=Fg2ZK5TA&hierarchyId=PVWrQCLG"
+        }
+      ]
+    }
+  },
+  {
+    "id": "34",
+    "commonName": "Crimson soldierfish",
+    "scientificName": "Myripristis murdjan",
+    "group": "Fish",
+    "zone": "North ledge",
+    "scale": "18 cm long in this model",
+    "inspector": {
+      "fact": "This fish usually shelters under ledges or in caves during the day. At night it eats zooplankton. Its large scales have red edges and paler centres.",
+      "lookFor": "Choose Both fish, then Night. Track the red fish and a drifting speck.",
+      "question": "Which fish travels higher above the rock when prey appears at night?",
+      "references": [
+        {
+          "title": "Fishes of Australia · Myripristis murdjan",
+          "url": "https://fishesofaustralia.net.au/home/species/4441"
+        },
+        {
+          "title": "Lizard Island Field Guide · Crimson soldierfish",
+          "url": "https://lifg.australian.museum/Group.html?groupId=f7v3rXSm&hierarchyId=PVWrQCLG"
+        }
+      ],
+      "catalogueNotes": []
+    }
+  },
+  {
+    "id": "35",
+    "commonName": "Slender squirrelfish",
+    "scientificName": "Neoniphon sammara",
+    "group": "Fish",
+    "zone": "North ledge",
+    "scale": "19 cm long in this model",
+    "inspector": {
+      "fact": "By day these striped fish can shelter in caves or among branches. At night they hunt small fish, crabs, shrimps and larger drifting animals. A dark spot marks the front of the top fin.",
+      "lookFor": "Find the black spot on the first back fin. Compare the runs and pauses after dark.",
+      "question": "Choose Night. What changes when you hide the prey?",
+      "references": [
+        {
+          "title": "Fishes of Australia · Neoniphon sammara",
+          "url": "https://fishesofaustralia.net.au/Home/species/4445"
+        },
+        {
+          "title": "Reef Life Survey · Slender squirrelfish",
+          "url": "https://reeflife.org/species/neoniphon-sammara/"
+        }
+      ],
+      "catalogueNotes": []
     }
   }
 ])

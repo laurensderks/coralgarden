@@ -20,15 +20,17 @@
 <header>
 <div class="identity">
 <svg viewBox="0 0 44 44" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.65"><circle cx="22" cy="22" r="20.5"/><path d="M7 22q5-6 10-1t10 0 10 0M10 28q4-4 8-1t9 0 7-1M16 15a6 6 0 0 1 12 0"/></svg>
-<div><div class="region">Great Barrier Reef · 39 observations</div><h1>Into the Current</h1></div>
+<div><div class="region">Great Barrier Reef · 44 observations</div><h1>Into the Current</h1></div>
 </div>
 <div class="actions">
 <button id="explore" class="glass" title="Find reef life"><i data-icon="lens"></i><span>Explore</span></button>
 <a class="glass" href="reef-guide.html" title="Film and field guide"><i data-icon="guide"></i><span>Field guide</span></a>
+<button class="glass" id="sound" aria-label="Reef soundtrack" aria-pressed="false" title="Play reef soundtrack"><i data-icon="muted"></i></button>
 <button class="glass" id="settings" aria-label="Dive settings" title="Dive settings"><i data-icon="sliders"></i></button>
 <button class="glass" id="help" aria-label="Camera controls" title="Camera controls"><i data-icon="help"></i><span>Controls</span></button>
 </div>
 </header>
+<div id="lightLabel" class="glass" hidden></div>
 <div id="waiting" class="glass" role="status">Preparing the reef…</div>
 <div id="animalTools" class="glass" role="group" hidden aria-label="Observation controls"></div>
 <aside id="card" hidden aria-label="Field Inspector">
@@ -41,6 +43,7 @@
 <div id="bottom">
 <div id="notice" role="status" aria-live="polite"></div>
 <div id="findAnimals" class="glass" role="group" aria-label="Follow a reef animal">
+<button data-follow="34" title="Watch the fish emerge from the overhang at night">Night ledge</button>
 <button data-follow="59" title="Watch the school of 30 yellowtail fusiliers">Fusiliers</button>
 <button data-follow="50" title="Follow the green turtle (7)" aria-keyshortcuts="7">Green turtle</button><button data-follow="51" title="Follow the pygmy seahorse (8)" aria-keyshortcuts="8">Pygmy seahorse</button><button data-follow="52" title="Follow the thorny seahorse (9)" aria-keyshortcuts="9">Thorny seahorse</button><button data-follow="40" title="Follow the broadclub cuttlefish in the east channel">Cuttlefish</button>
 </div>
@@ -71,7 +74,17 @@
 <div class="sectionHead"><span class="caps">Live 3D study</span><button id="closePanel" aria-label="Close"><i data-icon="x"></i></button></div>
 <div id="directory" hidden>
 <h2>Find reef life</h2>
-<p>Choose a resident to see it in the water. Open its name to inspect it again.</p>
+<div class="stops" aria-label="Garden trail">
+<button data-stop="31"><span>West terrace</span>Yellow ridges</button>
+<button data-stop="34"><span>North ledge</span>Night hunters</button>
+<button data-stop="32"><span>Blue star shelf</span>Moving arms</button>
+<button data-stop="40"><span>East channel</span>Camouflage</button>
+<button data-stop="33"><span>South rim</span>Spine waves</button>
+<button data-stop="06"><span>Coral garden</span>Living shelter</button>
+</div>
+<div class="gardenSearch"><label class="searchLabel" for="reefSearch">Search all 44 observations</label><a href="reef-guide.html">Field guide →</a></div>
+<input type="search" id="reefSearch" placeholder="Name, habitat or food">
+<p id="noResults" role="status" hidden>Try a shorter name or another habitat.</p>
 <button id="sandView">Watch the sand <small>Look for feeding</small></button><button id="stationView">Watch the station <small>See both fish</small></button><label style="display:flex;align-items:center;gap:8px;margin:15px 0 8px;font-size:.95rem"><input type="checkbox" id="lookFirst" style="width:18px;height:18px;accent-color:#7ee2cb">Watch first with the Inspector closed</label><div id="encounters"></div>
 <a class="nextGarden" href="reef-station.html">The cleaning station <span>Phase 2 →</span></a>
 <a class="nextGarden" href="reef-phase1.html">Sheltered garden <span>Phase 1 →</span></a>
@@ -80,6 +93,9 @@
 <h2>Explore like a diver</h2>
 <dl>
 <dt>Explore</dt><dd>Find a resident by name. Drag to look around it and scroll to change distance. Select the name above the controls to read its field notes.</dd>
+<dt>A circuit of the garden</dt><dd>Explore has six stops around the reef. Start on the west terrace. Find a slug’s yellow ridges, compare the fish at the north ledge, then follow the sea star, cuttlefish and urchin back to the anemone garden.</dd>
+<dt>Night ledge</dt><dd>Choose Both fish, then Night. Watch the cave entrance and try Hide prey. One catch counts only when a prey marker reaches a mouth. Day, Dusk and Night are time jumps with observation lighting. The ledge fish and urchin respond to the new conditions. Other residents keep their daytime routines.</dd>
+<dt>Rock surfaces</dt><dd>Movement is sped up. Move biofilm shifts a green patch on the star’s rock. Pass shadow tests the urchin’s response. Routes and timings illustrate ideas to test.</dd>
 <dt>Camouflage in the east channel</dt><dd>Choose Cuttlefish and follow it between sand and branching coral. Choose Skin, pause over coral and compare the outline with Flatten skin. Choose Above to see the route.</dd>
 <dt>Seagrass meadow</dt><dd>In Explore choose Shoal weed. Compare the leaf tips with their bases, then reverse the current. Try Meadow for a wider view.</dd>
 <dt>Yellowtail fusiliers</dt><dd>Choose Fusiliers to follow the school. Switch to a numbered fish, or select any member in the water. Plankton releases food. The bite count shows how many particles the school or the selected fish has caught since you entered. Reverse flow changes the current for the whole garden.</dd>
@@ -105,9 +121,21 @@
 <button class="instructions" type="button" id="showHelp">Camera and trackpad controls</button>
 <label for="choose">Choose an animal to follow</label>
 <div class="selection"><select id="choose"></select><button class="solid" id="chooseGo">Follow</button></div>
+<label for="ledgeLight">Ledge study · time of day</label>
+<select id="ledgeLight"><option>Day</option><option>Dusk</option><option>Night</option></select>
+<p>Time jumps change the lighting across the reef. The behaviour comparison applies to the two ledge fish and the urchin.</p>
 <label for="current">Water current</label>
 <select id="current"><option value="-.082">Flow left</option><option value="0">Gentle eddies</option><option value=".10">Flow right</option></select>
 <p>Change the current and watch which fish turns first.</p>
+<label for="reefTrack">Reef soundtrack</label>
+<select id="reefTrack">
+<option value="garden-ambience" selected>Garden ambience · 0:52</option>
+<option value="reef-drift">Reef Drift · Music and water · 1:44</option>
+<option value="blue-current">Blue Current · Ocean sounds · 4:00</option>
+</select>
+<label for="reefVolume">Volume</label>
+<input type="range" id="reefVolume" min="0" max="100" value="65">
+<p>Use the speaker at the top of the screen to hear the garden. Your selection repeats until you turn it off.</p>
 <label for="quality">Picture quality</label>
 <select id="quality"><option value="auto">Auto</option><option value="0">Light</option><option value="1">Balanced</option><option value="2">High</option></select>
 <label class="check"><input type="checkbox" id="reduce"> Reduce camera motion</label>
@@ -126,6 +154,7 @@
 <script defer src="dive/fish.js"></script>
 <script defer src="dive/school.js"></script>
 <script defer src="dive/water.js"></script>
+<script defer src="dive/follow-geometry.js"></script>
 <script defer src="dive/diver.js"></script>
 <script defer src="dive/cups.js"></script>
 <script defer src="dive/cup-detail.js"></script>
@@ -168,6 +197,10 @@
 <script defer src="dive/shoal-weed.js"></script>
 <script defer src="dive/fusiliers.js"></script>
 <script defer src="dive/fusilier-model.js"></script>
+<script defer src="dive/lessons.js"></script>
+<script defer src="dive/ledge-habitat.js"></script>
+<script defer src="dive/ledge-life.js"></script>
+<script defer src="dive/ledge-view.js"></script>
 <script defer src="dive/dive.js"></script>
 </body>
 </html>

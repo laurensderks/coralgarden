@@ -41,7 +41,7 @@ window.drawFusiliers=function(T,scene,ocean,shoal){
       }
     }
     const C=hex=>new T.Color(hex)
-    const blue=C(0x386989),flank=C(0x82b8cf),pearl=C(0xcad5d6),rose=C(0xe3b2ae),gold=C(0xf8bc13)
+    const blue=C(0x386989),flank=C(0x82b8cf),pearl=C(0xcad5d6),rose=C(0xe3b2ae),gold=C(0xfad429)
     grid(fine?74:24,fine?36:12,(u,t)=>{
       const s=u*.805,a=t*PI*2,b=section(s,2),h=section(s,1),z=mix(b,h,.5+.5*sin(a))
       const y=section(s,3)*cos(a)
@@ -72,7 +72,7 @@ window.drawFusiliers=function(T,scene,ocean,shoal){
     function median(upper,start,end,rays){
       grid(fine?rays*3:14,fine?5:2,(u,t)=>{
         const s=mix(start,end,u),z=section(s,upper?1:2)
-        const h=upper?(.041+.023*cos(6.6*u)+.013*sin(PI*u))*smoothstep(u,0,.135)*(1-.79*smoothstep(u,.77,1))
+        const h=upper?(.028+.013*cos(6.6*u)+.009*sin(PI*u))*smoothstep(u,0,.135)*(1-.79*smoothstep(u,.77,1))
           :.050*(1-.76*u)*smoothstep(u,0,.13)
         const c=upper?C(0x6591a3).lerp(gold,smoothstep(u,.43,.64)):C(0xbe958c)
         const scallop=fine?.0032*(cos(rays*u*2*PI)-1)*t*t:0
@@ -89,7 +89,7 @@ window.drawFusiliers=function(T,scene,ocean,shoal){
       const base=.766-.025*a,tip=.863+.137*a**1.64
       const s=mix(base,tip,t)
       const z=k*mix(.032,.149,t)+.011*k*sin(PI*t)
-      const c=C(0xe39908).lerp(C(0xffcf14),.55+.43*sin(t*PI))
+      const c=C(0xeab10c).lerp(C(0xffdf1e),.55+.43*sin(t*PI))
       v(s,0,z,c,1,20*u,t)
     })
     for(const side of [-1,1]){
@@ -110,6 +110,7 @@ window.drawFusiliers=function(T,scene,ocean,shoal){
     g.setAttribute('color',new T.Float32BufferAttribute(color,3))
     g.setAttribute('features',new T.Float32BufferAttribute(traits,3))
     g.setAttribute('motion',new T.InstancedBufferAttribute(new Float32Array(count*4),4).setUsage(T.DynamicDrawUsage))
+    g.setAttribute('stroke',new T.InstancedBufferAttribute(new Float32Array(count),1).setUsage(T.DynamicDrawUsage))
     g.computeVertexNormals()
     return g
   }
@@ -119,11 +120,15 @@ window.drawFusiliers=function(T,scene,ocean,shoal){
     shader.vertexShader=`
       attribute vec3 features;
       attribute vec4 motion;
+      attribute float stroke;
       varying vec3 markings;
       varying vec3 localFish;
       float swim(float u){
-        float t=max(u-.28,0.);
-        return (.005+.135*t*t)*sin(motion.x-7.8*u)-motion.y*t*t*.40;
+        float t=max(u-.25,0.);
+        // Tail lags behind the head on a curved path. Let the caudal fin
+        // keep moving through the glide with a smaller travelling wave.
+        float bend=motion.y*(u-.43)*(u-.43)*.295;
+        return bend+(.004+.142*t*t)*stroke*sin(motion.x-7.8*u);
       }
     `+shader.vertexShader.replace('#include <beginnormal_vertex>',`
       #include <beginnormal_vertex>
@@ -138,8 +143,9 @@ window.drawFusiliers=function(T,scene,ocean,shoal){
       transformed.y+=swim(s);
       transformed.x+=.18*max(0.,s-.5)*slope*slope;
       if(features.x==2.){
-        transformed.y+=sign(position.y)*features.z*.031*sin(motion.x*.52);
-        transformed.z+=features.z*.032*cos(motion.x*.52);
+        float spread=clamp(.20+1.1*abs(motion.y)+.38*(1.-stroke),0.,1.);
+        transformed.y+=sign(position.y)*features.z*(.059*spread-.041+.012*sin(motion.x*.52));
+        transformed.z+=features.z*(.008+.019*spread)*cos(motion.x*.52);
       }
       if(s<.076){
         float open=motion.z*(1.-smoothstep(.012,.076,s));
@@ -150,6 +156,7 @@ window.drawFusiliers=function(T,scene,ocean,shoal){
     shader.fragmentShader='varying vec3 markings;varying vec3 localFish;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       float u=localFish.x, z=localFish.z;
+      float relief=0.;
       if(markings.x<.5){
         float px=max(.00035,fwidth(u)+fwidth(z));
         float detail=1.-smoothstep(.006,.027,px);
@@ -163,24 +170,38 @@ window.drawFusiliers=function(T,scene,ocean,shoal){
         diffuseColor.rgb+=.069*detail*cover*(1.-smoothstep(.001,.006+px,abs(gill+.006)));
         diffuseColor.rgb+=vec3(.03,.06,.063)*detail*exp(-abs(gill+.021)*62.)*cover;
         diffuseColor.rgb*=1.-.87*mouth*(1.-smoothstep(.047,.064,u))*(.3+.7*detail);
-        if(gill>0.){
-          // Overlapping curved scale edges with alternating rows and a
-          // finer, arched lateral line. Fade out small features at distance.
-          float row=(z+.004*sin(11.*u)-.014*sin(4.*u))*77.;
-          vec2 q=vec2(90.*u+mod(floor(row),2.)*.5,row);
-          vec2 cell=fract(q)-.5;
-          float arc=abs(cell.x+.76*cell.y*cell.y-.25);
-          float glint=1.-smoothstep(.02,.19,arc);
-          float noise=fract(sin(dot(floor(q),vec2(17.53,53.17)))*382.31);
-          float strength=(1.-smoothstep(.002,.011,px))*(1.-.68*abs(side));
-          diffuseColor.rgb*=1.+strength*(.42*glint+.24*(noise-.63)-.21*cell.x);
-          diffuseColor.rgb*=1.-.19*detail*(1.-smoothstep(.0005,.0028+px,abs(z-line)));
+        // About 49 scales along the lateral line. Follow the narrowing
+        // flank, stagger adjacent rows and filter before wrapping each cell.
+        float row=mix(86.*z,10.7*side,.39)-1.12*sin((u-.19)*5.4);
+        float col=83.*u;
+        float footprint=max(fwidth(row),fwidth(col));
+        float visible=(1.-smoothstep(.105,.42,footprint))*smoothstep(0.,.014,gill);
+        visible*=1.-smoothstep(.738,.79,u);
+        if(visible>0.){
+          float y=fract(row)-.5;
+          float x=col+.5*mod(floor(row),2.)-.83*sqrt(1.-3.36*y*y)+.5;
+          float edge=fract(x)-.5;
+          float aa=footprint*.47;
+          float seam=1.-smoothstep(.018,.115+aa,abs(edge));
+          float lip=1.-smoothstep(.025,.155+aa,abs(edge+.155));
+          vec2 cell=vec2(floor(x+.5),floor(row));
+          float tint=fract(52.982*fract(dot(cell,vec2(.06711,.00584))))-.5;
+          float strength=visible*(.42+.58*smoothstep(-.62,.19,side))*(1.-.51*abs(side*side));
+          diffuseColor.rgb*=1.+strength*(.21*tint-.52*seam-.09*edge);
+          diffuseColor.rgb+=strength*lip*(.16+.11*tint)*vec3(.65,.90,1.);
+          relief=strength*(lip*.75-seam*.46);
         }
+        diffuseColor.rgb*=1.-.24*detail*smoothstep(0.,.01,gill)*(1.-smoothstep(.0005,.0028+px,abs(z-line)));
       }else if(markings.x<2.5){
         float rays=.5+.5*cos(6.283185*markings.y);
         diffuseColor.rgb*=.94+.35*(rays-.5)*(1.-smoothstep(.28,.84,fwidth(markings.y)));
         diffuseColor.rgb+=vec3(.085)*smoothstep(.94,1.,markings.z);
       }
+    `).replace('#include <normal_fragment_maps>',`
+      #include <normal_fragment_maps>
+      // Shallow scale lips catch the scene light as the flank rolls.
+      vec3 dx=normalize(dFdx(-vViewPosition)),dy=normalize(dFdy(-vViewPosition));
+      normal=normalize(normal-.21*(dx*dFdx(relief)+dy*dFdy(relief)));
     `)
   }
   const meshes=[false,true].map(fine=>{
@@ -204,11 +225,12 @@ window.drawFusiliers=function(T,scene,ocean,shoal){
         vec4 p=modelViewMatrix*vec4(position,1.);
         float d=-p.z;
         gl_Position=projectionMatrix*p;
-        gl_PointSize=clamp(4.6/max(.1,d),1.,7.);
-        opacity=smoothstep(.085,.33,d)*(1.-smoothstep(1.6,3.85,d));
+        // Leave a visible centre pixel on drifting plankton at school range.
+        gl_PointSize=clamp(7.8/max(.1,d),1.5,7.);
+        opacity=smoothstep(.085,.33,d)*(1.-smoothstep(2.3,4.2,d));
       }`,
     fragmentShader:`varying float opacity;
-      void main(){gl_FragColor=vec4(.91,.94,.70,.76*opacity*(1.-smoothstep(.14,.49,length(gl_PointCoord-.5))));}`
+      void main(){gl_FragColor=vec4(.91,.94,.76,.87*opacity*(1.-smoothstep(.14,.49,length(gl_PointCoord-.5))));}`
   }))
   particles.frustumCulled=false
   scene.add(particles)
@@ -225,11 +247,12 @@ window.drawFusiliers=function(T,scene,ocean,shoal){
       transform.makeBasis(f.heading,lateral,dorsal).scale(scale.setScalar(f.length)).setPosition(f.position)
       mesh.setMatrixAt(i,transform)
       mesh.geometry.attributes.motion.setXYZW(i,f.beat,f.turn,Math.sin(f.bite*PI),f.phase/(2*PI))
+      mesh.geometry.attributes.stroke.setX(i,f.drive)
       mesh.userData.indices[i]=f.index
     }
     for(const m of meshes){
       m.visible=!macro&&m.count>0
-      m.instanceMatrix.needsUpdate=m.geometry.attributes.motion.needsUpdate=true
+      m.instanceMatrix.needsUpdate=m.geometry.attributes.motion.needsUpdate=m.geometry.attributes.stroke.needsUpdate=true
     }
     let i=0
     for(const {p,life} of shoal.food)if(life>0)xyz.setXYZ(i++,p.x,p.y,p.z)
