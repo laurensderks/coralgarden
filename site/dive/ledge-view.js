@@ -24,6 +24,13 @@ window.drawLedge=function(T,habitat,life,ocean,notify){
      const mat=obj.material=new T.MeshStandardMaterial().copy(obj.material)
      mat.side=T.DoubleSide
      mat.roughness=s.id==='32'?.68:.44
+     const soldier=s.id==='34'&&mat.transparent
+     if(soldier){
+       // The opaque body is first in the index buffer. Depth is also used
+       // by the study lens, so even a translucent fin must record its range.
+       mat.depthWrite=true
+       mat.forceSinglePass=true
+     }
      if(mat.map)mat.map.anisotropy=4
      const shelter={value:1}
      mat.customProgramCacheKey=()=>'ledge-motion-'+s.id
@@ -35,6 +42,42 @@ window.drawLedge=function(T,habitat,life,ocean,notify){
         'diffuseColor.rgb*=shelter*(.91+.17*grain);'
        ].join('\n'))
        shader.vertexShader='varying vec3 tissue;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntissue=position;')
+       if(soldier){
+         // The lower strip of the Blender atlas holds the cornea and fins.
+         // Read the glTF coordinates after their vertical flip on export.
+         shader.fragmentShader=shader.fragmentShader
+           .replace('#include <roughnessmap_fragment>',`
+             #include <roughnessmap_fragment>
+             float strip=step(.72,vMapUv.y);
+             float lens=strip*(1.-step(.182,vMapUv.x));
+             float plates=(1.-strip)*smoothstep(.26,.38,vMapUv.x);
+             float nacre=smoothstep(.09,.86,sampledDiffuseColor.g);
+             roughnessFactor=mix(.5-.107*plates*nacre,.65,strip);
+             roughnessFactor=mix(roughnessFactor,.25,lens);
+           `)
+           .replace('#include <normal_fragment_maps>',`
+             #include <normal_fragment_maps>
+             // Convert the pearly centres to a shallow relief, fading its
+             // slope out as a scale falls below a few pixels on screen.
+             vec2 grad=vec2(dFdx(nacre),dFdy(nacre));
+             float stepMM=1000.*max(length(dFdx(tissue)),length(dFdy(tissue)));
+             normal=normalize(normal-vec3(grad,0.)*(.086*plates/max(.17,stepMM)));
+           `)
+           .replace('#include <opaque_fragment>',`
+             vec3 ray=reflect(-normalize(vViewPosition),normal)*mat3(viewMatrix);
+             float gleam=smoothstep(.52,.83,ray.z);
+             float ripple=.68+.24*sin(29.*ray.x+7.*sin(5.*ray.y))+.08*sin(76.*ray.y);
+             float glint=pow(max(0.,dot(ray,normalize(vec3(-.38,-.34,1.)))),158.);
+             vec3 skySheen=vec3(.55,.83,1.)*gleam*ripple;
+             outgoingLight+=shelter*((.064*skySheen+.36*glint)*lens
+                             +plates*nacre*(.084*skySheen+.103*glint));
+             // Warm diffuse return from the thin membranes and the pale belly.
+             float underside=1.-smoothstep(-.024,.012,tissue.y);
+             outgoingLight+=diffuseColor.rgb*vec3(.092,.045,.026)
+                            *(.41+underside+.43*(strip-lens));
+             #include <opaque_fragment>
+           `)
+       }
        // Conform the arm undersides to the same relief as the terrace. The
        // glTF reader has Y up, and its -Z is the garden's +Y.
        if(s.id==='32')shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',[
