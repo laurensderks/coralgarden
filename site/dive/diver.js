@@ -6,8 +6,9 @@ window.createDiver=function(camera,school,obstacles,notify){
   // The full dive includes a southern patch of open sand for the ray's
   // gliding turns. Keep the compact garden and station bounds elsewhere.
   const south=school.sand?-3.2:-1.55,east=school.sand?5.25:2.5
-  const start=garden?new V(0,-1.015,.278):school.sand?new V(-1.51,-1.38,.315):school.station?new V(1.31,-.956,.347):new V(0,-1.015,.278), up=new V(0,0,1)
-  const initialPitch=school.sand&&!garden?-.27:-.03
+  // Look down across the main coral beds from the top of the swimming range.
+  const start=garden?new V(-.21,-2.65,1.12):school.sand?new V(-1.51,-1.38,.315):school.station?new V(1.31,-.956,.347):new V(0,-1.015,.278), up=new V(0,0,1)
+  const initialYaw=garden?.16:0, initialPitch=garden?-.352:school.sand?-.27:-.03
   const position=camera.position, velocity=new V(), move=new V(), direction=new V()
   const gaze=new V(),destination=new V(),delta=new V(),old=new V(),normal=new V()
   const current=new V(),buoy=new V(),carry=new V()
@@ -17,7 +18,7 @@ window.createDiver=function(camera,school,obstacles,notify){
   const keys=new Set()
   let perch=null,opening=-1.14,tiltUp=.79
   let fixed=null,near=.117,far=.71
-  let yaw=0,pitch=initialPitch,orbit=0,elevation=.18,range=.235,zoom=0,manual=false,sideTravel=0
+  let yaw=initialYaw,pitch=initialPitch,orbit=0,elevation=.18,range=.235,zoom=0,manual=false,sideTravel=0
   const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
   camera.up.copy(up)
   position.copy(start)
@@ -29,10 +30,10 @@ window.createDiver=function(camera,school,obstacles,notify){
   const oldNear=camera.near
   function home(){
     swim()
-    yaw=0; pitch=initialPitch; zoom=0
+    yaw=initialYaw; pitch=initialPitch
     position.copy(start)
     keys.clear()
-    camera.lookAt(start.x,0,start.z-.029)
+    aimCamera()
     notify(garden?'Back at the coral garden':school.sand?'Back over the sand':school.station?'Back at the cleaning station':'Back at the coral garden')
   }
   function swim(){
@@ -504,6 +505,9 @@ window.createDiver=function(camera,school,obstacles,notify){
       destination.y-=sideStep*Math.sin(yaw)
       slide(destination)
     }
+    aimCamera()
+  }
+  function aimCamera(){
     direction.set(Math.sin(yaw)*Math.cos(pitch),Math.cos(yaw)*Math.cos(pitch),Math.sin(pitch))
     camera.lookAt(old.copy(position).add(direction))
     camera.updateMatrixWorld()
