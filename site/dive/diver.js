@@ -196,6 +196,15 @@ window.createDiver=function(camera,school,obstacles,notify){
       if([3,4,5,7].includes(m.userData.bed)){orbit=1.57;elevation=1.04}
     }
     if(id==='58'){elevation=s>.4?1.13:.49;range=s*1.60;near=.067;far=2.2}
+    if(m.userData.satellite){
+      if(m.userData.lensPoint){
+        fixed.position=m.userData.lensPoint.clone()
+        gaze.copy(fixed.position)
+      }
+      ctrl.subjectSize=s
+      orbit=Math.atan2(camera.position.y-gaze.y,camera.position.x-gaze.x)
+      range=s*(m.userData.lensPoint ? .76 : 1.36);near=s*.26;far=s*3.4;elevation=.58
+    }
     if(id==='08'){elevation=.36;near=s*.88;range=s*1.79}
     manual=true
   }

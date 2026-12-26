@@ -165,6 +165,7 @@ function initialise(){
  let observing=null,selectedId=null
  const macro=createMacroCamera(camera,reef,swimmers.concat(garden.animals))
  const branches=makeBranchDetail(reef,scene)
+ reef.finishCoralSkin(branches.mesh.material.map)
  const updateHabitat=window.attachHabitatStudy?.(garden,camera,renderer,branches.mesh.material.map,prepareSubject)
  const cups=makeCupDetail(reef,scene)
  const renderView=macroLens(renderer)
@@ -213,6 +214,7 @@ function initialise(){
    pickedPart=hit?.userData.reefId==='58'?meadow.targetAt(contact.point.x,contact.point.y):hit?.userData.anchors?.[contact.instanceId]||hit
    contactRaised=hit?.userData.joined&&hit.geometry.attributes.color.getY(contact.face.a)>.28
    branchPoint=hit?.userData.colony===0?contact.point:undefined
+   if(hit?.userData.satellite)hit.userData.lensPoint=contact.point.clone()
    if(hit?.userData.reefId==='59')inspect(hit.userData.indices[contact.instanceId],x)
    else if(hit && hit.userData.fishIndex!==undefined)inspect(hit.userData.fishIndex,x)
    else if(records.has(hit?.userData.reefId))inspect(-1,x,hit.userData.reefId)
@@ -255,7 +257,7 @@ function initialise(){
    }
    $('track').hidden=false
    $('track').textContent=!fish?(macro.active?'Back to dive':branchPoint?'Inspect a nearby tip':'Inspect the central colony'):index===diver.index?'Stop following':'Follow fish '+number(index)
-   if((selectedId!=='01'||pickedPart?.userData.bed!=null)&&!fish)$('track').textContent=diver.mode==='observe'&&observing===selectedId?'Return to swim':'Look closer'
+   if((selectedId!=='01'||pickedPart?.userData.bed!=null||pickedPart?.userData.satellite)&&!fish)$('track').textContent=observingPick()?'Return to swim':'Look closer'
    if(fish&&selectedId!=='03')$('track').textContent=index===diver.index&&!diver.schoolView?'Stop following':'Follow this fish'
    if(selectedId==='40'&&index!==diver.index)$('track').textContent='Follow the cuttlefish'
    if(selectedId==='50'&&index!==diver.index)$('track').textContent='Follow the turtle'
@@ -359,10 +361,13 @@ function initialise(){
    diver.observe(mesh)
    labels();canvas.focus()
  }
+ function observingPick(){
+   return diver.mode==='observe'&&observing===selectedId&&(selectedId!=='01'||diver.observationMesh===pickedPart)
+ }
  $('track').onclick=()=>{
    if(selected>=0)return selected===diver.index&&!diver.schoolView?release():follow(selected)
-   if(selectedId==='01'&&pickedPart?.userData.bed==null)return macro.active?leaveMacro():startMacro(branchPoint)
-   if(diver.mode==='observe'&&observing===selectedId)return release()
+   if(selectedId==='01'&&pickedPart?.userData.bed==null&&!pickedPart?.userData.satellite)return macro.active?leaveMacro():startMacro(branchPoint)
+   if(observingPick())return release()
    see(selectedId,pickedPart?.userData.reefId===selectedId?pickedPart:garden.sites[selectedId])
  }
  function neighbour(step){
@@ -832,6 +837,7 @@ function initialise(){
    }
    warm(camera,macro)
    branches.update(camera)
+   reef.updateColonies(camera,level,!$('card').hidden&&selectedId==='01'?pickedPart:diver.observationMesh)
    skin.update(level,camera,diver.mode==='follow'?diver.focusDistance:0)
    cups.update(camera,canvas.height,level,'adaptive',macro.active?macro.distance-.0035:0)
    polyps.update(time,garden.allFish,camera,undefined,school.food,school)

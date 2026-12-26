@@ -14,46 +14,156 @@
     return g;
   }
 
-  // Each source branch is a series of rings ending with an axial cap.
-  // Retain the base, bend and coloured growth tip. Use original normals at
-  // the reduced ring samples so adjacent faces still shade continuously.
-  function outerColony(g) {
-    const a = g.attributes, idx = g.index.array;
-    const p=[], n=[], c=[], uv=[], faces=[];
-    for (let i=0; i<idx.length;) {
-      const base=idx[i], stride=idx[i+2]-base-1;
-      if (![6,7,9,11].includes(stride)) throw Error('Unexpected coral sweep');
+  // Use the original Blender growth axes and ring radii on every satellite
+  // colony. Rebuild the missing terminal cavities and add radial corallites
+  // along the same axes. Every instance of a form shares its vertex buffers.
+  function livingColony(source,seed) {
+    const a=source.attributes,idx=source.index.array,stems=[],seats=[];
+    const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+    const tau=Math.PI*2, S=T.MathUtils.smoothstep;
+    for(let i=0;i<idx.length;){
+      const base=idx[i],stride=idx[i+2]-base-1,tip=stride===6||stride===9;
       let rows=1;
-      while (idx[i+2]-idx[i]-1===stride) {
-        rows++;
-        i+=6*(stride-1);
-      }
+      if(stride<3)throw Error('Invalid branching coral ring');
+      while(idx[i+2]-idx[i]-1===stride){rows++;i+=6*(stride-1)}
       i+=3*(stride-3);
-      const tip=stride===6 || stride===9;
-      const last=rows-1-(stride===9 ? 2 : 0);
-      const sides=tip ? 4 : 5;
-      const near = new V().fromBufferAttribute(a.position,base);
-      const end = new V().fromBufferAttribute(a.position,base+last*stride);
-      const rowList = tip && near.distanceTo(end)<.044 ?
-        [0,Math.round(last*.58),last] : [0,Math.round(last*.36),Math.round(last*.71),last];
-      const cap = p.length/3 + (sides+1)*(rowList.length-1);
-      for (const r of rowList) {
-        const origin=p.length/3;
-        for (let j=0; j<=sides; j++) {
-          const k=base+r*stride+Math.round(j*(stride-1)/sides);
-          p.push(a.position.getX(k),a.position.getY(k),a.position.getZ(k));
-          n.push(a.normal.getX(k),a.normal.getY(k),a.normal.getZ(k));
-          c.push(a.color.getX(k),a.color.getY(k),a.color.getZ(k));
-          uv.push(a.uv.getX(k),a.uv.getY(k));
-          if (r && j<sides) {
-            const b=origin+j, prev=b-sides-1;
-            faces.push(prev,prev+1,b+1,prev,b+1,b);
+      const last=rows-1-(tip?stride===9?3:1:0),nodes=[],radii=[];
+      for(let r=0;r<=last;r++){
+        // Fit the centre despite uneven spacing of the sampled spokes.
+        const ring=[],centre=new V(),unit=new V();
+        for(let j=0;j<stride-1;j++){
+          const v=new V().fromBufferAttribute(a.position,base+r*stride+j);
+          ring.push(v);centre.add(v);
+        }
+        centre.divideScalar(ring.length);
+        for(let k=0;k<3;k++){
+          const bias=new V(),rad=ring.reduce((s,v)=>s+v.distanceTo(centre),0)/ring.length;
+          for(const v of ring)bias.addScaledVector(unit.subVectors(v,centre).normalize(),v.distanceTo(centre)-rad);
+          centre.addScaledVector(bias,1.8/ring.length);
+        }
+        nodes.push(centre);
+        radii.push(ring.reduce((s,v)=>s+v.distanceTo(centre),0)/ring.length);
+      }
+      const line=new T.CatmullRomCurve3(nodes),length=line.getLength();
+      const tint=.65+rand()*.35,phase=rand()*tau;
+      const radius=t=>{
+        const k=t*last,j=Math.min(last-1,Math.floor(k));
+        return (radii[j]+(radii[j+1]-radii[j])*(k-j))*(tip?1.03:1.04);
+      };
+      const stem={line,radius,tip,phase,tint,length};
+      stems.push(stem);
+      if(!tip)continue;
+      const count=Math.max(6,Math.round(length/.00148));
+      for(let j=0;j<count;j++){
+        const t=.15+.838*(j+.18*rand())/count;
+        if(t<.55&&rand()<.29)continue;
+        seats.push({stem,t,angle:phase+2.39996*j+.28*(rand()-.5),
+          span:(.00117+.00058*rand())*(1-.25*t),reach:.00132+.00151*rand(),tone:.85+.22*rand()});
+      }
+    }
+    // Smaller, more widely spaced corallites on the older growth below forks.
+    for(const stem of stems){
+      if(stem.tip)continue;
+      const count=Math.min(25,Math.max(9,Math.round(stem.length/.0036)));
+      for(let j=0;j<count;j++){
+        seats.push({stem,t:.37+.62*(j+.3*rand())/count,angle:stem.phase+2.39996*j+.43*rand(),
+          span:.00118+.00047*rand(),reach:.00114+.00078*rand(),tone:.75+.14*rand()});
+      }
+    }
+    function build(quality){
+      const sides=quality===2?14:quality?9:5,petals=quality===2?9:5;
+      const capacity=stems.length*(sides*22+1)+(quality?seats.length*(petals*6+1):0);
+      const xyz=new Float32Array(capacity*3),rgb=new Uint8Array(capacity*3),tri=new Uint32Array(capacity*6);
+      const axis=new V(),u=new V(),v=new V(),up=new V(0,0,1),across=new V(1,0,0);
+      const x=new V(),y=new V(),d=new V(),p=new V(),c=new V();
+      let n=0,f=0,prev=-1;
+      function frame(tangent){
+        axis.copy(tangent);
+        u.crossVectors(axis,Math.abs(axis.z)>.94?across:up).normalize();
+        v.crossVectors(axis,u);
+      }
+      function vertex(pt,blue,light){
+        pt.toArray(xyz,3*n);
+        rgb[3*n]=Math.min(255,light*(183-138*blue));
+        rgb[3*n+1]=Math.min(255,light*(127-61*blue));
+        rgb[3*n+2]=Math.min(255,light*(68+132*blue));n++;
+      }
+      function face(i,j,k){tri[f++]=i;tri[f++]=j;tri[f++]=k}
+      function ring(m,r,z,blue,l,irregular=0){
+        const row=n;
+        for(let j=0;j<m;j++){
+          const theta=tau*j/m,co=Math.cos(theta),si=Math.sin(theta);
+          const w=r*(1+irregular*(.45*Math.sin(3*theta)+.28*si));
+          p.copy(c).addScaledVector(x,co*w).addScaledVector(y,si*w).addScaledVector(d,z+irregular*r*co);
+          vertex(p,blue,l*(1+.044*si+.024*Math.cos(3*theta)));
+          if(prev>=0){
+            const b=(j+1)%m;
+            face(prev+j,prev+b,row+b);face(prev+j,row+b,row+j);
           }
         }
+        prev=row;
       }
-      for (let k=1;k<sides-1;k++) faces.push(cap,cap+k,cap+k+1);
+      function close(m,z,b,l){
+        const end=n;vertex(p.copy(c).addScaledVector(d,z),b,l);
+        for(let j=0;j<m;j++)face(prev+j,prev+(j+1)%m,end);
+        prev=-1;
+      }
+      for(const {line,radius,tip,phase,tint} of stems){
+        const steps=quality===2?12:quality?7:3;
+        for(let j=0;j<=steps;j++){
+          const t=j/steps;
+          line.getPoint(t,c);line.getTangent(t,d);
+          if(!j){frame(d);x.copy(u)}
+          else x.addScaledVector(d,-x.dot(d)).normalize();
+          y.crossVectors(d,x);
+          const r=radius(t)*(tip?1:1-.23*S(t,.73,1));
+          ring(sides,r,0,tip?tint*S(t,.50,.96):0,(tip ? .48+.53*t : .31+.34*t)*(.93+.07*Math.sin(phase+t*6)),.042);
+        }
+        const r=radius(1)*(tip?1:.77);
+        // At swimming distance the cavity covers less than a pixel. Keep
+        // the colour and height of the lip without drawing its inside wall.
+        if(!quality){
+          if(tip)ring(sides,r*.76,r*.76,tint,1.18);
+          close(sides,.77*r,tip?tint:0,tip ? .63 : .64);
+        }else if(tip){
+          ring(sides,r*.97,r*.48,tint,1.04);
+          ring(sides,r*.75,r*.79,tint,1.26);
+          ring(sides,r*.46,r*.76,tint,1.06);
+          ring(sides,r*.38,r*.31,tint,.36);
+          close(sides,.12*r,tint,.13);
+        }else{
+          ring(sides,r*.82,r*.39,0,.63);
+          ring(sides,r*.41,r*.65,0,.65);
+          close(sides,.77*r,0,.64);
+        }
+      }
+      const radial=new V();
+      if(quality)for(const {stem,t,angle,span:r,reach:h,tone} of seats){
+        stem.line.getPoint(t,c);frame(stem.line.getTangent(t));
+        radial.copy(u).multiplyScalar(Math.cos(angle)).addScaledVector(v,Math.sin(angle));
+        const taper=stem.tip ? .91 : .98*(1-.23*S(t,.73,1));
+        c.addScaledVector(radial,stem.radius(t)*taper);
+        d.copy(radial).multiplyScalar(.75).addScaledVector(axis,.66).normalize();
+        y.crossVectors(axis,radial).normalize();x.crossVectors(y,d);
+        const b=stem.tip?stem.tint*S(t,.48,.93):0,l=tone*(.64+.44*t);
+        ring(petals,r*1.66,-r*.84,b,l*.48);
+        if(quality===2)ring(petals,r*1.25,h*.38,b,l*.76,.2);
+        ring(petals,r*1.04,h*.79,b,l*1.08,.27);
+        if(quality===2)ring(petals,r*.82,h,b,l*1.35,.32);
+        ring(petals,r*.45,h*.98,b,l*1.18,.28);
+        if(quality===2)ring(petals,r*.43,h*.64,b,l*.51,.12);
+        close(petals,h*.37,b,l*.18);
+      }
+      if(n>capacity||f>tri.length)throw Error('Coral surface capacity exceeded');
+      const g=new T.BufferGeometry();
+      g.setAttribute('position',new T.BufferAttribute(xyz.slice(0,3*n),3));
+      g.setAttribute('color',new T.BufferAttribute(rgb.slice(0,3*n),3,true));
+      g.setIndex(new T.BufferAttribute(n<65536?Uint16Array.from(tri.subarray(0,f)):tri.slice(0,f),1));
+      g.computeVertexNormals();g.computeBoundingSphere();
+      return g;
     }
-    return geometry(p,n,c,uv,faces);
+    const levels=[build(0)];
+    return k=>levels[k]||(levels[k]=build(k));
   }
 
   // The packed reef combines boulders into batches. Extract connected islands
@@ -129,7 +239,81 @@
     if (reef.outerShelves) return reef;
     let seed=2718;
     const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-    const colonies=reef.corals.slice(0,3).map(o=>outerColony(o.geometry));
+    const colonies=reef.corals.slice(0,3).map((o,i)=>livingColony(o.geometry,781+173*i));
+    const skin=new T.MeshPhongMaterial({vertexColors:true,shininess:18,specular:0x1b2832});
+    // Reuse the fine pore map from the inspection colony in world space.
+    // Wrap the underwater shader after the common water lighting is installed.
+    reef.finishCoralSkin=texture=>{
+      const water=skin.onBeforeCompile;
+      skin.customProgramCacheKey=()=>'nasuta-satellite-2';
+      skin.onBeforeCompile=function(s,r){
+        water.call(skin,s,r);
+        s.uniforms.poreAtlas={value:texture};
+        s.fragmentShader='uniform sampler2D poreAtlas;\n'+s.fragmentShader.replace('#include <normal_fragment_maps>',`
+          #include <normal_fragment_maps>
+          vec3 worldN=inverseTransformDirection(normal,viewMatrix);
+          vec3 coords=marineP*1000.;
+          vec3 q=coords+.084*sin(coords.yzx*2.37+.73*cos(coords.zxy*2.));
+          vec3 weights=worldN*worldN;
+          vec3 samples=vec3(texture2D(poreAtlas,q.yz*.118).g,
+                             texture2D(poreAtlas,q.xz*.118).r,
+                             texture2D(poreAtlas,q.xy*.118).b);
+          float grainA=dot(samples,weights)-.817;
+          float grainB=texture2D(poreAtlas,(q.xy+vec2(.67,-.77)*q.z)*.041).r-.817;
+          float relief=.173*grainA+.096*grainB;
+          vec3 dx=dFdx(coords),dy=dFdy(coords);
+          vec3 u=cross(dy,worldN),v=cross(worldN,dx);
+          float det=dot(dx,u);
+          vec3 grad=sign(det)*(dFdx(relief)*u+dFdy(relief)*v);
+          vec3 perturbed=normalize(max(.0000001,abs(det))*worldN-grad);
+          normal=normalize(mat3(viewMatrix)*perturbed);
+          diffuseColor.rgb*=clamp(1.+1.6*grainA+.92*grainB,.46,1.42);
+        `).replace('#include <opaque_fragment>',`
+          float fresnel=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.);
+          float blue=smoothstep(.32,.67,vColor.b);
+          outgoingLight+=sqrt(diffuseColor.rgb)*(.045+.11*fresnel+.038*blue)*vec3(1.,.84,.78);
+          outgoingLight/=1.+.37*max(vec3(0.),outgoingLight-.48);
+          #include <opaque_fragment>
+        `);
+      };
+    };
+    const plants=[];
+    function register(m,form){
+      const g=colonies[form](0);
+      m.material=skin;m.geometry=g;
+      const sphere=g.boundingSphere.clone().applyMatrix4(m.matrixWorld);
+      const focus=sphere.center.clone().add(new V(0,0,sphere.radius*.41));
+      Object.assign(m.userData,{satellite:true,focus,size:sphere.radius*1.48,detail:0});
+      plants.push({m,form,sphere});
+    }
+    const second=reef.corals[1].geometry;
+    for(const m of reef.corals){
+      if(m.userData.colony>0)register(m,m.geometry===second?1:2);
+    }
+    const frustum=new T.Frustum(),matrix=new T.Matrix4();
+    reef.updateColonies=(camera,level,subject)=>{
+      camera.updateMatrixWorld();
+      frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+      const ranked=[];
+      for(const item of plants){
+        const {m,sphere}=item;
+        const ratio=sphere.radius*camera.zoom/Math.max(.01,camera.position.distanceTo(sphere.center));
+        item.score=m===subject?100:frustum.intersectsSphere(sphere)?ratio:0;
+        if(m.userData.detail===2)item.score*=1.22;
+        else if(m.userData.detail)item.score*=1.09;
+        ranked.push(item);
+      }
+      ranked.sort((a,b)=>b.score-a.score);
+      for(let i=0;i<ranked.length;i++){
+        const {m,form,score}=ranked[i];
+        const fine=i<(level===2?2:1)&&score>(level===0 ? .55 : .31);
+        const k=fine?2:i<[2,4,6][level]&&score>.117?1:0;
+        if(k!==m.userData.detail){
+          m.geometry=colonies[form](k);
+          m.userData.detail=k;
+        }
+      }
+    };
     const bodies=islands(reef.rocks[1].geometry), chips=islands(reef.rocks[3].geometry);
     const clusters=[
       // x, y, half-widths, relief, heading, rock form, crown offsets / colour / scale
@@ -165,7 +349,7 @@
           if (h && (!hit || h.point.z>hit.point.z)) hit=h;
         }
         if (!hit) throw Error('Outer colony has no supporting reef');
-        const body=new T.Mesh(colonies[form],reef.corals[0].material);
+        const body=new T.Mesh(colonies[form](0),skin);
         body.position.copy(hit.point);
         body.position.z-=.031*scale;
         body.scale.set(scale,scale*(.93+.19*rand()),scale*(.84+.24*rand()));
@@ -173,7 +357,7 @@
         body.name='Outer Acropora '+(colony+1);
         body.userData={reefId:'01',kind:'coral',outer:true,colony:colony++};
         body.castShadow=body.receiveShadow=true;
-        scene.add(body); body.updateMatrixWorld(); reef.corals.push(body);
+        scene.add(body); body.updateMatrixWorld(); reef.corals.push(body);register(body,form);
         const box=new T.Box3().setFromObject(body,true);
         const centre=box.getCenter(new V()), radius=box.getSize(new V()).multiplyScalar(.56);
         reef.obstacles.push([...centre.toArray(),...radius.toArray()]);
