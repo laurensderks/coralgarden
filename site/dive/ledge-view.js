@@ -24,8 +24,8 @@ window.drawLedge=function(T,habitat,life,ocean,notify){
      const mat=obj.material=new T.MeshStandardMaterial().copy(obj.material)
      mat.side=T.DoubleSide
      mat.roughness=s.id==='32'?.68:.44
-     const soldier=s.id==='34'&&mat.transparent
-     if(soldier){
+     const ledgeFish=(s.id==='34'||s.id==='35')&&mat.transparent
+     if(ledgeFish){
        // The opaque body is first in the index buffer. Depth is also used
        // by the study lens, so even a translucent fin must record its range.
        mat.depthWrite=true
@@ -42,7 +42,7 @@ window.drawLedge=function(T,habitat,life,ocean,notify){
         'diffuseColor.rgb*=shelter*(.91+.17*grain);'
        ].join('\n'))
        shader.vertexShader='varying vec3 tissue;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntissue=position;')
-       if(soldier){
+       if(ledgeFish){
          // The lower strip of the Blender atlas holds the cornea and fins.
          // Read the glTF coordinates after their vertical flip on export.
          shader.fragmentShader=shader.fragmentShader
