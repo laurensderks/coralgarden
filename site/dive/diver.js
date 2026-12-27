@@ -86,6 +86,7 @@ window.createDiver=function(camera,school,obstacles,notify){
     const bearing=Math.atan2(f.heading.y,f.heading.x)
     sense=wrap(orbit-bearing)>0?1:-1
     if(f.id==='02'){chooseGap(f);elevation=tiltUp;orbit=opening}
+    if(f.id==='28'&&f.inlet){orbit=burrowView(f);elevation=.34}
     buoy.copy(position)
     manual=false
   }
@@ -370,6 +371,41 @@ window.createDiver=function(camera,school,obstacles,notify){
   function viewpoint(angle,height,radius){
     return destination.set(Math.cos(angle)*Math.cos(height),Math.sin(angle)*Math.cos(height),Math.sin(height)).multiplyScalar(radius).add(gaze)
   }
+  // Look into the opening while the goby backs under cover. Orbiting
+  // behind a solid roof would leave just a tail in the frame.
+  function burrowView(f){
+    const outward=f.throat>f.burrow.x?0:Math.PI
+    return outward+Math.sign(wrap(orbit-outward)||1)*.92
+  }
+  // The burrows are hollow, so they aren't solid swimming obstacles.
+  // Check the projected view of the snout, body and tail against their
+  // footprints. Ease up before the rock crosses the frame. This uses
+  // only nearby cached bounds, including when detail meshes stream in.
+  function gobyAltitude(f,angle,alt,dist){
+    const eye=viewpoint(angle,alt,dist)
+    let lift=alt
+    for(let k=-1;k<=1;k++){
+      const along=k*.5*f.length
+      const x=gaze.x+along*f.heading.x,y=gaze.y+along*f.heading.y
+      const dx=eye.x-x,dy=eye.y-y,len=Math.max(.001,Math.hypot(dx,dy))
+      for(const {min,max,shelter} of f.sightlines){
+        if(shelter&&f.inlet)continue
+        // Separate the segment from the rectangle on X, Y and the
+        // sightline normal, so a shelf behind the fish cannot lift us.
+        const endGap=Math.max(min.x-Math.max(x,eye.x),Math.min(x,eye.x)-max.x,
+          min.y-Math.max(y,eye.y),Math.min(y,eye.y)-max.y)
+        if(endGap>.10)continue
+        const cross=Math.abs(dx*(min.y+max.y-2*y)-dy*(min.x+max.x-2*x))
+        const width=Math.abs(dx)*(max.y-min.y)+Math.abs(dy)*(max.x-min.x)
+        const gap=Math.max(endGap,(cross-width)/(2*len))
+        if(gap>.10)continue
+        const run=Math.max(.03,min.x-x,x-max.x,min.y-y,y-max.y)
+        const slope=Math.atan2(max.z+.035-gaze.z-along*f.heading.z,run)
+        lift=Math.max(lift,alt+(slope-alt)*(1-THREE.MathUtils.smoothstep(gap,0,.10)))
+      }
+    }
+    return Math.min(1.22,lift)
+  }
   // A neighbouring soft coral can fill the entire lens on a side orbit.
   // Raise the orbit only where the sightline crosses a neighbouring crown.
   // The outer face towards open water stays free to dive under the plate.
@@ -456,6 +492,9 @@ window.createDiver=function(camera,school,obstacles,notify){
         orbit+=clamp(wrap(opening-orbit),-.55,.55)*dt
         elevation+=(tiltUp-elevation)*(1-Math.exp(-dt*2))
         arc=.065*Math.sin(.46*elapsed)
+      }else if(f.id==='28'&&(f.inlet||f.shelter>.52)){
+        orbit=wrap(orbit+clamp(wrap(burrowView(f)-orbit)*2,-1.1,1.1)*dt)
+        sweep=0
       }else{
         school.current(gaze,current)
         const cross=current.y*Math.cos(orbit)-current.x*Math.sin(orbit)
@@ -473,7 +512,8 @@ window.createDiver=function(camera,school,obstacles,notify){
     const fit=host?Math.max(1,.48/(camera.aspect*Math.tan(camera.fov*Math.PI/360))):Math.max(1,aspect/camera.aspect)
     const dist=range*(1+surge)*Math.min(host?1.26:1.9,fit)
     const angle=orbit+arc,requested=clamp(elevation+heave,-.7,1.22)
-    const alt=fixed?.macro?Math.max(.44,requested):fixed?.table||fixed?.cauliflower?tableAltitude(angle,requested,dist):requested
+    const alt=fixed?.macro?Math.max(.44,requested):fixed?.table||fixed?.cauliflower?tableAltitude(angle,requested,dist):
+      f.sightlines?gobyAltitude(f,angle,requested,dist):requested
     // Preflight the next half second of the arc to start lifting before a ledge.
     const ahead=!fixed&&!manual&&!sheltered&&!paused&&!ctrl.reduced&&
       !clearLine(gaze,viewpoint(angle+sweep*.55,alt,dist))

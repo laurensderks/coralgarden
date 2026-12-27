@@ -52,6 +52,19 @@ window.followGeometry=function(reef,garden){
   // between them is traversable, including while following a low swimmer.
   for(const group of [reef.rocks,reef.corals,garden.meshes,garden.beds?.meshes])
     group?.forEach(scan)
+  // Cache the outline of nearby rocks for low-angle goby views. The
+  // individual rocks still govern camera movement through real gaps.
+  if(garden.sand?.gobies){
+    for(const f of garden.sand.gobies)f.sightlines=[]
+    for(const rock of reef.rocks){
+      const box=new T.Box3().setFromObject(rock)
+      const {min,max}=box
+      for(const f of garden.sand.gobies){
+        if(box.distanceToPoint(f.home)>.55)continue
+        f.sightlines.push({min,max,shelter:f.burrowStones?.includes(rock)})
+      }
+    }
+  }
   // Both seahorse habitats stream in asynchronously. Only the fixed sea
   // fan and sponges belong here. The animals themselves move each frame.
   const hosts=garden.allFish.filter(f=>f.id==='51'||f.id==='52')

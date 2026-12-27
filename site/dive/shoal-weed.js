@@ -59,6 +59,11 @@ window.plantShoalWeed=function(T,scene,reef,garden,school,bottom){
    if(x>2.77&&x<4.75&&Math.abs(Math.abs(y)-.477)<.186+.037*Math.sin(x*12))return true
    return false
  }
+ const burrows=garden.sand?.gobies.map(f=>f.burrow)||[]
+ const nearBurrow=(x,y)=>{
+   for(const p of burrows)if((x-p.x)**2+(y-p.y)**2<.19*.19)return true
+   return false
+ }
  let available=0
  for(let i=0;i<n;i++){
    if(rock[i])continue
@@ -68,6 +73,9 @@ window.plantShoalWeed=function(T,scene,reef,garden,school,bottom){
    const a=x+.12*Math.sin(4.7*y)+.062*Math.sin(x*7+y*5),b=y+.14*Math.sin(3*x)
    score[i]=.49*field(a*1.59,b*2.1)+.31*field(a*3.3,b*5.4)+.16*field(10*a,11*b)+.04*random()
    score[i]+=.66*(1-smoothstep(Math.hypot(x-3.83,y+.014),.11,.338))
+   // Leave the approaches bare where gobies maintain their burrows.
+   // Rank the remaining cells as usual to keep meadow coverage constant.
+   if(nearBurrow(x,y))continue
    // Leave feeding hollows in the meadow, separate from the ray's
    // feeding sites and both larger animals’ resting places. Preserve the
    // same total planted area and noise field outside the two hollows.

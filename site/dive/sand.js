@@ -183,10 +183,12 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
  // sand. Both shelters face into the channel, outside the feeding area.
  // Lowest point on the rounded lower lip at the feeding angle.
  const gobyLip=[.06412,-.00521],dip=.79
- gobies.push(swimmer('28',vec(-1.85,-.457,-.177),vec(1,0,0)),swimmer('28',vec(-1.436,-.473,-.183),vec(-1,0,0),.92))
+ // Widen the channel to the west. The eastern roof already borders the
+ // mushroom coral. Recentre both feeding territories in the open sand.
+ gobies.push(swimmer('28',vec(-1.95,-.475,-.177),vec(1,0,0)),swimmer('28',vec(-1.536,-.473,-.183),vec(-1,0,0),.92))
  for(const [j,f] of gobies.entries()){
    const side=j?1:-1
-   const mouth=bed(j?-1.196:-2.12,f.home.y)
+   const mouth=bed(j?-1.196:-2.32,f.home.y)
    f.gate=f.home.clone()
    f.burrow=mouth.clone().add(vec(-side*.063,0,.026))
    f.gate.z=f.burrow.z
@@ -214,18 +216,22 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
    const stone=reef.limestone
    const rock=new T.Mesh(stone.ledge(.077,.074,.027,221+j,false,false),reef.rocks[0].material)
    rock.rotation.z=side*.18
-   rock.position.copy(mouth);rock.position.x+=side*.009;rock.position.z+=.081
+   // Leave room for the extended first dorsal even if daylight returns
+   // before the fish clears the lip. Raise the supports from the same base.
+   rock.position.copy(mouth);rock.position.x+=side*.009;rock.position.z+=.090
    rock.castShadow=true;rock.receiveShadow=true
    rock.name='Rubble at the sand burrow'
    scene.add(rock);reef.rocks.push(rock)
+   f.burrowStones=[rock]
    let shape=232+j*3
    for(const [x,y,w,d] of [[.073,0,.035,.058],[.004,.061,.051,.025],[.017,-.061,.044,.026]]){
-     const foot=new T.Mesh(stone.ledge(w,d,.057,shape++,false,false),rock.material)
+     const foot=new T.Mesh(stone.ledge(w,d,.0615,shape++,false,false),rock.material)
      foot.castShadow=foot.receiveShadow=true
      foot.rotation.y=side*.19
-     foot.position.copy(mouth).add(vec(x*side,y,.025))
+     foot.position.copy(mouth).add(vec(x*side,y,.0295))
      foot.name='Burrow side stone'
      scene.add(foot);reef.rocks.push(foot)
+     f.burrowStones.push(foot)
    }
  }
  const cuke=swimmer('29',bed(-1.69,-.693),vec(1,.16,0))
@@ -233,7 +239,7 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
  // limestone shelf even while the ray first turns towards available prey.
  const ray=swimmer('30',vec(-1.293,-1.037-offshore,-.182),vec(1,.14,0))
  reef.spill={ray,cuke,gobies}
- const state={fish,gobies,foxes,ray,cuke,tang,stats,reefFood,green,sand,prey,sediment,depth:.64,step,floor,focus:vec(-1.51,-.46,-.149)}
+ const state={fish,gobies,foxes,ray,cuke,tang,stats,reefFood,green,sand,prey,sediment,depth:.64,step,floor,focus:vec(-1.61,-.47,-.149)}
  const water=vec(),diff=vec(),up=vec(),front=vec()
  const cloudGeo=new T.BufferGeometry(), points=new Float32Array(3*360), dust=[]
  points.fill(-12)
@@ -390,13 +396,13 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
    }
    return best
  }
- function crossing(f,a,b){
+ function crossing(f,a,b,maxSweep=4.25){
    const x=b.x-a.x,y=b.y-a.y,offset=b.r-a.r
    const span=x*x+y*y-offset*offset
    if(span<1e-10)return
    const line=Math.sqrt(span),angle=Math.atan2(y,x)-Math.atan2(offset,line)
    const first=arcLength(angle-a.a,a.r),last=arcLength(b.a-angle,b.r)
-   if(first+last>4.25*f.radius)return
+   if(first+last>maxSweep*f.radius)return
    return {a,b,angle,first,line,length:first+line+last,s:0}
  }
  function routeGoby(f,retire){
@@ -427,6 +433,15 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
          pass.transit=true;f.trip=pass
        }
      }
+   }
+   // Near the channel edge every short turn can point back at the
+   // rock. Continue around the same clear circle instead of stalling
+   // there or pivoting. Only extend the sweep, never the footprint.
+   if(!f.trip)for(const site of available)for(const a of from)for(const b of site.approaches){
+     const t=crossing(f,a,b,2*Math.PI)
+     if(!t||t.length>=best)continue
+     best=t.length
+     t.site=site;f.trip=t
    }
    if(f.trip?.site){f.site=f.trip.site;f.site.owner=f}
    else if(!f.trip)f.rest=elapsed+.38
