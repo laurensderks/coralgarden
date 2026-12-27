@@ -1,7 +1,7 @@
 /* The fish and cell populations are stepped at 60 Hz. None of the
    behavioural inputs come from the camera, torch or selected subject. */
-window.nightLife=function({T,scene,reef,school,garden,life,polyps,seed,optic,state,shark}){
- const {fx,depth,u}=optic,V=T.Vector3,{clamp,smoothstep}=T.MathUtils,pi=Math.PI
+window.nightLife=function({T,scene,reef,school,garden,life,polyps,seed,optic,state,shark,swimmers}){
+ const {fx,depth,u,spill}=optic,V=T.Vector3,{clamp,smoothstep}=T.MathUtils,pi=Math.PI
  let key=seed^93771
  const rand=()=>((key=Math.imul(key,1664525)+1013904223>>>0)/4294967296)
  const closeParts=flashlightForm(T,true),distantParts=flashlightForm(T,false)
@@ -52,11 +52,11 @@ window.nightLife=function({T,scene,reef,school,garden,life,polyps,seed,optic,sta
      return {cup,face,rig,far:farCups[index]}
    })
  }
- const group=[],delta=new V(),flow=new V(),look=new V(),aim=new V(),mouth=new V()
+ const group=[],longAxis=new V(),delta=new V(),flow=new V(),look=new V(),aim=new V(),mouth=new V()
  const root=new T.Group(),shine=new T.Group()
  scene.add(root);fx.add(shine)
  for(let i=0;i<15;i++){
-   const params={beat:{value:rand()*6},steer:{value:0},opened:{value:0}}
+   const params={beat:{value:rand()*6},steer:{value:0}}
    const body=new T.Mesh(far,lanternMaterial(T,params))
    const lamp=new T.Group(),cups=mountCups(body,lamp)
    root.add(body);shine.add(lamp)
@@ -65,14 +65,24 @@ window.nightLife=function({T,scene,reef,school,garden,life,polyps,seed,optic,sta
    const home=new V(1.55+.123*(i%5),2.38+.099*Math.floor(i/5),.586+.055*Math.floor(i/5))
    const p=body.position.copy(home)
    const f={i,body,lamp,cups,p,home,length,params,yaw:-pi/2+.48*(rand()-.5),pitch:0,rate:0,pace:.09,
-     v:new V(),dir:new V(),tail:new V(),timer:rand()*.168,on:rand()>.45,opens:0,light:0,phase:rand()*2*pi,chew:0,
+     v:new V(),dir:new V(),timer:rand()*.168,on:rand()>.45,opens:0,light:0,phase:rand()*2*pi,chew:0,
      feeding:false,course:new V(),focus:new V(),eaten:0,travel:0}
    body.userData={reefId:'60',individual:i,focus:f.focus,size:.267,tilt:.076,angle:-1.57}
    group.push(f)
  }
  garden.sites['60']=group[0].body
- const food=Array.from({length:56},()=>({p:new V(),life:0}))
- const preyMesh=new T.InstancedMesh(new T.SphereGeometry(.0016,6,4),new T.MeshBasicMaterial({color:0xffdfad}),food.length)
+ // The feeding markers need a shaded surface to catch the organ light.
+ // Keep the same capture points and length, with a tapered rear profile.
+ const food=Array.from({length:56},(_,i)=>({p:new V(),life:0,phase:i*2.39996}))
+ const preyShape=new T.SphereGeometry(.0016,12,8)
+ const vertex=preyShape.attributes.position
+ for(let i=0;i<vertex.count;i++){
+   const x=vertex.getX(i)/.0016,taper=.79+.29*x
+   vertex.setY(i,vertex.getY(i)*taper)
+   vertex.setZ(i,vertex.getZ(i)*taper+.00019*x*x)
+ }
+ preyShape.computeVertexNormals()
+ const preyMesh=new T.InstancedMesh(preyShape,new T.MeshStandardMaterial({color:0xdac29f,roughness:.59}),food.length)
  const temp=new T.Object3D()
  preyMesh.frustumCulled=false;scene.add(preyMesh)
  const centre=new V(1.8,1.70,.693)
@@ -180,9 +190,6 @@ window.nightLife=function({T,scene,reef,school,garden,life,polyps,seed,optic,sta
    }
    f.light=lanternExposure(f.light,f.on,dt)
    f.focus.copy(p)
-   f.tail.copy(p).addScaledVector(f.dir,-.455*f.length)
-   f.tail.x-=Math.sin(f.yaw)*.013*Math.sin(params.beat.value-6.1)
-   f.tail.y+=Math.cos(f.yaw)*.013*Math.sin(params.beat.value-6.1)
  }
  // Soft emission kernels, depth tested at each point. Plankton are not
  // animated stars. A short impulse is advected and decays in its own water.
@@ -204,7 +211,7 @@ window.nightLife=function({T,scene,reef,school,garden,life,polyps,seed,optic,sta
        float r=dot(v,v),d=flash.z;
        if(r>.25)discard;
        float halo=exp(-r*22.);
-       float bright=flash.y<0.?halo*.22:halo*.42+1.17*exp(-r*105.);
+       float bright=flash.y<0.?halo*.042:halo*.27+1.03*exp(-r*122.);
        gl_FragColor=vec4(.115,.65,1.,flash.x*bright*exp(-.20*d*d)*smoothstep(.66,.95,dark));
       }`}))
    points.frustumCulled=false;fx.add(points)
@@ -213,60 +220,68 @@ window.nightLife=function({T,scene,reef,school,garden,life,polyps,seed,optic,sta
      finish(){g.setDrawRange(0,i);xyz.needsUpdate=power.needsUpdate=true;i=0}}
  }
  const flashes=emitters(950)
- const pulses=[]
- const sources=group.map(f=>({f})).concat([{ledge:34},{ledge:35},...school.fish.slice(0,8).map(fish=>({fish}))])
- let total=0
- function stir(dt,t){
-   for(let j=pulses.length-1;j>=0;j--){
-     const a=pulses[j]
-     a.p.addScaledVector(school.current(a.p,flow),dt)
-     a.age+=dt
-     if(a.age>a.end)pulses.splice(j,1)
-   }
-   if(!life.mode.night||!state.density)return
-   for(const src of sources){
-     const f=src.f
-     const p=f?f.tail:src.fish?look.copy(src.fish.position).addScaledVector(src.fish.heading,-.043):reef.ledge.states[src.ledge].p
-     if(!src.last){src.last=p.clone();continue}
-     const speed=src.last.distanceTo(p)/dt
-     src.last.copy(p)
-     if(speed<.055||speed>2.3)continue
-     excite(p,t,speed,dt,f?20:27,.017)
-   }
+ const plankton=planktonWater(T,school.current,seed)
+ const {pulses}=plankton,sources=[]
+ function source(kind,width,sample){
+   sources.push({kind,width,sample,p:new V(),axis:new V()})
  }
- function excite(p,t,speed,dt,weight,radiusLimit,age=0){
-     const patch=.5+.26*Math.sin(p.x*6.9-t*.48+p.z*7.5)+.24*Math.cos(5*p.y+t*.19)
-     const density=state.density*(.027+smoothstep(patch,.33,.91))
-     const prob=density*(speed-.045)*dt*weight
-     for(let q=prob;q>0;q--){
-       if(q<1&&rand()>q)break
-       const radius=radiusLimit*Math.sqrt(rand()),theta=rand()*pi*2
-       pulses.push({age,p:p.clone().add(new V(Math.cos(theta)*radius,Math.sin(theta)*radius,(rand()-.5)*2*radius)),
-         end:.104+rand()*.092,brightness:.53+.46*rand(),size:.006+rand()*.005})
-       total++
-     }
+ // Sample the same caudal flex and turn as the rendered body after spacing
+ // corrections. Keep lighting and the viewer's choice of subject out of it.
+ for(const f of group)source('flashlightfish',.13*f.length,function(){
+   const wave=Math.sin(f.params.beat.value-6.3)
+   this.p.set(-.489+.011*wave*wave,.087*wave+.102*f.params.steer.value,0)
+     .multiplyScalar(f.length).applyQuaternion(f.body.quaternion).add(f.p)
+   this.axis.copy(f.dir)
+ })
+ for(const id of [34,35]){
+   const f=reef.ledge.states[id]
+   source('ledge',.019,function(){
+     this.p.set(id===34?-.078:-.084,.014*f.weights[0],0).applyQuaternion(f.root.quaternion).add(f.p)
+     this.axis.set(1,0,0).applyQuaternion(f.root.quaternion)
+   })
  }
- // The shark rig is sampled once per display frame. Distribute triggers
- // over the actual swept interval even in time-lapse and on slow devices.
- const prior=new V()
- let lastWake=-1,sharkFlashes=0
- function wake(){
-   if(!shark?.loaded||lastWake===state.clock)return
-   const dt=state.clock-lastWake,tail=shark.wake
-   if(lastWake>=0&&dt>0&&life.mode.night&&state.density){
-     const speed=prior.distanceTo(tail)/dt
-     const intervals=Math.ceil(dt*60)
-     if(speed>.055&&speed<4){
-       const n=total
-       for(let i=1;i<=intervals;i++){
-         const age=dt*(1-i/intervals)
-         if(age<.196)excite(look.lerpVectors(prior,tail,i/intervals),state.clock-age,speed,dt/intervals,275,.056,age)
-       }
-       sharkFlashes+=total-n
-     }
-   }
-   prior.copy(tail);lastWake=state.clock
+ function sampleTail(kind,f,len,offset){
+   source(kind,.12*len,function(){
+     this.axis.copy(f.heading)
+     this.p.copy(f.position).addScaledVector(this.axis,-len*.49)
+     const y=offset()
+     this.p.x-=this.axis.y*y
+     this.p.y+=this.axis.x*y
+   })
  }
+ school.fish.forEach((f,i)=>sampleTail('pullers',f,.1*f.scale,swimmers[i].userData.tailOffset))
+ for(const f of garden.fish){
+   if(f.id==='29')continue // benthic sea cucumber
+   if(f.id==='30'){
+     for(const sign of [-1,1])source('ray',.022,function(){
+       const travel=f.phase-.05*39.5,activity=smoothstep(f.p.z+.26,.008,.052)
+       const lift=activity*(.005+.012*Math.sqrt(clamp(2.765*f.speed/f.length,0,1)))*(1-.30*f.turn*sign)
+       this.axis.copy(f.d)
+       this.p.copy(f.p).addScaledVector(f.d,-.05)
+       this.p.x-=f.d.y*.09*sign;this.p.y+=f.d.x*.09*sign
+       this.p.z+=lift*(Math.sin(travel)+.105*Math.sin(2*travel+.47))
+     })
+   }else sampleTail('garden',f,f.length,()=>{
+     const effort=clamp(f.speed/(2*f.length),0,1)
+     const flex=(.021+.04*effort)*Math.sin(f.phase-2.107)
+     return f.length*((f.id==='02'?flex*(.04+.96*effort):flex)+(f.turn||0)*(f.id==='02'?.015:.043))
+   })
+ }
+ for(const f of garden.allFish)if(f.id==='59'){
+   sampleTail('fusiliers',f,f.length,()=>f.length*(.096*f.turn+.084*f.drive*Math.sin(f.beat-7.8)))
+ }
+ const turtle=garden.allFish.find(f=>f.id==='50')
+ if(turtle)for(const i of [0,1])source('turtle',.046,function(){
+   const joint=turtle.wrists?.[i]
+   if(!joint)return false
+   this.p.setFromMatrixPosition(joint.matrixWorld)
+   this.axis.copy(turtle.heading)
+ })
+ if(shark)source('shark',.062,function(){
+   if(!shark.loaded)return false
+   this.p.copy(shark.wake)
+   this.axis.copy(shark.heading)
+ })
  // Choose real polyp bases from upward-facing parts of the master colony.
  // A neighbouring colony uses its own transformed branch vertices.
  const seeds=[]
@@ -326,10 +341,11 @@ window.nightLife=function({T,scene,reef,school,garden,life,polyps,seed,optic,sta
    for(const f of group)sense(f,t)
    for(const f of group)swim(f,dt,t)
    separate()
-   stir(dt,t);spawn(dt)
+   plankton.step(dt,life.mode.night?state.density:0,sources)
+   spawn(dt)
  }
  function prepare(camera,level,macro){
-   wake()
+   spill.reset()
    root.visible=shine.visible=!macro&&camera.position.distanceTo(centre)<3.8
    for(const f of group){
      const distance=f.p.distanceTo(camera.position)
@@ -338,7 +354,9 @@ window.nightLife=function({T,scene,reef,school,garden,life,polyps,seed,optic,sta
      f.lamp.visible=f.body.visible&&reef.ledge.dark.value>.4
      if(!root.visible)continue
      const roll=lanternRoll(f.light)
-     f.params.opened.value=Math.max(0,Math.cos(f.cups[0].rig.angle*roll))
+     // Projected luminous area from the side-on roll study. At half
+     // travel about a quarter of the patch clears the lower socket.
+     const exposed=1-smoothstep(roll,0,.75)
      for(const {cup,face,rig,far:low} of f.cups){
        const shape=f.body.geometry===form?rig:low
        cup.geometry=shape.shell;face.geometry=shape.cap
@@ -346,25 +364,31 @@ window.nightLife=function({T,scene,reef,school,garden,life,polyps,seed,optic,sta
        cup.quaternion.setFromAxisAngle(rig.axis,rig.angle*roll)
        face.position.copy(cup.position);face.quaternion.copy(cup.quaternion)
        if(!f.lamp.visible)continue
-       // Place the diffuse halo at the moving centre of the exposed cap.
+       // Both optical effects share the moving cap. Only lens scatter
+       // depends on whether the observer can see the luminous face.
        const p=look.copy(rig.tip).applyQuaternion(cup.quaternion).add(cup.position)
          .multiplyScalar(f.length).applyQuaternion(f.body.quaternion).add(f.p)
        const normal=delta.set(0,rig.side,0).applyQuaternion(cup.quaternion).applyQuaternion(f.body.quaternion)
+       longAxis.copy(rig.axis).applyQuaternion(f.body.quaternion)
+       spill.add(p,normal,longAxis,port.half*f.length,exposed)
        const toward=aim.subVectors(camera.position,p).normalize().dot(normal)
-       const power=clamp(toward+.12,0,1)*f.params.opened.value
-       if(power>.001)flashes.add(p,power,-.030)
+       const power=clamp(toward+.12,0,1)*exposed
+       if(power>.001)flashes.add(p,power,-.022)
      }
    }
    for(const a of pulses){
-     const f=a.age/a.end
-     flashes.add(a.p,a.brightness*Math.min(1,.3+f*16)*Math.exp(-2.42*f),a.size)
+     const power=plankton.intensity(a)
+     if(power>0)flashes.add(a.p,power,a.size)
    }
    flashes.finish()
    let i=0
    for(const b of food)if(b.life>0){
-     temp.position.copy(b.p);temp.scale.set(1,.62,.59);temp.updateMatrix()
+     temp.position.copy(b.p);temp.scale.set(1,.62,.59)
+     temp.rotation.set(0,.32*Math.sin(b.phase+state.clock*1.37),b.phase+.28*Math.sin(state.clock+b.phase))
+     temp.updateMatrix()
      preyMesh.setMatrixAt(i++,temp.matrix)
    }
+   temp.rotation.set(0,0,0)
    preyMesh.count=i;preyMesh.visible=i>0;preyMesh.instanceMatrix.needsUpdate=true
    eggs.visible=age>0;eggs.count=0
    if(eggs.visible){
@@ -375,8 +399,9 @@ window.nightLife=function({T,scene,reef,school,garden,life,polyps,seed,optic,sta
      eggs.instanceMatrix.needsUpdate=true
    }
  }
- return {step,prepare,group,restart(){age=0;released=0;for(const b of seeds)b.p.copy(b.base)},
+ return {step,prepare,group,clearFlashes(){plankton.clear(sources)},restart(){age=0;released=0;for(const b of seeds)b.p.copy(b.base)},
    pick(list){if(root.visible)for(const f of group)list.push(f.body)},
-   stats(){return {age,sharkFlashes,released,bundles:eggs.count,pulses:pulses.length,total,food:preyMesh.count,
+   stats(){return {age,sharkFlashes:plankton.counts.shark||0,flashSources:{...plankton.counts},released,
+     bundles:eggs.count,pulses:pulses.filter(a=>a.age>0).length,total:plankton.total,food:preyMesh.count,
      school:group.map(f=>({id:f.i,p:f.p.toArray(),dir:f.dir.toArray(),on:f.light,opens:f.opens,feeding:f.feeding,eaten:f.eaten}))}}}
 }

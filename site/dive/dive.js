@@ -179,7 +179,8 @@ function initialise(){
  const renderView=macroLens(renderer)
  const skin=makeLivingSkin(scene,branches,cups,macro)
  const warm=makeMacroLight(renderer,branches,cups,reef,skin)
- const night=life&&window.makeNightDive?.({T,scene,reef,school,garden,life,polyps,seed,branches,cups,skin,diver,camera,canvas,macro,shark:additions.find(f=>f.id==='48'),
+ const wakeSwimmers=additions.filter(f=>f.id==='48'||f.id==='50')
+ const night=life&&window.makeNightDive?.({T,scene,reef,school,garden,life,polyps,seed,swimmers,branches,cups,skin,diver,camera,canvas,macro,shark:additions.find(f=>f.id==='48'),
    resetInput,hideCard,leaveMacro,labels,setLight,see,release,notify,startMacro,
    resume(){if(paused)$('pause').click()}})
  if(night)renderView.night=night.optic
@@ -973,13 +974,20 @@ function initialise(){
        garden.step(1/60,time)
        fusiliers?.step(1/60)
        life?.step(1/60)
-       night?.step(1/60)
+       // Sample the actual armatures before water is disturbed. Grouping
+       // several simulation ticks in a frame must not change the wake.
+       if(night){
+         for(const f of wakeSwimmers)f.update(1/60,time+1/60,school.current,level,false,macro.active,accumulator<2/60)
+         school.fish.forEach((f,i)=>swimmers[i].userData.swim(time+1/60,f.speed,f.turn,f.bite))
+         night.step(1/60)
+       }
        time+=1/60
        simulated+=1/60
        accumulator-=1/60
      }
    }
    for(const f of additions){
+     if(night&&simulated&&wakeSwimmers.includes(f))continue
      const following=!macro.active&&diver.index===f.root.userData.fishIndex
      if(f.id==='40'&&!following)f.flat=false
      f.update(simulated,time,school.current,level,following,macro.active)
@@ -992,7 +1000,7 @@ function initialise(){
        dorsal.crossVectors(f.heading,lateral)
        basis.makeBasis(f.heading,lateral,dorsal)
        o.quaternion.setFromRotationMatrix(basis)
-       o.userData.swim(time,f.speed,f.turn,f.bite)
+       if(!night||!simulated)o.userData.swim(time,f.speed,f.turn,f.bite)
      })
      garden.beds?.update(time)
      garden.update(time,simulated)

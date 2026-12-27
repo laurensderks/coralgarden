@@ -234,7 +234,7 @@ window.lanternMaterial=function(T,props){
  const m=new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,roughness:.49,metalness:.17})
  m.onBeforeCompile=shader=>{
    Object.assign(shader.uniforms,props)
-   const header='varying vec3 anatomy; varying float layer; varying vec2 tissueUV; uniform float beat,steer,opened;\n'
+   const header='varying vec3 anatomy; varying float layer; varying vec2 tissueUV; uniform float beat,steer;\n'
    shader.vertexShader=header+shader.vertexShader.replace('#include <begin_vertex>',`
      #include <begin_vertex>
      anatomy=position;layer=tissue;tissueUV=uv;
@@ -317,7 +317,6 @@ window.lanternMaterial=function(T,props){
          float band=1.-smoothstep(.025,.099,abs(length(orbit)-.875));
          outgoingLight+=vec3(.096,.115,.15)*band*(.22+.78*smoothstep(-.42,.46,orbit.y))*(.52+.65*grain+.21*sin(46.*atan(orbit.y,orbit.x)));
          outgoingLight+=face*vec3(.036,.04,.048)*pow(fleck,21.)*(.54+.67*grain);
-         outgoingLight+=vec3(.003,.012,.02)*opened*exp(-39.*length(skin-vec2(.137,-.047)));
        }
      }
      #include <opaque_fragment>

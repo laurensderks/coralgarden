@@ -140,13 +140,14 @@ window.nightKit=function({api,state,sites,lamps,animals}){
    timer=setInterval(loop,150);loop()
  }
  window.addEventListener('pagehide',silence)
- // The cell view has its own optical scale and clock. A pressure pulse
- // produces a single transient, with diminishing output on repeated trials.
+ // The lens shows a night-phase specimen on its own clock. The microscope
+ // lamp changes what is visible, not the animal's circadian state.
  lens.innerHTML=`<div class="nightHead"><h2>One drifting cell</h2><button id="endLens">Back to dive</button></div>
- <p>A magnified spindle-shaped dinoflagellate · about 1 mm long. Drag to rotate.</p>
+ <p>A night-phase dinoflagellate · about 1 mm long. Drag to rotate.</p>
  <canvas aria-label="Rotatable model of Pyrocystis fusiformis"></canvas><div class="nightLine">
  <button id="sideLight">Microscope light</button><button id="pulse">Disturb water</button><button id="repeatCell">Fresh cell</button></div>
- <p>Try a disturbance in darkness. Repeat several times. This example uses the form and longer flash of <em>Pyrocystis fusiformis</em>. Flashes in the open reef represent a mixture of smaller plankton.</p>
+ <label class="nightCheck"><input id="slowCell" type="checkbox"> Slow motion · ¼ speed</label>
+ <p>Try a disturbance in darkness. What changes when you repeat it? This cell is <em>Pyrocystis fusiformis</em>. The open reef represents a mixture of smaller plankton.</p>
  <a target="_blank" rel="noopener" href="https://www.mdpi.com/2076-2607/1/1/3">Compare flash durations ↗</a>`
  let instrument
  function microscope(){
@@ -154,42 +155,170 @@ window.nightKit=function({api,state,sites,lamps,animals}){
    renderer.setSize(1050,600,false)
    const scene=new T.Scene(),cam=new T.PerspectiveCamera(32,1.75,.01,15),cell=new T.Group()
    cam.position.z=2.54;scene.background=new T.Color(0x01050c);scene.add(cell)
-   const path=[],granules=new T.BufferGeometry(),pts=[],pigments=[],lit={value:1},energy={value:0}
-   for(let i=0;i<=96;i++){
-     const x=i/48-1,r=.174*(1-x*x)**1.53
+   let key=api.seed^0x89367
+   const random=()=>((key=Math.imul(key,1664525)+1013904223>>>0)/4294967296)
+   const lit={value:1},elapsed={value:2},repeat={value:0},trial={value:0}
+   const path=[],pts=[],traits=[],cortex=new T.BufferGeometry()
+   const radius=x=>.171*Math.pow(Math.max(0,1-x*x),.72)
+   for(let i=0;i<=128;i++){
+     const x=i/64-1,r=radius(x)
      path.push(new T.Vector2(r,x))
-     for(let j=0;j<45*r/.174;j++){
-       const a=Math.random()*Math.PI*2,rho=r*(.87+Math.random()*.119)
-       pts.push(Math.cos(a)*rho,x+.018*(Math.random()-.5),Math.sin(a)*rho)
-       pigments.push(.3+.7*Math.random(),.4+.5*Math.random(),.19)
+     // Thin peripheral cytoplasm around a clear vacuole. Vary the spatial
+     // concentration of scintillons. A brighter patch stays on the same
+     // part of the 3D specimen as it rotates.
+     const n=Math.round(65*r/.174)
+     for(let j=0;j<n;j++){
+       const a=6.283*random(),y=x+.015*(random()-.5)
+       const rho=radius(y)*(.914+.077*random())
+       pts.push(Math.cos(a)*rho,y,Math.sin(a)*rho)
+       const grain=.52+.24*Math.sin(13*y+2*a)+.18*Math.cos(27*y-3*a)+.12*Math.sin(41*y+8*a)
+       const band=(1-.74*Math.exp(-((y-.035)**2)/.009))*(.75+.32*Math.sin(9*y+1.4)+.21*Math.sin(23*y-1.6))
+       const strength=(.12+random()**2*1.5)*(.13+Math.max(0,grain))*band
+       traits.push(strength,random(),random())
      }
    }
-   const shell=new T.Mesh(new T.LatheGeometry(path,72),new T.ShaderMaterial({uniforms:{lit,energy},transparent:true,side:T.DoubleSide,depthWrite:false,
+   // A colourless wall reflects the microscope light only. In darkness
+   // there is no painted blue rim, even at peak emission.
+   const shell=new T.Mesh(new T.LatheGeometry(path,96),new T.ShaderMaterial({uniforms:{lit},transparent:true,side:T.DoubleSide,depthWrite:false,
      vertexShader:'varying vec3 N;void main(){N=normalMatrix*normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-     fragmentShader:`uniform float lit,energy;varying vec3 N;void main(){
-       float edge=pow(1.-abs(normalize(N).z),2.);
-       gl_FragColor=vec4(vec3(.22,.39,.38)*lit+vec3(.09,.62,1.)*energy,.12+.8*edge+energy*.16);}`}))
+     fragmentShader:`uniform float lit;varying vec3 N;void main(){
+       vec3 n=normalize(N);
+       float edge=pow(1.-abs(n.z),4.5);
+       float side=.6+.4*abs(dot(n,vec3(.67,.74,.0)));
+       gl_FragColor=vec4(vec3(.78,.86,.93)*side*lit,(.033+1.1*edge)*lit);}`}))
    cell.add(shell)
-   granules.setAttribute('position',new T.Float32BufferAttribute(pts,3));granules.setAttribute('color',new T.Float32BufferAttribute(pigments,3))
-   cell.add(new T.Points(granules,new T.ShaderMaterial({uniforms:{lit,energy},vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-     vertexShader:'varying vec3 C;uniform float energy;void main(){C=color;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=1.5+color.r*4.+energy*5.;}',
-     fragmentShader:`uniform float lit,energy;varying vec3 C;void main(){
-       float r=length(gl_PointCoord-.5);
-       gl_FragColor=vec4(C*lit*.32+energy*vec3(.14,.57,.98),1.-smoothstep(.0,.5,r));}`})))
+   // At night the yellow-brown chloroplasts gather near the nucleus.
+   // The nucleus masks light from the far side of the cell.
+   const core=new T.Group()
+   cell.add(core)
+   const sphere=new T.SphereGeometry(1,14,10)
+   const nucleus=new T.Mesh(sphere,new T.MeshBasicMaterial({color:0x927641}))
+   nucleus.scale.set(.056,.067,.056);core.add(nucleus)
+   const plastids=new T.InstancedMesh(sphere,new T.ShaderMaterial({
+     vertexShader:`varying vec3 pigment; varying vec3 N;
+     void main(){
+       N=normalMatrix*mat3(instanceMatrix)*normal;
+       pigment=instanceColor;
+       gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+     }`,
+     fragmentShader:`varying vec3 pigment; varying vec3 N;
+     void main(){
+       float focus=abs(normalize(N).z);
+       gl_FragColor=vec4(pigment*(.66+.53*focus),.42+.38*focus);
+     }`,transparent:true,depthWrite:false}),460)
+   const matrix=new T.Object3D(),colour=new T.Color()
+   for(let i=0;i<plastids.count;i++){
+     const a=random()*6.283,z=2*random()-1,r=.055+.023*random()
+     matrix.position.set(Math.cos(a)*Math.sqrt(1-z*z),z*1.23,Math.sin(a)*Math.sqrt(1-z*z)).multiplyScalar(r)
+     matrix.scale.set(.003+.006*random(),.008+.008*random(),.003+.007*random())
+     matrix.rotation.set(random()*3,random()*3,random()*3);matrix.updateMatrix()
+     plastids.setMatrixAt(i,matrix.matrix)
+     plastids.setColorAt(i,colour.setRGB(.76+.28*random(),.46+.31*random(),.03+.081*random()))
+   }
+   core.add(plastids)
+   // Sparse cytoplasmic strands span the vacuole under transmitted light.
+   const threads=[]
+   for(let i=0;i<25;i++){
+     const angle=6.283*random(),y=(random()-.5)*1.41,r=radius(y)*.96
+     for(let k=0;k<=115;k++){
+       const f=k/115,a=angle+.25*Math.sin(f*5+i)
+       const x=r*f+.004*(random()-.5)
+       threads.push(x*Math.cos(a),y*f+.013*Math.sin(f*9+i)+.006*random(),x*Math.sin(a))
+     }
+   }
+   const strands=new T.BufferGeometry()
+   strands.setAttribute('position',new T.Float32BufferAttribute(threads,3))
+   const threadMesh=new T.Points(strands,new T.ShaderMaterial({transparent:true,depthWrite:false,
+     vertexShader:`void main(){
+       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+       gl_PointSize=8.;
+     }`,
+     fragmentShader:`void main(){
+       vec2 v=gl_PointCoord-.5;
+       gl_FragColor=vec4(.88,.87,.75,.115*exp(-dot(v,v)*16.));
+     }`}))
+   cell.add(threadMesh)
+   cortex.setAttribute('position',new T.Float32BufferAttribute(pts,3))
+   cortex.setAttribute('trait',new T.Float32BufferAttribute(traits,3))
+   // Widder & Case measured a rapid synchronous first flash with two
+   // decay components. Repeated excitation recruits weaker, staggered
+   // microflashes. Timing spread and local depletion are approximations.
+   cell.add(new T.Points(cortex,new T.ShaderMaterial({uniforms:{lit,elapsed,repeat,trial},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+     vertexShader:`attribute vec3 trait;uniform float lit,elapsed,repeat,trial;
+       varying vec2 light;varying float focus;
+       void main(){
+         vec4 v=modelViewMatrix*vec4(position,1.);
+         gl_Position=projectionMatrix*v;
+         float later=min(1.,repeat);
+         float offset=fract(trait.y+trial*.38197);
+         float age=elapsed-.017-later*.150*offset*offset;
+         float rise=.010+later*(.015+.042*trait.z);
+         float tail=max(0.,age-rise);
+         float on=smoothstep(0.,rise,age);
+         float decay=.44*exp(-tail/(.029+.027*later))+.56*exp(-tail/(.112+.04*later));
+         float reserve=exp(-repeat*(.18+.53*trait.y));
+         float energy=on*decay*reserve*trait.x*(1.-smoothstep(.40+.21*later,.50+.21*later,age));
+         focus=clamp(abs(v.z+2.54)*4.8,0.,1.);
+         light=vec2(lit*(.04+.105*trait.y),energy);
+         gl_PointSize=10.+8.*focus+5.*trait.z;
+       }`,
+     fragmentShader:`varying vec2 light;varying float focus;
+       void main(){
+         vec2 uv=gl_PointCoord-.5;
+         float r=dot(uv,uv);
+         if(r>.25)discard;
+         float core=exp(-r*(140.-63.*focus));
+         float halo=exp(-r*25.);
+         vec3 reflected=light.x*vec3(.7,.78,.89)*(core+.13*halo);
+         vec3 blue=vec3(.235,.63,1.)*core+vec3(.054,.18,.36)*halo;
+         gl_FragColor=vec4((reflected+blue*light.y)/(1.+focus*focus),1.);
+       }`})))
+   cell.rotation.order='ZXY'
    cell.rotation.z=-1.19
-   let last=-2000,strength=0,reserve=1
    el.onpointerdown=e=>el.setPointerCapture(e.pointerId)
-   el.onpointermove=e=>{if(el.hasPointerCapture(e.pointerId)){cell.rotation.y+=e.movementX*.012;cell.rotation.z-=e.movementY*.01}}
-   $('sideLight').onclick=()=>{lit.value=1-lit.value;$('sideLight').setAttribute('aria-pressed',!!lit.value)}
-   $('pulse').onclick=()=>{if(performance.now()-last>560){last=performance.now();strength=reserve;reserve*=.68}}
-   $('repeatCell').onclick=()=>{reserve=1;last=-2000}
+   el.onpointermove=e=>{
+     if(!el.hasPointerCapture(e.pointerId))return
+     cell.rotation.y+=e.movementX*.012
+     cell.rotation.z-=e.movementY*.01
+     // Keep both ends within the field of view when rotating upright.
+     const a=cell.rotation.z
+     cell.scale.setScalar(Math.min(1,.61/Math.hypot(Math.cos(a),.20*Math.sin(a))))
+   }
+   function lamp(value){
+     lit.value=value
+     scene.background.setHex(value?0x01050c:0)
+     el.style.backgroundColor=value?'#01050c':'#000'
+     nucleus.material.color.setHex(value?0xc38526:0)
+     plastids.visible=!!value
+     threadMesh.visible=!!value
+     $('sideLight').setAttribute('aria-pressed',!!value)
+   }
+   let last,rate=1,raf
+   function tick(now){
+     elapsed.value+=Math.max(0,now-last)*rate*.001
+     last=Math.max(now,last)
+   }
+   $('slowCell').onchange=()=>{tick(performance.now());rate=$('slowCell').checked?.25:1}
+   $('sideLight').onclick=()=>lamp(1-lit.value)
+   $('pulse').onclick=()=>{
+     if($('pulse').disabled)return
+     repeat.value=trial.value++
+     last=performance.now();elapsed.value=0
+     $('pulse').disabled=true
+   }
+   $('repeatCell').onclick=()=>{trial.value=0;elapsed.value=2;$('pulse').disabled=false}
    function frame(now){
      if(!lens.open)return
-     const age=Math.max(0,(now-last)/500)
-     energy.value=age>1?0:strength*Math.min(1,age*22)*Math.exp(-age*4)
-     renderer.render(scene,cam);requestAnimationFrame(frame)
+     tick(now)
+     if(elapsed.value>(repeat.value?.89:.53))$('pulse').disabled=false
+     renderer.render(scene,cam);raf=requestAnimationFrame(frame)
    }
-   return ()=>{lit.value=1;$('sideLight').setAttribute('aria-pressed','true');$('repeatCell').click();requestAnimationFrame(frame)}
+   lens.addEventListener('close',()=>cancelAnimationFrame(raf))
+   return ()=>{
+     lamp(1);$('repeatCell').click()
+     last=performance.now();rate=state.speed===.25?.25:1;$('slowCell').checked=rate===.25
+     raf=requestAnimationFrame(frame)
+   }
  }
  $('cellLens').onclick=()=>{resetInput();lens.showModal();instrument??=microscope();instrument()}
  $('endLens').onclick=()=>lens.close()

@@ -162,7 +162,13 @@ window.makeNightDive=function(api){
  for(const b of dock.querySelectorAll('[data-hour]'))b.onclick=()=>jump(times[b.dataset.hour])
  for(const b of dock.querySelectorAll('[data-lamp]'))b.onclick=()=>{state.lamp=Number(b.dataset.lamp);sync()}
  $('nightSpeed').onchange=()=>{state.speed=+$('nightSpeed').value;api.resume();sync()}
- $('patch').onchange=()=>{state.density=+$('patch').value;$('occasion').value=state.density===6?'rich':$('occasion').value==='rich'?'ordinary':$('occasion').value;date()}
+ $('patch').onchange=()=>{
+   state.density=+$('patch').value
+   if(!state.density)animals.clearFlashes()
+   if(state.density===6)$('occasion').value='rich'
+   else if($('occasion').value==='rich')$('occasion').value='ordinary'
+   date()
+ }
  $('preyCloud').onchange=()=>{prey($('preyCloud').checked);api.labels()}
  $('phase').oninput=()=>{animals.restart();date()}
  $('occasion').onchange=()=>{date(true);jump('Night')}

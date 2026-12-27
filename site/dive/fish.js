@@ -239,6 +239,17 @@
       return lod;
     };
     const a=mesh.morphTargetInfluences;
+    // Follow one caudal tip on a fixed geometry so camera LOD switches
+    // cannot inject a spurious displacement into the water.
+    const tail=shared.lods[0],pos=tail.attributes.position;
+    let tip=0;
+    for(let i=1;i<pos.count;i++)if(pos.getX(i)<pos.getX(tip))tip=i;
+    const dy=tail.morphAttributes.position.map(attr=>attr.getY(tip));
+    mesh.userData.tailOffset=()=>{
+      let y=pos.getY(tip);
+      for(let j=0;j<dy.length;j++)y+=a[j]*dy[j];
+      return mesh.scale.x*y;
+    };
     const seed=(index+.618)*2.39996322972865;
     const pace=.99+.095*Math.sin(2.84*seed);
     let last=NaN, phase=seed, thrust=1.86*seed;

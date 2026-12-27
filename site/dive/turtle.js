@@ -477,7 +477,7 @@ function glance(dt){
      comeHome?(inPlace?(p.z<bedZ+.05?'Resting on the sand':'Settling towards the sand'):'Swimming to the resting area'):wink.lid?'Looking at the diver':feeding?'Grazing on algae':food?'Approaching algae':depart>1.8?'Leaving the ledge':'Cruising'
    return feeding&&!bitten&&bite>.64
  }
- function update(dt,time,current,level,following,macro){
+ function update(dt,time,current,level,following,macro,lastStep=true){
    inMacro=macro
    root.visible=!!animal&&!macro
    pasture.visible=!macro
@@ -486,7 +486,7 @@ function glance(dt){
    const steps=Math.max(1,Math.ceil(dt*30))
    let contact=false
    for(let i=0;i<steps;i++)if(swim(dt/steps,current))contact=true
-   if(contact||(!macro&&camera.position.distanceToSquared(patch)<7))fronds(contact,level)
+   if(contact||(lastStep&&!macro&&camera.position.distanceToSquared(patch)<7))fronds(contact,level)
  }
  // The upper rings of the belly plates just break through the mantle on
  // either side. Inset those hidden rims in the browser copy only. Leave
@@ -637,6 +637,7 @@ function glance(dt){
    mixer=new T.AnimationMixer(animal)
    stroke=mixer.clipAction(gltf.animations[0]).play()
    swim(0,school.current)
+   f.wrists=[bones.WristL,bones.WristR]
    // First draw of the shell and eyes can otherwise block an unrelated
    // classroom inspection. Run the swimming controller during preparation.
    animal.visible=false
