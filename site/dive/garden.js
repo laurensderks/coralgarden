@@ -161,7 +161,21 @@ window.buildGarden=function(scene,reef,school,variant=0){
      float fin=smoothstep(.085,.19,abs(q.y))*smoothstep(-.27,-.06,q.x);
      ${['02','07','09','10','14','18','19','26','27','28'].includes(id)?'fin=0.;':''}
      transformed.y+=sign(q.y)*len*.022*fin*sin(flap*.86);
-     transformed.z-=len*.018*openJaw*smoothstep(.28,.47,q.x)*(1.-smoothstep(${(lip-.024).toFixed(4)},${lip.toFixed(4)},q.z));
+     ${id==='28'?`
+     // Open the scoop around the lip that contacts the sand. Retract the
+     // mandible as it lowers and lift the upper rim above the dark gape.
+     float jaw=openJaw*smoothstep(.406,.497,q.x);
+     float lower=1.-smoothstep(-.026,-.016,q.z);
+     transformed.x-=len*.0065*jaw*lower;
+     transformed.z+=len*jaw*(.009-.015*lower);
+     transformed.y*=1.+.038*jaw*lower;
+     // The filament tips trail the web and fold down in the burrow.
+     float sail=smoothstep(.106,.20,q.z)*smoothstep(-.036,.008,q.x);
+     float foldFin=sail*(.44*nightExtension+.054*pace);
+     transformed.x-=len*foldFin*max(0.,q.z-.091);
+     transformed.z-=len*foldFin*max(0.,.196-q.x);
+     transformed.y+=len*sail*(.006+.009*pace)*sin(sea*2.57+q.x*13.-q.z*17.+flap*.32);
+     `:`transformed.z-=len*.018*openJaw*smoothstep(.28,.47,q.x)*(1.-smoothstep(${(lip-.024).toFixed(4)},${lip.toFixed(4)},q.z));`}
      float webbing=(1.-step(.999,film))*smoothstep(-.19,.06,q.x)*smoothstep(${id==='18'?'.041,.073':id==='19'?'.087,.140':id==='26'?'.077,.134':id==='27'?'.089,.149':id==='28'?'.051,.088':'.073,.165'},abs(q.y));
      ${['02','07','09','10','14','18','19','26','27','28'].includes(id)?`
      // Preserve the insertion at the gill cover, then fan the free edge outwards.
@@ -301,6 +315,25 @@ window.buildGarden=function(scene,reef,school,variant=0){
        ${['07','09','10','14','18','19','26','27','28'].includes(id)?`
          // Scalloped scale margins in body space. Keep fins, face and tail smooth.
          vec3 body=localP/${length.toFixed(7)};
+         ${id==='28'?`
+         // Small reflective flecks live only within the cheek pigment.
+         // Filter the field at distance and shade it with the actual lights.
+         vec2 grainPos=localP.xz*7800.;
+         float resolved=1.-smoothstep(.38,1.24,length(fwidth(grainPos)));
+         if(body.x>.225&&body.z<.043&&filmLight>.99){
+           float amber=smoothstep(.19,.61,diffuseColor.r-diffuseColor.b);
+           float cheek=amber*(1.-smoothstep(.40,.475,body.x))*(1.-smoothstep(-.025,.022,body.z));
+           diffuseColor.rgb*=1.+vec3(.77,.42,0.)*cheek;
+           float blue=smoothstep(.26,.66,diffuseColor.b-diffuseColor.r);
+           float seed=fleck(floor(grainPos));
+           float angle=abs(dot(normalize(vViewPosition),normalize(vNormal)));
+           float glint=pow(max(0.,cos(seed*6.283+angle*16.)),8.);
+           vec3 pigment=diffuseColor.rgb*vec3(.66,1.13,1.16);
+           pigment*=1.+resolved*(.43*seed-.28);
+           pigment+=vec3(.37,.58,.65)*resolved*glint;
+           diffuseColor.rgb=mix(diffuseColor.rgb,pigment,blue);
+         }
+         `:''}
          ${id==='07'?`
          vec2 iris=(localP.xz-vec2(.038121,.0037677))/vec2(.0028,.002843);
          vec2 deltaI=iris-vec2(-.25,.33)-.25*normalize(vViewPosition).xy;
@@ -370,7 +403,16 @@ window.buildGarden=function(scene,reef,school,variant=0){
        ${fish?`
           float lustre=pow(abs(dot(normal,normalize(vec3(-.55,.58,.73)))),7.);
           outgoingLight+=vec3(.045,.074,.071)*lustre*sqrt(diffuseColor.rgb);
+          ${id==='28'?`
+          // Preserve the warm cheek in the blue water around the fish.
+          // Lift shaded midtones while retaining both darkness and highlights.
+          float gold=smoothstep(.18,.65,diffuseColor.r-diffuseColor.b)*smoothstep(.215,.285,body.x);
+          float jaw=gold*(1.-smoothstep(-.028,.012,body.z));
+          outgoingLight+=jaw*vec3(.67,.42,0.)*outgoingLight*max(vec3(0.),1.-outgoingLight);
+          outgoingLight=mix(outgoingLight,vec3(dot(outgoingLight,vec3(.24,.65,.11))),.068-.059*gold);
+          `:`
           outgoingLight=mix(outgoingLight,vec3(dot(outgoingLight,vec3(.24,.65,.11))),.068);
+          `}
        `:''}
        vec3 highlight=max(outgoingLight-.67,vec3(0.));
        outgoingLight=min(outgoingLight,vec3(.67))+.33*(1.-exp(-highlight*3.1));

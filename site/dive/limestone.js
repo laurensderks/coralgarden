@@ -86,12 +86,24 @@ window.makeLimestone = function (T, bytes) {
           high += (1-u) * smoothstep(u,.04,.88) * (flat ? .82 : .36);
           high += (1-high) * (1-smoothstep(r,.08,.36)) * smoothstep(u,0,.38);
           spread += .13 * smoothstep(u,-.22,.5) - .16 * smoothstep(u,.63,1);
+          // A massive coral encrusts a broad seat. Redistribute the crown
+          // by polar angle so even short facets carry the outer growth rim.
+          // Keep the chipped flanks and the existing indexed stone.
+          if (flat==='mound' && u>0) {
+            const t=Math.atan2(r,u)*2/Math.PI, blend=1-smoothstep(t,.61,.98);
+            const rough=Math.sin(14*a+5*b)*Math.cos(11*b-3*a);
+            const lip=1.01*Math.sin(Math.min(1,t/.84)*Math.PI/2);
+            spread+=blend*(lip*(1+.044*rough)/Math.max(r,.00001)-spread);
+            high+=blend*(1.014+.047*rough*smoothstep(t,.19,.53)-high);
+            high-=.14*smoothstep(t,.60,.81)*(1-smoothstep(t,.81,1));
+          }
         } else high += tilt*a;
         const px = x + spread*(w*a*c-d*b*s), py = y + spread*(w*a*s+d*b*c);
         const pz = z + high*h;
         xyz.push(px*rx, py*ry, pz*rz);
         const cap = turf ? smoothstep(pz,.51,.94) : 0;
-        const shade = grade * (.53 + .47*smoothstep(pz,-.57,.85)) *
+        const contact = flat==='mound' ? 1-.53*smoothstep(pz,.71,.99)*(1-smoothstep(r,.53,.89)) : 1;
+        const shade = contact * grade * (.53 + .47*smoothstep(pz,-.57,.85)) *
           (seed===5 ? 1-.68*Math.exp(-2.6*(px*px+py*py)) : 1);
         color.push((.25-.16*cap)*shade,(.173+.10*cap)*shade,(.109-.072*cap)*shade);
       }

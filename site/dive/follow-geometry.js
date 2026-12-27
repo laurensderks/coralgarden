@@ -1,6 +1,6 @@
 /* Build camera-only obstacles from the actual dive meshes. The swimming
    simulation keeps its own coarser habitat map. Bounds in world metres. */
-window.followGeometry=function(reef,garden,meadow){
+window.followGeometry=function(reef,garden){
   const T=THREE,V=T.Vector3,boxes=[],seen=new WeakSet()
   const m=new T.Matrix4(),point=new V(),extent=new V(),centre=new V()
   function add(box,pad){
@@ -38,10 +38,6 @@ window.followGeometry=function(reef,garden,meadow){
       partition(g,mesh.matrixWorld,.009,.0011)
       return
     }
-    if(mesh.isInstancedMesh&&mesh.userData.reefId==='58'){
-      add(mesh.boundingBox,.012)
-      return
-    }
     if(!g.boundingBox)g.computeBoundingBox()
     if(mesh.isInstancedMesh){
       for(let j=0;j<mesh.count;j++){
@@ -52,7 +48,9 @@ window.followGeometry=function(reef,garden,meadow){
       partition(g,mesh.matrixWorld,.155,.005)
     }else add(g.boundingBox.clone().applyMatrix4(mesh.matrixWorld),.008)
   }
-  for(const group of [reef.rocks,reef.corals,garden.meshes,garden.beds?.meshes,meadow?.meshes])
+  // Shoal weed tiles group many flexible blades for rendering. The water
+  // between them is traversable, including while following a low swimmer.
+  for(const group of [reef.rocks,reef.corals,garden.meshes,garden.beds?.meshes])
     group?.forEach(scan)
   // Both seahorse habitats stream in asynchronously. Only the fixed sea
   // fan and sponges belong here. The animals themselves move each frame.

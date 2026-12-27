@@ -174,7 +174,7 @@ function initialise(){
    $('choose').add(new Option(named(f.index),f.index))
  }
  const diver=createDiver(camera,{fish:garden.allFish,current:school.current,station:garden.station.client,sand:garden.sand,
-   geometry:window.followGeometry?.(reef,garden,meadow)},reef.obstacles,notify)
+   geometry:window.followGeometry?.(reef,garden)},reef.obstacles,notify)
  let observing=null,selectedId=null
  const macro=createMacroCamera(camera,reef,swimmers.concat(garden.animals))
  const branches=makeBranchDetail(reef,scene)
