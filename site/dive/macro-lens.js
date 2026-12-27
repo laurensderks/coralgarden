@@ -1,5 +1,5 @@
 /* Depth-aware lens for Branch close-up. The near plane and focus distance
-   follow the orbit. Light mode goes straight to the canvas. */
+   follow the orbit. Light mode bypasses the depth effect. */
 window.macroLens=function(renderer){
   const T=THREE
   let target=null
@@ -66,16 +66,27 @@ window.macroLens=function(renderer){
         c=pow(max(c,vec3(0.)),vec3(1.038,1.033,1.025))*vec3(1.035,1.02,1.012);
         return c+.023*delta*sqrt(max(c,vec3(.001)));
       }
+      // Shade the screen edges in the existing final pass. A separate
+      // full-screen CSS gradient blends at device resolution on every frame.
+      void displayColour(vec4 pixel){
+        gl_FragColor=pixel;
+        #include <colorspace_fragment>
+        float radius=length(coord-.5)*1.414214;
+        float edge=clamp((radius-.55)/.45,0.,1.);
+        float top=max(0.,(coord.y-.78)/.22);
+        float bottom=max(0.,(.30-coord.y)/.30);
+        vec3 shaded=mix(gl_FragColor.rgb,vec3(0.,21.,41.)/255.,.2*edge);
+        shaded=mix(shaded,vec3(0.,31.,55.)/255.,top*117./255.);
+        gl_FragColor.rgb=mix(shaded,vec3(0.,24.,33.)/255.,bottom*.6);
+      }
       void main(){
         if(subject<0.){
-          gl_FragColor=texture2D(photo,coord);
-          #include <colorspace_fragment>
+          displayColour(texture2D(photo,coord));
           return;
         }
         float z=distanceAt(coord);
         if(subject>0.){
-          gl_FragColor=vec4(study(z),1.);
-          #include <colorspace_fragment>
+          displayColour(vec4(study(z),1.));
           return;
         }
         vec3 colour=expose(coord,z);
@@ -114,8 +125,7 @@ window.macroLens=function(renderer){
         colour=pow(max(colour,vec3(0.)),vec3(1.09,1.086,1.045))*vec3(1.05,1.045,1.04);
         float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
         colour+=.046*grain*sqrt(max(colour,vec3(.002)));
-        gl_FragColor=vec4(colour,1.);
-        #include <colorspace_fragment>
+        displayColour(vec4(colour,1.));
       }`
   })
   pass.add(new T.Mesh(new T.PlaneGeometry(2,2),lens))
@@ -129,17 +139,17 @@ window.macroLens=function(renderer){
     const night=draw.night
     if(night?.active){release();return night.render(renderer,scene,camera,level)}
     night?.disposeTarget()
-    if(level===0){
-      release();renderer.render(scene,camera);return
-    }
     renderer.getDrawingBufferSize(size)
-    if(!target||target.width!==size.x||target.height!==size.y){
+    // Keep the same output colour space when Auto drops a tier. Changing
+    // from a render target to the canvas would recompile every reef shader.
+    const samples=level===0?0:2
+    if(!target||target.width!==size.x||target.height!==size.y||target.samples!==samples){
       release()
-      target=new T.WebGLRenderTarget(size.x,size.y,{samples:2,depthTexture:new T.DepthTexture(size.x,size.y),colorSpace:T.SRGBColorSpace})
+      target=new T.WebGLRenderTarget(size.x,size.y,{samples,depthTexture:level===0?null:new T.DepthTexture(size.x,size.y),colorSpace:T.SRGBColorSpace})
       uniforms.photo.value=target.texture;uniforms.depthMap.value=target.depthTexture
       uniforms.texel.value.set(1/size.x,1/size.y)
     }
-    uniforms.subject.value=(!macro.active&&!sizeOfSubject)?-1:sizeOfSubject
+    uniforms.subject.value=(level===0||!macro.active&&!sizeOfSubject)?-1:sizeOfSubject
     uniforms.focal.value=macro.active?macro.distance-.0035:diver.focusDistance
     uniforms.clip.value.set(camera.near,camera.far)
     uniforms.projection.value=camera.projectionMatrix.elements[5]*size.y*.5

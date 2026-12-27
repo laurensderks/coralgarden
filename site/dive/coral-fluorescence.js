@@ -214,8 +214,8 @@ window.coralFluorescence=function(T,u,depth,reef,garden,branches,cups,skin){
    materials.set(original,mat)
    return mat
  }
- function cover(o){
-   if(!o.visible||!o.isMesh||!o.geometry.attributes.normal||!(o.geometry.attributes.color||o.geometry.attributes.pigment))return
+ function cover(o,prepare=false){
+   if((!prepare&&!o.visible)||!o.isMesh||!o.geometry.attributes.normal||!(o.geometry.attributes.color||o.geometry.attributes.pigment))return
    const id=o.userData.reefId
    if(!types.has(id))return
    let copy=masks.get(o)
@@ -226,7 +226,7 @@ window.coralFluorescence=function(T,u,depth,reef,garden,branches,cups,skin){
      copy.frustumCulled=o.frustumCulled
      masks.set(o,copy);fx.add(copy)
    }
-   copy.visible=true
+   copy.visible=!prepare
    copy.geometry=o.geometry
    copy.matrix.copy(o.matrixWorld)
    if(o.isInstancedMesh){
@@ -243,6 +243,14 @@ window.coralFluorescence=function(T,u,depth,reef,garden,branches,cups,skin){
  function dispose(){
    target?.dispose();target=null;light.value=null
  }
+ function surfaces(prepare){
+   for(const m of reef.corals)cover(m,prepare)
+   cover(branches.mesh,prepare)
+   for(const m of cups.meshes)cover(m,prepare)
+   if(prepare||skin.group.visible)for(const m of skin.group.children)cover(m,prepare)
+   for(const m of studies)cover(m,prepare)
+   for(const m of plots)cover(m,prepare)
+ }
  function render(renderer,camera,rt){
    for(const [o,copy] of masks){
      copy.visible=false
@@ -253,14 +261,9 @@ window.coralFluorescence=function(T,u,depth,reef,garden,branches,cups,skin){
      target=new T.WebGLRenderTarget(rt.width,rt.height,{samples:rt.samples,colorSpace:T.SRGBColorSpace})
      light.value=target.texture
    }
-   for(const m of reef.corals)cover(m)
-   cover(branches.mesh)
-   for(const m of cups.meshes)cover(m)
-   if(skin.group.visible)for(const m of skin.group.children)cover(m)
-   for(const m of studies)cover(m)
-   for(const m of plots)cover(m)
+   surfaces(false)
    renderer.setRenderTarget(target)
    renderer.render(fx,camera)
  }
- return {render,light,dispose}
+ return {render,light,dispose,prepare(){surfaces(true);return fx}}
 }

@@ -160,6 +160,32 @@
       return choice||f.refuge.clone().add(new V(0,0,-.14))
     }
     const school = {fish, food, step, current, flowX:-.082, appetite:1, catches:0, disturbance:new V(2,2,2)}
+    // A one-off feeding excursion above the front coral heads. Relative to
+    // the reef, never the moving viewer. The normal steering, current,
+    // collision and mouth-contact solvers remain in charge of every fish.
+    const opening=school.opening=!!window.reefStream?.tour&&!matchMedia('(prefers-reduced-motion: reduce)').matches
+    let arrival=opening?1:0
+    if(opening)for(const f of fish){
+      f.steering.set(.068,0,0)
+      f.velocity.copy(f.steering)
+      f.heading.set(1,0,0)
+      f.mouth.copy(f.position).addScaledVector(f.heading,.05*f.scale)
+    }
+    function forage(f,d){
+      const i=f.id,group=i<3?0:i<7?1:i<12?2:3
+      const t=seconds-[.8,4.2,7.8,10.5][group]-.72*(.5+.5*Math.sin(i*5.1))
+      const smooth=THREE.MathUtils.smoothstep
+      const go=smooth(t,0,1.35),back=smooth(t,4.5,7.9)
+      const reach=go*(1-back)
+      // Wait near shelter with a small fin correction against the flow.
+      // Each loose group rises and spreads, then follows the current home.
+      offset.copy(f.refuge).sub(f.position)
+      offset.x+=reach*(.11*Math.sin(1.93*i+t*.64)+.04)
+      offset.y-=reach*[.92,.77,.54,.24][group]
+      offset.z+=reach*(.17+.064*Math.sin(i*4.2))
+      offset.multiplyScalar(1.52).clampLength(0,.205).addScaledVector(f.attention,.18)
+      d.lerp(offset,arrival*(1-back))
+    }
     const offset=new V(), lead=new V(), normal=new V(), direction=new V(), drift=new V()
     // Shared Eulerian velocity field for both swimmers and suspended food.
     function current(p,out) {
@@ -198,6 +224,7 @@
       f.attention.lerp(f.interest,dt*3.7)
       const rest=f.shelter=reefRhythm(school,'03',f.id*2.39)
       d.addScaledVector(f.attention,1-.93*rest)
+      if(arrival>0)forage(f,d)
       // Return to the individual refuge and shelter lower beside the branches.
       if(rest){
         f.shelterSpot??=chooseShelter(f)
@@ -299,6 +326,7 @@
     function step(dt=1/60) {
       if(!(dt>0)) return
       seconds+=dt
+      if(arrival&&(!school.opening||school.dark>.002||seconds>19))arrival=Math.max(0,arrival-dt*1.6)
       // A reversing water mass has momentum too. Food and all fish see the
       // same changing current, including on the first frame after reversal.
       flowGoal=school.flowX

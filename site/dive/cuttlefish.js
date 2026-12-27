@@ -109,8 +109,8 @@ window.createCuttlefish=function({THREE:T,garden,scene,camera,reef,school,ocean,
        }
      })
      if(controls.length!==5)throw Error('Missing adaptive surfaces for '+names[tier])
-     if(tier===0)ocean.bind(mesh)
-     else try{await prepareSubject(mesh)}catch(e){console.warn('Compiling cuttlefish on first view',e)}
+     ocean.bind(mesh)
+     try{await prepareSubject?.(mesh)}catch(e){console.warn('Compiling cuttlefish on first view',e)}
      mesh.visible=false;root.add(mesh);levels[tier]={mesh,controls}
    }).catch(error=>{
      console.warn('Cuttlefish detail unavailable',tier,error)

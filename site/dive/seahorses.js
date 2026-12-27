@@ -282,7 +282,7 @@ function transfer(id,full){
   return files.get(tag).then(()=>window[tag]())
 }
 
-window.createSeahorses=function({THREE:T,scene,camera,reef,school,ocean,notify,garden}){
+window.createSeahorses=function({THREE:T,scene,camera,reef,school,ocean,notify,garden,prepareSubject}){
   const V=(...a)=>new T.Vector3(...a), U=value=>({value}), clamp=T.MathUtils.clamp
   const follow=(prev,target,k,dt)=>prev+(target-prev)*(1-Math.exp(-k*dt))
   const pygmySurface=window.pygmySurface
@@ -332,7 +332,7 @@ window.createSeahorses=function({THREE:T,scene,camera,reef,school,ocean,notify,g
       const k=Number(full)
       if(loading[k])return
       loading[k]=true
-      Promise.all([transfer(id,full),tiny?null:window.sponge52(full)]).then(([data,sponge])=>{
+      Promise.all([transfer(id,full),tiny?null:window.sponge52(full)]).then(async ([data,sponge])=>{
         const group=new T.Group(),body=new T.Group()
         group.add(body)
         body.position.copy(travel)
@@ -398,6 +398,10 @@ window.createSeahorses=function({THREE:T,scene,camera,reef,school,ocean,notify,g
           host.userData.reefId='61'
           group.add(host)
         }
+        // The sponge and the thorny seahorse use different shaders.
+        // Keep drawing the swimming view while the GPU links them.
+        try{await prepareSubject?.(group)}
+        catch(error){console.warn('Preparing seahorse on first view',error)}
         lod[k]={group,body}
         group.visible=false
         root.add(group)

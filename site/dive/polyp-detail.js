@@ -136,6 +136,9 @@
     scene.add(mesh);
 
     const eye=new V(), gaze=new V(), delta=new V();
+    const bounds=new T.Box3().setFromPoints(centres);
+    const reach=bounds.clone().expandByScalar(.105),touch=bounds.clone().expandByScalar(.0032);
+    const closeFish=[],closeFood=[];
     const setWide=reef.bindPolypPose?.(), water=new V();
     const flowX=new Float32Array(count).fill(-.082);
     const flowY=new Float32Array(count), flowZ=new Float32Array(count);
@@ -175,6 +178,11 @@
       // Keep the response history even while using the distant representation.
       // Approach is brisk. Recovery takes longer and varies from cup to cup.
       const renderPose=(active || setWide) && (wasNear!==active || time-lastPose>=.022 || time<lastPose);
+      // The per-cup tests are unchanged. Exclude swimmers and particles
+      // beyond the reach of even the outermost tentacle once per frame.
+      closeFish.length=closeFood.length=0;
+      for(const f of fish)if(reach.containsPoint(f.position))closeFish.push(f.position);
+      for(const p of particles)if(touch.containsPoint(p))closeFood.push(p);
       for(let i=0;i<count;i++) {
         const c=centres[i];
         if(local) {
@@ -185,12 +193,12 @@
           flowZ[i]+=(water.z-flowZ[i])*mix;
         }
         let d2=.105**2;
-        for(const f of fish) d2=Math.min(d2,c.distanceToSquared(f.position));
+        for(const p of closeFish) d2=Math.min(d2,c.distanceToSquared(p));
         const x=clamp((.105-Math.sqrt(d2))/.070);
         // Only particles reaching this cup trigger a small local response.
         // They keep drifting. This is not counted as a confirmed meal.
         let contact=0;
-        for(const p of particles){
+        for(const p of closeFood){
           if(Math.abs(p.x-c.x)>.0032||Math.abs(p.y-c.y)>.0032)continue;
           if(c.distanceToSquared(p)<.0032**2){contact=.31;break}
         }

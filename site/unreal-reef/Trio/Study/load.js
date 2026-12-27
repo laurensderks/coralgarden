@@ -47,8 +47,8 @@
  function unpack(source,meta,signal){
    return new Promise((resolve,reject)=>{
      const u=URL.createObjectURL(new Blob([decoderSource,'\n('+workerMain.toString()+')()'],{type:'application/javascript'}))
-     const w=new Worker(u);URL.revokeObjectURL(u)
-     function done(e,result){w.terminate();signal.removeEventListener('abort',cancel);e?reject(e):resolve(result)}
+     const w=new Worker(u)
+     function done(e,result){w.terminate();URL.revokeObjectURL(u);signal.removeEventListener('abort',cancel);e?reject(e):resolve(result)}
      function cancel(){done(new DOMException('Cancelled','AbortError'))}
      signal.addEventListener('abort',cancel,{once:true})
      w.onmessage=({data})=>done(data.error?new Error(data.error):null,data)

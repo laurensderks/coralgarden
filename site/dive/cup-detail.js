@@ -15,7 +15,7 @@ function hood(n){
     [.42,.46,.92,.95,.91,1.09],
     [.305,.35,.47,.807,.88,.56]
   ]
-  const rings=n<=8?[profile[0],profile[3],profile[5],profile[7]]:n===12?[profile[0],profile[2],profile[3],profile[4],profile[6],profile[7]]:profile
+  const rings=n===5?[profile[0],profile[3],profile[5]]:n<=8?[profile[0],profile[3],profile[5],profile[7]]:n===12?[profile[0],profile[2],profile[3],profile[4],profile[6],profile[7]]:profile
   for(const [r,row] of rings.entries()){
     const [rx,ry,y,z,d,k]=row
     for(let j=0;j<n;j++){
@@ -145,7 +145,7 @@ window.makeCupDetail=function(reef,scene){
     }
     return batches[n]
   }
-  const adaptive=[get(8),get(12),get(20)]
+  const adaptive=[get(5),get(8),get(12),get(20)]
   const m=new T.Matrix4(),last=new T.Matrix4()
   let key=''
   let owner=null,fused=null
@@ -182,8 +182,11 @@ window.makeCupDetail=function(reef,scene){
            Math.abs(a[1]*x+a[5]*y+a[9]*z+a[13])>bound)continue
         const blur=focus?Math.min(1,Math.max(0,(Math.abs(w-focus)-.016)/.034)):0
         const d=r*scale/(Math.max(.001,w)*(1+blur*4.3)),old=prior[i]
-        const id=i>=nativeCount?(d>6?1:d>1.6?0:-1)
-          :(quality>0||d>26)&&d>(old===2?9:11)?2:d>(old>0?3.4:4.1)?1:d>(old>=0?.54:.68)?0:-1
+        // Keep the same seats, orientation and pigment. At one or two
+        // pixels a recessed centre and lip suffice for the whole cup.
+        const small=d>(old>=1?1.9:2.3)?1:0
+        const id=i>=nativeCount?(d>6?2:d>1.6?small:-1)
+          :(quality>0||d>26)&&d>(old===3?9:11)?3:d>(old>=2?3.4:4.1)?2:d>(old>=0?.54:.68)?small:-1
         prior[i]=id
         if(id<0)continue
         const b=adaptive[id],o=b.count++,dest=b.instanceMatrix.array,tint=b.instanceColor.array

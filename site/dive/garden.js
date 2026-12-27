@@ -58,11 +58,11 @@ window.buildGarden=function(scene,reef,school,variant=0){
    }
    g.setAttribute('rootPart',anchors)
  }
- function unpack(id){
-   if(geometries[id])return geometries[id]
-   const {lo,span,p,c,f}=models[id]
+ function unpack(id,data=models[id]){
+   const {lo,span,p,c,f}=data
    const bytes=(s,A)=>new A((Uint8Array.fromBase64?Uint8Array.fromBase64(s):Uint8Array.from(atob(s),ch=>ch.charCodeAt(0))).buffer)
-   const pos=Float32Array.from(bytes(p,Uint16Array),(v,k)=>lo[k%3]+v*span[k%3]/65535)
+   const raw=bytes(p,Uint16Array),pos=new Float32Array(raw.length)
+   for(let k=0;k<raw.length;k++)pos[k]=lo[k%3]+raw[k]*span[k%3]/65535
    const pigment=bytes(c,Uint8Array),colors=new Uint8Array(pos.length)
    for(let i=0;i<pos.length/3;i++)for(let j=0;j<3;j++)colors[3*i+j]=pigment[4*i+j]
    const g=new T.BufferGeometry()
@@ -70,9 +70,9 @@ window.buildGarden=function(scene,reef,school,variant=0){
    g.setAttribute('color',new T.BufferAttribute(colors,3,true))
    const Index=pos.length/3>=65536?Uint32Array:Uint16Array
    let indices
-   if(models[id].delta){
+   if(data.delta){
      const stream=bytes(f,Uint8Array)
-     indices=new Index(models[id].delta)
+     indices=new Index(data.delta)
      let previous=0,k=0
      for(let i=0;i<indices.length;i++){
        let d=stream[k++]
@@ -86,13 +86,13 @@ window.buildGarden=function(scene,reef,school,variant=0){
      if(k!==stream.length)throw Error('Incomplete reef indices '+id)
    }else indices=bytes(f,Index)
    g.setIndex(new T.BufferAttribute(indices,1))
-   if(models[id].l){
+   if(data.l){
      g.setAttribute('pigment',new T.BufferAttribute(pigment,4,true))
      // The extra two components are needed only by the full polyp rigs.
-     const illumination=bytes(models[id].l,Uint8Array)
+     const illumination=bytes(data.l,Uint8Array)
      g.setAttribute('illum',new T.BufferAttribute(illumination,illumination.length/(pos.length/3),true))
    }else if(['04','05','06'].includes(id))addAnchors(g,id)
-   if(models[id].n)g.setAttribute('normal',new T.BufferAttribute(bytes(models[id].n,Int8Array),3,true))
+   if(data.n)g.setAttribute('normal',new T.BufferAttribute(bytes(data.n,Int8Array),3,true))
    else g.computeVertexNormals()
    if(['02','07','09','10','14','18','19','26','27','28'].includes(id)){
      const skin=[],fins=[],idx=g.index.array
@@ -108,8 +108,9 @@ window.buildGarden=function(scene,reef,school,variant=0){
        g.userData.membrane=membrane
      }
    }
+   if(id==='29'||id==='30')g.setAttribute('film',new T.BufferAttribute(new Float32Array(pos.length/3).fill(1),1))
    g.computeBoundingSphere()
-   return geometries[id]=g
+   return g
  }
  const noise=`
  float fleck(vec2 p){return fract(52.982*fract(dot(p,vec2(.0671,.00584))));}
@@ -124,7 +125,7 @@ window.buildGarden=function(scene,reef,school,variant=0){
    return .87+.23*exp(-112.*(r-.36)*(r-.36))-.31*exp(-65.*r*r);
  }`
  function create(id,p,mult=1,angle=0,fish=null){
-   const g=unpack(id), span=models[id].span, length=span[0], high=span[2], rate={value:0},stroke={value:0},bite={value:0},fold={value:0}
+   const g=geometries[id]??=unpack(id), span=models[id].span, length=span[0], high=span[2], rate={value:0},stroke={value:0},bite={value:0},fold={value:0}
    const drift={value:new T.Vector2()}
    const mat=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:fish?42:20,specular:fish?0x354644:0x162523})
    const m=new T.Mesh(g,mat)
@@ -180,7 +181,6 @@ window.buildGarden=function(scene,reef,school,variant=0){
    `
    if(id==='29'||id==='30'){
      mat.customProgramCacheKey=()=>id
-     g.setAttribute('film',g.attributes.film||new T.BufferAttribute(new Float32Array(g.attributes.position.count).fill(1),1))
    }
    if(+id>=21&&window.sandBend&&!models[id].l)bend=window.sandBend(id,g,models[id],bend)
    if(id==='05')bend=`
@@ -585,5 +585,6 @@ window.buildGarden=function(scene,reef,school,variant=0){
    }
  }
  const beds=sand&&window.plantGarden?.(T,scene,reef,school,sites,ledge)
- return {beds,station,sand,sites,fish,animals,meshes,allFish,update,homes,step(dt,t){residents.step(dt,t);station.step(dt,t);sand?.step(dt,t)}}
+ const stream=window.reefStream?.habitat(T,live,geometries,unpack)
+ return {beds,station,sand,sites,fish,animals,meshes,allFish,update,homes,stream,step(dt,t){residents.step(dt,t);station.step(dt,t);sand?.step(dt,t)}}
 }

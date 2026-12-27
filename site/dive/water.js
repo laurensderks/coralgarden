@@ -31,6 +31,8 @@ window.addWater=function(scene,school,reef,renderer){
   renderer.shadowMap.autoUpdate=false
   renderer.shadowMap.needsUpdate=true
   const darkness=reef.ledge?.dark||{value:0}
+  // Squared near/far distances and the strength of the opening water haze.
+  const sight={value:new T.Vector3(0,1,0)}
   const waves=`
     uniform float seaTime;
     uniform float tide,nightMix;
@@ -66,6 +68,8 @@ window.addWater=function(scene,school,reef,renderer){
   // open water for every submerged surface, even in offscreen passes.
   function waterColumn(shader,ray){
     shader.uniforms.nightMix=darkness
+    shader.uniforms.reefSight=sight
+    shader.fragmentShader='uniform vec3 reefSight;\n'+shader.fragmentShader
     if(!ray){
       // mvPosition already includes the final pose, instance and current.
       shader.vertexShader='varying vec3 reefRay;\n'+shader.vertexShader.replace(
@@ -85,6 +89,7 @@ window.addWater=function(scene,school,reef,renderer){
           vec3 pathToSurface=${ray};
           float distance2=max(dot(pathToSurface,pathToSurface),1e-10);
           float transmission=exp(-.146*distance2);
+          if(reefSight.z>0.)transmission*=1.-reefSight.z*smoothstep(reefSight.x,reefSight.y,distance2);
           vec3 scatter=waterLight(pathToSurface*inversesqrt(distance2));
           gl_FragColor.rgb=mix(scatter,gl_FragColor.rgb,transmission);
         }
@@ -287,5 +292,5 @@ window.addWater=function(scene,school,reef,renderer){
     xyz.needsUpdate=true
     dust.setDrawRange(0,school.food.length+[235,560,N][level])
   }
-  return {update,bottom,bind,waterColumn}
+  return {update,bottom,bind,waterColumn,sight}
 }

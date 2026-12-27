@@ -154,6 +154,8 @@ window.nightOptics=function(T,reef,branches,cups,skin,state,garden){
      }
      gl_FragColor=vec4(colour,1.);
      #include <colorspace_fragment>
+     float edge=clamp((length(st-.5)*1.414214-.51)/.49,0.,1.);
+     gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(0.,3.,11.)/255.,edge*101./255.);
    }`})))
  let rt,reflected
  function render(renderer,scene,camera,level){
@@ -197,5 +199,30 @@ window.nightOptics=function(T,reef,branches,cups,skin,state,garden){
    fluorescence.dispose();rt?.dispose();reflected?.dispose();rt=reflected=null
    u.zMap.value=u.base.value=bounce.value=null
  }
- return {fx,u,depth,spill,render,disposeTarget,get active(){return reef.ledge.dark.value>.002}}
+ // Link the night passes before they are requested. No texture allocation
+ // at dive resolution, light emission or change to the current frame.
+ let warmed=false,filtered=false
+ function prepare(renderer,camera,includeCorals=false){
+   if(warmed&&(!includeCorals||filtered))return
+   if(!renderer.compileAsync||!renderer.extensions.has('KHR_parallel_shader_compile'))return
+   const previous=renderer.getRenderTarget()
+   const tile=new T.WebGLRenderTarget(1,1,{colorSpace:T.SRGBColorSpace})
+   const link=(scene,view)=>renderer.compileAsync(scene,view).catch(error=>console.warn('Preparing night pass on first use',error))
+   try{
+     if(!warmed){
+       warmed=true
+       renderer.setRenderTarget(null)
+       link(stage,ortho)
+       link(fx,camera)
+       renderer.setRenderTarget(tile)
+       link(bounced,camera)
+     }
+     if(includeCorals&&!filtered){
+       filtered=true
+       renderer.setRenderTarget(tile)
+       link(fluorescence.prepare(),camera)
+     }
+   }finally{renderer.setRenderTarget(previous);tile.dispose()}
+ }
+ return {fx,u,depth,spill,render,prepare,disposeTarget,get active(){return reef.ledge.dark.value>.002}}
 }

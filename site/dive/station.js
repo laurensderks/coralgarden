@@ -45,9 +45,42 @@ window.buildStation=function({create,ledge,spots,reef,school,sites,models,homes,
     if(occupied.length===3) break
   }
 
-  // A short supporting stretch of a real branch serves as the crab's foothold.
-  const branches=spots(grove,1.617,-.213,.072,.038)
-    .concat(spots(grove,1.62,-.198,.053,.052)).sort((p,q)=>q.z-p.z)
+  // All foothold and sightline rays lie in planes of constant world X.
+  // Index the real triangles by those planes once, including both sides of
+  // bin boundaries. Keep the original order for coincident intersections.
+  function footholdSurface(){
+    const g=grove.geometry,index=g.index.array,p=g.attributes.position
+    const bin=x=>Math.floor(x*125),bins=new Map()
+    const x=new Float64Array(p.count)
+    for(let i=0;i<p.count;i++)x[i]=tmp.fromBufferAttribute(p,i).applyMatrix4(grove.matrixWorld).x
+    for(let j=0;j<index.length;j+=3){
+      const a=index[j],b=index[j+1],c=index[j+2]
+      const lo=bin(Math.min(x[a],x[b],x[c])-1e-8),hi=bin(Math.max(x[a],x[b],x[c])+1e-8)
+      for(let k=lo;k<=hi;k++){
+        if(!bins.has(k))bins.set(k,[])
+        bins.get(k).push(a,b,c)
+      }
+    }
+    const probe=new THREE.Mesh(new THREE.BufferGeometry(),grove.material)
+    probe.matrixWorld.copy(grove.matrixWorld)
+    probe.geometry.setAttribute('position',p)
+    probe.geometry.boundingSphere=g.boundingSphere
+    probe.raycast=function(ray,hits){
+      const k=bin(ray.ray.origin.x)
+      let ids=bins.get(k)
+      if(!ids)return
+      if(Array.isArray(ids)){
+        ids=new THREE.Uint32BufferAttribute(ids,1)
+        bins.set(k,ids)
+      }
+      probe.geometry.setIndex(ids)
+      THREE.Mesh.prototype.raycast.call(this,ray,hits)
+    }
+    return probe
+  }
+  const surface=footholdSurface()
+  const branches=spots(surface,1.617,-.213,.072,.038)
+    .concat(spots(surface,1.62,-.198,.053,.052)).sort((p,q)=>q.z-p.z)
   const contactRay=new THREE.Raycaster()
   // Probe real support on either side, once. A crab cannot take a step where
   // there is no branch underneath its feet or where the ledge is too steep.
@@ -57,7 +90,7 @@ window.buildStation=function({create,ledge,spots,reef,school,sites,models,homes,
       let v=p
       for(let i=1;i<=7;i++){
         contactRay.set(tmp.copy(v).setZ(1).add(rel.set(direction*.001,0,0)),up.set(0,0,-1))
-        const hit=contactRay.intersectObject(grove,false)[0]
+        const hit=contactRay.intersectObject(surface,false)[0]
         if(!hit || Math.abs(hit.point.z-v.z)>.0016)break
         v=hit.point
         if(direction<0)anchors.unshift(v)
@@ -73,7 +106,7 @@ window.buildStation=function({create,ledge,spots,reef,school,sites,models,homes,
     let free=0
     for(const dx of [-.012,-.005,0,.005,.012]){
       contactRay.set(tmp.copy(v).add(rel.set(dx,0,.004)),sightline)
-      if(!contactRay.intersectObject(grove,false).length)free++
+      if(!contactRay.intersectObject(surface,false).length)free++
     }
     const support=foothold(v)
     const score=free*3.8+Math.min(10,support.length)+v.z*260-v.y*22
@@ -338,11 +371,30 @@ window.buildStation=function({create,ledge,spots,reef,school,sites,models,homes,
     sampledBody=source?.geometry
     sockets.length=0
     attendant.socket=null
-    const body=source && new THREE.Mesh(source.geometry,source.material)
-    for(const [x,z] of [[.043,.009],[.005,.014],[-.031,.002],[.057,-.008],[.018,-.006]]){
-      const hit=body && new THREE.Raycaster(vec(x,-.09,z),vec(0,1,0)).intersectObject(body,false)[0]
+    // Test all five sites against the current flank in one pass. A ray
+    // parallel to Y can only hit triangles spanning its X and Z.
+    const rays=[[.043,.009],[.005,.014],[-.031,.002],[.057,-.008],[.018,-.006]]
+      .map(([x,z])=>new THREE.Ray(vec(x,-.09,z),vec(0,1,0)))
+    const near=new Float64Array(rays.length).fill(Infinity)
+    if(sampledBody){
+      const p=sampledBody.attributes.position.array,ix=sampledBody.index.array
+      const a=vec(),b=vec(),c=vec(),hit=vec()
+      for(let k=0;k<ix.length;k+=3){
+        const i=3*ix[k],j=3*ix[k+1],l=3*ix[k+2]
+        const left=Math.min(p[i],p[j],p[l]),right=Math.max(p[i],p[j],p[l])
+        if(left>.057||right<-.031)continue
+        for(let n=0;n<rays.length;n++){
+          const ray=rays[n],{x,z}=ray.origin
+          if(x<left||x>right||z<Math.min(p[i+2],p[j+2],p[l+2])||z>Math.max(p[i+2],p[j+2],p[l+2]))continue
+          if(ray.intersectTriangle(a.fromArray(p,i),b.fromArray(p,j),c.fromArray(p,l),false,hit))
+            near[n]=Math.min(near[n],hit.y)
+        }
+      }
+    }
+    for(const [n,ray] of rays.entries()){
+      const {x,z}=ray.origin
       const width=(x<0 ? .018 : .022)*Math.sqrt(1-(z/.043)**2)
-      sockets.push(hit && hit.point.y<-.01 ? hit.point : vec(x,-width,z))
+      sockets.push(vec(x,near[n]<-.01?near[n]:-width,z))
     }
   }
   const target=new V(), axis=new V(), pose=vec(1,0,.08).normalize()

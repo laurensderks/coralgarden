@@ -31,7 +31,9 @@ window.makeFusiliers=function(T,reef,school,garden,seed){
   const obstacles=reef.obstacles.filter(b=>b[2]+b[5]>.045)
   const centre=V(),axis=V(),front=V(),edge=V(),offset=V(),normal=V(),flow=V(),lead=V(),avoid=V()
   const escape=V(),sharkPoint=V(),shellPoint=V(),groupShift=V()
-  let travel=0,clock=0,alarm=0,split=0,catches=0,nextBloom=8
+  // Start around the eastern bend for a daytime garden arrival. The school
+  // swims into the vista at its normal pace after the smaller residents.
+  let travel=school.opening?length-6.1:0,clock=0,alarm=0,split=0,catches=0,nextBloom=8
   const fish=Array.from({length:30},(_,i)=>{
     const row=(i*7)%30
     const lane=((row%5)-2)*.12+(random()-.5)*.084

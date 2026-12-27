@@ -41,7 +41,13 @@ if(window.reefArrival&&!document.hidden){
 }else startDive()
 function initialise(){
  const T=THREE,V=T.Vector3
- const context=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'})
+ const stream=window.reefStream
+ if(stream){
+   const read=window.loadReefGLB
+   window.loadReefGLB=id=>stream.animal(id,()=>read(id))
+ }
+ // Multisample the 3D target only. The final canvas receives a flat image.
+ const context=canvas.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'})
  if(!context)throw Error('This view uses WebGL 2.')
  const renderer=new T.WebGLRenderer({canvas,context})
  renderer.outputColorSpace=T.SRGBColorSpace
@@ -93,11 +99,11 @@ function initialise(){
    if(!renderer.compileAsync||!renderer.extensions.has('KHR_parallel_shader_compile'))return
    let pending
    const previous=renderer.getRenderTarget()
-   const sample=level>0?new T.WebGLRenderTarget(8,8,{colorSpace:T.SRGBColorSpace}):null
+   const sample=new T.WebGLRenderTarget(8,8,{colorSpace:T.SRGBColorSpace})
    try{
      renderer.setRenderTarget(sample)
      pending=renderer.compileAsync(object,camera,scene)
-   }finally{renderer.setRenderTarget(previous);sample?.dispose()}
+   }finally{renderer.setRenderTarget(previous);sample.dispose()}
    await pending
    // The bundled Three renderer discovers shader inputs lazily. Avoid
    // doing that for every part of the turtle on one diving frame.
@@ -160,7 +166,7 @@ function initialise(){
    }
  }
  const life=ledge&&ledgeLife(T,ledge,school,additions.find(f=>f.id==='48'),seed)
- const ledgeView=ledge&&drawLedge(T,ledge,life,ocean,notify)
+ const ledgeView=ledge&&drawLedge(T,ledge,life,ocean,notify,prepareSubject)
  const fusiliers=garden.sand&&window.makeFusiliers?.(T,reef,school,garden,requestedSeed===null?null:seed)
  const shoal=fusiliers&&drawFusiliers(T,scene,ocean,fusiliers)
  if(fusiliers)for(const f of fusiliers.fish){
@@ -180,7 +186,7 @@ function initialise(){
  const skin=makeLivingSkin(scene,branches,cups,macro)
  const warm=makeMacroLight(renderer,branches,cups,reef,skin)
  const wakeSwimmers=additions.filter(f=>f.id==='48'||f.id==='50')
- const night=life&&window.makeNightDive?.({T,scene,reef,school,garden,life,polyps,seed,swimmers,meadow,branches,cups,skin,diver,camera,canvas,macro,shark:additions.find(f=>f.id==='48'),
+ const night=life&&window.makeNightDive?.({T,scene,reef,school,garden,life,polyps,seed,swimmers,meadow,branches,cups,skin,diver,camera,canvas,macro,ocean,shark:additions.find(f=>f.id==='48'),
    resetInput,hideCard,leaveMacro,labels,setLight,see,release,notify,startMacro,
    resume(){if(paused)$('pause').click()}})
  if(night)renderView.night=night.optic
@@ -425,7 +431,7 @@ function initialise(){
    hideCard();diver.drift();labels()
    if(paused)notify('Resume reef life to drift with the current')
  }
- $('home').onclick=()=>{leaveMacro();hideCard();if(life){setLight('Day');if(paused)ledge.dark.value=0}night?.home();diver.home();labels()}
+ $('home').onclick=()=>{stream?.finish();leaveMacro();hideCard();if(life){setLight('Day');if(paused)ledge.dark.value=0}night?.home();diver.home();labels()}
  // The short ambience runs in a continuous audio buffer so repeating it
  // never waits for a media element to seek. Stream the longer alternatives.
  async function loadAmbience(){
@@ -749,6 +755,7 @@ function initialise(){
  function setLight(value){
    life.mode.time=value
    night?.change(value)
+   if(frames&&value!=='Day')night?.optic.prepare(renderer,camera,true)
    $('ledgeLight').value=value
    for(const b of document.querySelectorAll('[data-light]'))b.setAttribute('aria-pressed',String(b.dataset.light===value))
    $('lightLabel').hidden=!!night||value==='Day'
@@ -922,20 +929,41 @@ function initialise(){
  for(const name of ['gesturestart','gesturechange','gestureend'])canvas.addEventListener(name,onGesture,{passive:false})
  const windows=[],performanceLog=[]
  let low=0,high=0,hold=0,liftAfter=0,trialUntil=0,elapsedWindow=0,steadyThirty=0,goal=60,fastSixty=0
+ let checkFrom=0,samples=0,late=0,aligned=false,overBudget=false
  function resetStats(){
    windows.length=0;low=high=steadyThirty=elapsedWindow=fastSixty=0;hold=performance.now()+6000
+   checkFrom=hold-5400;samples=late=0
  }
  function resize(){
    camera.aspect=innerWidth/innerHeight
    camera.fov=T.MathUtils.clamp(THREE.MathUtils.radToDeg(2*Math.atan(.39/camera.aspect)),30,71)
    camera.updateProjectionMatrix()
    const ratio=Math.min(devicePixelRatio,[1,1.25,1.75][level],Math.sqrt(3200000/(innerWidth*innerHeight)))
-   renderer.setPixelRatio(ratio*[.68,.91,1][level])
-   renderer.setSize(innerWidth,innerHeight,false)
+   // On compact Retina screens a 1:1 CSS backing store scales by an
+   // integer. Avoid a filtered full-screen composite on every frame.
+   aligned=level===0&&!overBudget&&devicePixelRatio>=2&&Number.isInteger(devicePixelRatio)&&innerWidth*innerHeight<=1100000
+   $('world').classList.toggle('lightView',level===0)
+   canvas.classList.toggle('aligned',aligned)
+   renderer.setDrawingBufferSize(innerWidth,innerHeight,aligned?1:ratio*[.68,.91,1][level])
    resetStats()
  }
  function measure(now,ms){
-   if(now<hold||document.hidden||panel.open||paused||$('quality').value!=='auto'||ms<=0)return
+   if(document.hidden||panel.open||paused||$('quality').value!=='auto'||ms<=0)return
+   // Catch sustained overload early, including after a quality change.
+   // Leave a steady 30 Hz display and isolated decode spikes alone.
+   if((level>0||aligned)&&now>=checkFrom){
+     samples++
+     if(ms>40)late++
+     if(now-checkFrom>=1100&&samples>=8){
+       if(late>=.6*samples){
+         if(aligned)overBudget=true
+         else level--
+         liftAfter=now+60000;resize();return
+       }
+       checkFrom=now;samples=late=0
+     }
+   }
+   if(now<hold)return
    windows.push(ms); elapsedWindow+=ms
    if(elapsedWindow<2000)return
    const fps=1000*windows.length/elapsedWindow
@@ -984,6 +1012,8 @@ function initialise(){
    previous=now
    if(document.hidden||aboutDialog?.open){requestAnimationFrame(draw);return}
    measure(now,elapsed)
+   if(school.opening&&(!stream.revealing||diver.reduced||macro.active||diver.mode!=='swim'||keys.size||
+       selected>=0||life?.mode.time!=='Day'||time>19))school.opening=false
    let simulated=0
    if(!paused&&!panel.open){
      accumulator+=dt*(night?.rate()||1)
@@ -995,7 +1025,8 @@ function initialise(){
        // Sample the actual armatures before water is disturbed. Grouping
        // several simulation ticks in a frame must not change the wake.
        if(night){
-         for(const f of wakeSwimmers)f.update(1/60,time+1/60,school.current,level,false,macro.active,accumulator<2/60)
+         for(const f of wakeSwimmers)f.update(1/60,time+1/60,school.current,level,
+           !macro.active&&diver.index===f.root.userData.fishIndex,macro.active,accumulator<2/60)
          school.fish.forEach((f,i)=>swimmers[i].userData.swim(time+1/60,f.speed,f.turn,f.bite))
          night.step(1/60)
        }
@@ -1088,10 +1119,16 @@ function initialise(){
    const inspecting=!$('card').hidden&&selected<0
    const subject=inspecting?selectedId:diver.mode==='observe'?observing:diver.mode==='follow'?fishId(diver.index):null
    const specimen=inspecting&&pickedPart?.userData.reefId===subject?pickedPart:diver.observationMesh
+   camera.updateMatrixWorld()
+   reef.prepareForagers?.(camera,macro.active)
+   stream?.advance(simulated,selected>=0?fishId(selected):subject,school.opening,ocean.sight.value,
+       diver.reduced||macro.active||life?.mode.time!=='Day'||diver.mode==='observe'||diver.mode==='follow',dt)
    updateHabitat?.(macro.active||specimen?.userData.bed!=null?null:subject,level,
       !macro.active&&(diver.mode==='swim'||diver.mode==='drift'),diver.tablePatch,specimen)
    if(nearStation)window.studyDetail?.(garden,camera,level,diver.mode==='observe'&&!macro.active?observing:null)
    updateCloseFish?.(macro.active?-1:selected>=0?selected:diver.index,level,!macro.active&&diver.mode==='observe'&&observing==='station')
+   const focusIndex=selected>=0?selected:diver.index
+   garden.stream?.(camera,level,macro.active?null:focusIndex>=0?garden.animals[focusIndex-school.fish.length]:specimen)
    ledgeView?.update(camera,level,macro.active,subject,diver.observationMesh===ledge?.cave)
    if(life&&!macro.active&&diver.mode==='observe'&&ledge.states[observing]){
      const s=ledge.states[observing],wide=diver.observationMesh===ledge.cave
@@ -1105,6 +1142,13 @@ function initialise(){
    renderView(scene,camera,macro,level,diver)
    night?.afterRender()
    if(!frames++){
+     // Scene compilation is loading time, not missed simulation ticks.
+     previous=0
+     if(night){
+       const optics=()=>night.optic.prepare(renderer,camera,true)
+       $('nightToggle').addEventListener('pointerdown',optics,{once:true})
+       setTimeout(()=>night.optic.prepare(renderer,camera,life.mode.time!=='Day'),1600)
+     }
      $('waiting').hidden=true
      window.reefArrival?.finish()
    }

@@ -2,11 +2,15 @@
 :root{color-scheme:dark;--mint:#a0f3d9;--ice:#e5f7fa;--ink:#073743;--stroke:#c5edff38;font:16px/1.45 "Segoe UI",system-ui,sans-serif;color:white}
 body,h1,h2,p,dl,dd{margin:0}
 body{background:#052941}
-#world,#ocean,.vignette{position:fixed;inset:0;width:100%;height:100%;overflow:hidden}
+#world,#ocean{position:fixed;inset:0;width:100%;height:100%;overflow:hidden}
 #world{isolation:isolate;user-select:none;overscroll-behavior-x:contain}
 #ocean{display:block;touch-action:none;cursor:grab;outline:none}
 #ocean:active{cursor:grabbing}
-.vignette{pointer-events:none;background:linear-gradient(180deg,#001f3775,transparent 22%,transparent 70%,#00182199),radial-gradient(ellipse at center,transparent 55%,#00152933)}
+#ocean.aligned{image-rendering:pixelated}
+/* Keep the control faces and their borders. Avoid re-blurring moving
+   water behind the instruments in Light mode. */
+#world.lightView :is(.glass,.controlPad button,#card,#nightKit){box-shadow:none;backdrop-filter:none}
+#world.lightView :is(.identity,#tip,#notice){text-shadow:none}
 header,.identity,.actions,nav,.sectionHead,button,.selection,header a,#subject,.check{display:flex;align-items:center}
 header{position:absolute;inset:0 0 auto;padding:clamp(16px,3vw,42px);justify-content:space-between;pointer-events:none;gap:14px}
 .identity{gap:15px;text-shadow:0 2px 15px #003346}
@@ -232,7 +236,6 @@ nav{width:100%;justify-content:space-around;padding:5px;gap:0}nav button{flex-di
  #subject #who{white-space:normal;text-align:center}
 }
 /* Night tools. Controls dim independently of the light inside the reef. */
-#world.atNight .vignette{background:radial-gradient(ellipse at center,transparent 51%,#00030b65)}
 #world.atNight :is(header,.glass,.controlPad button){--mint:#98d8d2;--ice:#bfd8de;color:#bed2d8}
 #world.atNight :is(.glass,.controlPad button),#nightKit.glass,.nightDialog{background:#07121de8;border:1px solid #9ac5da35;box-shadow:0 10px 23px #0004}
 #nightToggle[aria-expanded=true],#world.atNight #nightToggle{color:#acede6;border-color:#8ee4df80;background:#113338}
@@ -263,7 +266,7 @@ nav{width:100%;justify-content:space-around;padding:5px;gap:0}nav button{flex-di
 #restoreDive{display:none;position:absolute;bottom:15px;right:15px;opacity:.38;font-size:12px;border-radius:20px;min-height:31px}
 #world.quietDive #restoreDive{display:flex}
 #world.quietDive #restoreDive:is(:hover,:focus){opacity:1}
-#world.quietDive>:not(#ocean,.vignette,#restoreDive),#world.atNight #findAnimals,#world.atNight #tip,#world.inspecting #nightBar,#world:has(#questionBox:not([hidden])) #nightBar{display:none}
+#world.quietDive>:not(#ocean,#restoreDive),#world.atNight #findAnimals,#world.atNight #tip,#world.inspecting #nightBar,#world:has(#questionBox:not([hidden])) #nightBar{display:none}
 #world.atNight #bottom nav,#world.atNight header{opacity:.83}
 #world.atNight #bottom nav:hover,#world.atNight header:hover{opacity:1}
 .nightDialog{color:#d7eaee;padding:20px;border-radius:22px;max-width:96vw;width:810px;max-height:92dvh;overflow:auto}

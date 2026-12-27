@@ -1,6 +1,6 @@
 /* One GLB active per animal. Pose lives in the simulation, never in a
    mesh or an animation mixer. The source GLBs also carry preview clips. */
-window.drawLedge=function(T,habitat,life,ocean,notify){
+window.drawLedge=function(T,habitat,life,ocean,notify,prepareSubject){
  const {group,states,dark}=habitat
  const creatures=Object.values(states)
  for(const s of creatures)if(s.food){
@@ -97,7 +97,10 @@ window.drawLedge=function(T,habitat,life,ocean,notify){
      }
      obj.userData.reefId=s.id
      obj.rotation.x=Math.PI/2
-     obj.visible=false;ocean.bind(obj)
+     ocean.bind(obj)
+     try{await prepareSubject?.(obj)}
+     catch(error){console.warn('Preparing ledge detail on first view',error)}
+     obj.visible=false
      s.root.add(obj);s.models[tier]={obj,shelter}
    }catch(error){
      console.warn('Ledge asset unavailable',name,error)
@@ -105,7 +108,6 @@ window.drawLedge=function(T,habitat,life,ocean,notify){
      if(tier===1&&!s.models[0])notify('Unable to load '+s.id+' · Open the field guide for this observation.')
    }
  }
- for(const s of creatures)load(s,0)
  return {pick(list){for(const s of creatures)if(s.root.visible&&s.tier>=0)list.push(s.models[s.tier].obj)},
    update(camera,level,macro,id,wide){
      for(const s of creatures){
@@ -118,6 +120,7 @@ window.drawLedge=function(T,habitat,life,ocean,notify){
          s.item.position.copy(s.food)
        }
        if(!s.root.visible)continue
+       if(!s.models[0])load(s,0)
        load(s,want)
        const tier=[want,1,0,2].find(i=>s.models[i])
        if(tier==null)continue

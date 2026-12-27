@@ -1,6 +1,6 @@
 /* The fish and cell populations are stepped at 60 Hz. None of the
    behavioural inputs come from the camera, torch or selected subject. */
-window.nightLife=function({T,scene,reef,school,garden,life,polyps,seed,optic,state,shark,swimmers,meadow}){
+window.nightLife=function({T,scene,reef,school,garden,life,polyps,seed,optic,state,shark,swimmers,meadow,ocean}){
  const {fx,depth,u,spill}=optic,V=T.Vector3,{clamp,smoothstep}=T.MathUtils,pi=Math.PI
  let key=seed^93771
  const rand=()=>((key=Math.imul(key,1664525)+1013904223>>>0)/4294967296)
@@ -70,6 +70,10 @@ window.nightLife=function({T,scene,reef,school,garden,life,polyps,seed,optic,sta
    body.userData={reefId:'60',individual:i,focus:f.focus,size:.267,tilt:.076,angle:-1.57}
    group.push(f)
  }
+ // The school is created after the reef's initial water pass. Apply
+ // scatter to the skin and rotating covers. The luminous caps in shine
+ // already attenuate their own light in the separate emission pass.
+ ocean.bind(root)
  garden.sites['60']=group[0].body
  // The feeding markers need a shaded surface to catch the organ light.
  // Keep the same capture points and length, with a tapered rear profile.
@@ -84,7 +88,7 @@ window.nightLife=function({T,scene,reef,school,garden,life,polyps,seed,optic,sta
  preyShape.computeVertexNormals()
  const preyMesh=new T.InstancedMesh(preyShape,new T.MeshStandardMaterial({color:0xdac29f,roughness:.59}),food.length)
  const temp=new T.Object3D()
- preyMesh.frustumCulled=false;scene.add(preyMesh)
+ preyMesh.frustumCulled=false;scene.add(preyMesh);ocean.bind(preyMesh)
  const centre=new V(1.8,1.70,.693)
  function movePrey(dt){
    for(const b of food){

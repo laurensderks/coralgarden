@@ -60,7 +60,7 @@
    reveal()
  }
  function reveal(){
-   if(closed||failed||!reefReady||!chaseSeen)return
+   if(closed||failed||!reefReady||(!chaseSeen&&!window.reefStream))return
    closed=true
    detach()
    main.inert=false

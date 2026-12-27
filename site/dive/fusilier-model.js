@@ -220,7 +220,8 @@ window.drawFusiliers=function(T,scene,ocean,shoal){
   plankton.setAttribute('position',xyz)
   const particles=new T.Points(plankton,new T.ShaderMaterial({
     transparent:true,depthWrite:false,
-    vertexShader:`varying float opacity;
+    uniforms:{reefSight:ocean.sight},
+    vertexShader:`varying float opacity;uniform vec3 reefSight;
       void main(){
         vec4 p=modelViewMatrix*vec4(position,1.);
         float d=-p.z;
@@ -228,6 +229,7 @@ window.drawFusiliers=function(T,scene,ocean,shoal){
         // Leave a visible centre pixel on drifting plankton at school range.
         gl_PointSize=clamp(7.8/max(.1,d),1.5,7.);
         opacity=smoothstep(.085,.33,d)*(1.-smoothstep(2.3,4.2,d));
+        opacity*=1.-reefSight.z*smoothstep(reefSight.x,reefSight.y,dot(p.xyz,p.xyz));
       }`,
     fragmentShader:`varying float opacity;
       void main(){gl_FragColor=vec4(.91,.94,.76,.87*opacity*(1.-smoothstep(.14,.49,length(gl_PointCoord-.5))));}`

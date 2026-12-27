@@ -9,7 +9,7 @@ window.createNightForagers=function({THREE:T,reef,ocean,scene}){
  // coordinates so the shoulder ring stays round where the back curves away.
  function skin(shark){
    const c=document.createElement('canvas'),w=c.width=1536,h=c.height=512
-   const g=c.getContext('2d'),rnd=seeded(shark?620:360)
+   const g=c.getContext('2d',{willReadFrequently:true}),rnd=seeded(shark?620:360)
    for(const side of [0,1]){
      g.save();g.translate(0,128+256*side);g.scale(w,-w)
      const gradient=g.createLinearGradient(0,-.082,0,.082)
@@ -88,6 +88,27 @@ window.createNightForagers=function({THREE:T,reef,ocean,scene}){
    root.name=shark?'Epaulette shark':'Yellowstripe goatfish'
    root.scale.setScalar(length);root.rotation.order='ZYX';scene.add(root)
    const anim=[],feet=[],feelers=[],rnd=seeded(+id)
+   // These are tightly packed, indexed Float32 grids. Accumulate area-weighted
+   // normals directly, without converting six BufferAttribute vectors per face.
+   function normals(part){
+     const g=part.m.geometry,idx=g.index.array,p=part.p.array,n=g.attributes.normal.array
+     n.fill(0)
+     for(let k=0;k<idx.length;k+=3){
+       const a=idx[k]*3,b=idx[k+1]*3,c=idx[k+2]*3
+       const x=p[c]-p[b],y=p[c+1]-p[b+1],z=p[c+2]-p[b+2]
+       const u=p[a]-p[b],v=p[a+1]-p[b+1],w=p[a+2]-p[b+2]
+       const nx=y*w-z*v,ny=z*u-x*w,nz=x*v-y*u
+       n[a]+=nx;n[b]+=nx;n[c]+=nx
+       n[a+1]+=ny;n[b+1]+=ny;n[c+1]+=ny
+       n[a+2]+=nz;n[b+2]+=nz;n[c+2]+=nz
+     }
+     for(let i=0;i<n.length;i+=3){
+       const x=n[i],y=n[i+1],z=n[i+2],s=1/(Math.sqrt(x*x+y*y+z*z)||1)
+       n[i]=x*s;n[i+1]=y*s;n[i+2]=z*s
+     }
+     g.attributes.normal.needsUpdate=true
+     part.p.needsUpdate=true
+   }
    const material=(color,extra)=>new T.MeshPhongMaterial({color,specular:0x171919,shininess:25,side:T.DoubleSide,...extra})
    const bodyMat=material(0xffffff,{map:skin(shark),specular:shark?0x0f0d0c:0x383c3c,shininess:shark?16:45})
    function mesh(name,geometry,mat){
@@ -281,7 +302,6 @@ window.createNightForagers=function({THREE:T,reef,ocean,scene}){
          o.p.setXYZ(i*(o.cols+1)+j,world.x,world.y,world.z)
        }
      }
-     o.p.needsUpdate=true;o.m.geometry.computeVertexNormals()
      o.tip=end
    }
    const upQuat=new T.Quaternion()
@@ -311,7 +331,6 @@ window.createNightForagers=function({THREE:T,reef,ocean,scene}){
        const pz=mix(max(floor+.001,z+lift[j]),floor+.00065+raise*energy*.028,ext)
        p.setXYZ(k,px,py,pz)
      }
-     p.needsUpdate=true;foot.m.geometry.computeVertexNormals()
    }
    function deform(o){
      const {p,rest,flap,cols,rows}=o
@@ -324,7 +343,6 @@ window.createNightForagers=function({THREE:T,reef,ocean,scene}){
        const offset=flap?flap*fan*Math.floor(k/(cols+1))/rows:0
        p.setXYZ(k,x,y*amp+shift+offset,z+mix(lift[i],lift[i+1],n-i))
      }
-     p.needsUpdate=true;o.m.geometry.computeVertexNormals()
    }
    function weld(){
      const a=flanks[0].m.geometry.attributes.normal,b=flanks[1].m.geometry.attributes.normal
@@ -352,6 +370,17 @@ window.createNightForagers=function({THREE:T,reef,ocean,scene}){
      distance+=dt*speed
      phase+=dt*(shark?0:tau*(.67+speed*11))
      if(sand)particles(dt)
+   }
+   let dirty=false
+   const bounds=new T.Sphere(center,.75*length)
+   f.prepare=(frustum,macro)=>{
+     root.visible=!macro&&frustum.intersectsSphere(bounds)
+     if(!root.visible||!dirty)return
+     for(const o of anim){deform(o);normals(o)}
+     weld()
+     for(const foot of feet)normals(foot)
+     for(const o of feelers)normals(o)
+     dirty=false
    }
    function update(dt,time,current,level,following,macro){
      root.visible=!macro
@@ -393,8 +422,8 @@ window.createNightForagers=function({THREE:T,reef,ocean,scene}){
          lift[i]=ss(t,.13,.31)*((sample(x,bend[i])-center.z)/length+clearance+.003*energy*(1+arch))
        }
      }
-     for(const o of anim)deform(o)
-     weld()
+     // Contact and sediment continue even when the camera is looking away.
+     dirty=true
      for(const foot of feet)pose(foot)
      for(const o of feelers)probeSand(o)
      f.activity=energy
@@ -405,5 +434,10 @@ window.createNightForagers=function({THREE:T,reef,ocean,scene}){
    return f
  }
  reef.foragers=[actor(false),actor(true)]
+ const frustum=new T.Frustum(),projection=new T.Matrix4()
+ reef.prepareForagers=(camera,macro)=>{
+   frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+   for(const f of reef.foragers)f.prepare(frustum,macro)
+ }
  return reef.foragers
 }

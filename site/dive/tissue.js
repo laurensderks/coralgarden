@@ -63,7 +63,11 @@ window.makeLivingSkin=function(scene,branches,cups,macro){
       layout=coralLayout()
       const code=growShoot.toString()+'\nself.onmessage=({data})=>{const m=growShoot(data,.192);self.postMessage(m,[m.position.buffer,m.normal.buffer,m.index.buffer,m.color.buffer])}'
       const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}))
-      worker=new Worker(url);URL.revokeObjectURL(url)
+      worker=new Worker(url)
+      // WebKit may still be reading the source when the constructor returns.
+      const release=()=>URL.revokeObjectURL(url)
+      worker.addEventListener('message',release,{once:true})
+      worker.addEventListener('error',release,{once:true})
       worker.onmessage=e=>{busy=false;upload(e.data);queue()}
       worker.onerror=()=>{worker.terminate();disabled=true;active=false;apply()}
     }catch(error){console.warn('Using instanced corallites',error);disabled=true}
@@ -75,6 +79,7 @@ window.makeLivingSkin=function(scene,branches,cups,macro){
   let watching=false
   function update(level,camera,subject){
     if(disabled)return
+    if(!layout&&!macro.active&&camera.position.distanceTo(centre)>edge+.78)return
     const watch=!!(camera&&!macro.active&&stem.visible&&camera.position.distanceTo(centre)<edge+(watching?.19:.15))
     const count=macro.active?[3,6,9][level]:watch?[1,3,5][level]:3
     let focus=macro.active?macro.origin:macro.reference

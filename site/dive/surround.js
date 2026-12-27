@@ -2,6 +2,11 @@
    rock islands, colony growth axes, pigments and material instances. */
 (function () {
   'use strict';
+  const background=typeof importScripts==='function'&&typeof document==='undefined';
+  if(background){
+    self.window=self;
+    importScripts('three.js','fork-data.js');
+  }
   const T = window.THREE, V = T.Vector3;
 
   function geometry(p, n, c, uv, tri) {
@@ -257,6 +262,62 @@
     return k=>levels[k]||(levels[k]=build(k));
   }
 
+  // Build the same Blender-derived surface in a worker. Only the small
+  // skeleton travels out. Transfer the completed buffers back without a copy.
+  if(background){
+    self.onmessage=({data:{form,tier,positions,faces}})=>{
+      const source=new T.BufferGeometry();
+      source.setAttribute('position',new T.BufferAttribute(positions,3));
+      source.setIndex(new T.BufferAttribute(faces,1));
+      const g=livingColony(source,781+173*form,form)(tier);
+      const attributes=Object.entries(g.attributes).map(([key,a])=>[key,a.array,a.itemSize,a.normalized]);
+      const index=g.index.array;
+      self.postMessage({form,tier,attributes,index,bounds:[...g.boundingSphere.center.toArray(),g.boundingSphere.radius]},
+        [index.buffer,...attributes.map(a=>a[1].buffer)]);
+    };
+    return;
+  }
+
+  function streamColonies(originals){
+    const sources=originals.map(o=>o.geometry);
+    const build=sources.map((g,i)=>livingColony(g,781+173*i,i));
+    const levels=build.map(make=>[make(0)]);
+    const pending=new Set();
+    let worker,idle,local=location.protocol==='file:'||!window.Worker||!window.reefForks;
+    function close(){
+      clearTimeout(idle);
+      worker?.terminate();worker=null;
+      pending.clear();
+    }
+    function fallback(){close();local=true}
+    function receive({data:{form,tier,attributes,index,bounds}}){
+      const g=new T.BufferGeometry();
+      for(const [key,a,n,normal] of attributes)g.setAttribute(key,new T.BufferAttribute(a,n,normal));
+      g.setIndex(new T.BufferAttribute(index,1));
+      g.boundingSphere=new T.Sphere(new V().fromArray(bounds),bounds[3]);
+      levels[form][tier]=g;
+      pending.delete(form+'/'+tier);
+      if(!pending.size)idle=setTimeout(close,8000);
+    }
+    return sources.map((source,form)=>tier=>{
+      if(levels[form][tier])return levels[form][tier];
+      if(local)return build[form](tier);
+      const key=form+'/'+tier;
+      if(pending.has(key))return null;
+      try{
+        if(!worker){
+          worker=new Worker('dive/surround.js');
+          worker.onmessage=receive;
+          worker.onerror=worker.onmessageerror=fallback;
+        }
+        clearTimeout(idle);
+        pending.add(key);
+        worker.postMessage({form,tier,positions:source.attributes.position.array,faces:source.index.array});
+      }catch{fallback()}
+      return null;
+    });
+  }
+
   // The packed reef combines boulders into batches. Extract connected islands
   // once and reuse their sculpted profiles in compact peripheral groups.
   function islands(g) {
@@ -330,7 +391,7 @@
     if (reef.outerShelves) return reef;
     let seed=2718;
     const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-    const colonies=reef.corals.slice(0,3).map((o,i)=>livingColony(o.geometry,781+173*i,i));
+    const colonies=streamColonies(reef.corals.slice(0,3));
     const skin=new T.MeshPhongMaterial({vertexColors:true,shininess:18,specular:0x1b2832});
     skin.defines={REEF_BRANCH:1};
     // Reuse the fine pore map from the inspection colony in world space.
@@ -401,7 +462,9 @@
         const fine=i<(level===2?2:1)&&score>(level===0 ? .55 : .31);
         const k=fine?2:i<[2,4,6][level]&&score>.117?1:0;
         if(k!==m.userData.detail){
-          m.geometry=colonies[form](k);
+          const next=colonies[form](k);
+          if(!next)continue;
+          m.geometry=next;
           m.userData.detail=k;
         }
       }

@@ -65,6 +65,7 @@ window.createGreenTurtle=function({THREE:T,scene,camera,reef,school,renderer,not
      map:s.map,color:s.color.clone().multiplyScalar(.65),vertexColors:s.vertexColors,
      side:T.BackSide,transparent:true,depthWrite:false
    })
+   trackMap(mat,'map')
    mat.onBeforeCompile=shader=>{
      shader.uniforms.waterHeight=heightUniform
      shader.uniforms.turtleTime=seaTime
@@ -491,11 +492,61 @@ function glance(dt){
      comeHome?(inPlace?(p.z<bedZ+.05?'Resting on the sand':'Settling towards the sand'):'Swimming to the resting area'):wink.lid?'Looking at the diver':feeding?'Grazing on algae':food?'Approaching algae':depart>1.8?'Leaving the ledge':'Cruising'
    return feeding&&!bitten&&bite>.64
  }
+ // Bring in the full-resolution pigment and relief only at study distance.
+ // One map in flight at a time, shared by all body parts that reference it.
+ // Decoding happens outside the animation loop. The swim maps are the fallback.
+ const detail=new Map(),direction=V(),toTurtle=V()
+ let refining=false,prepared=false,after=0
+ function trackMap(material,key){
+   const texture=material[key],match=/^swim-50-(\d+)$/.exec(texture?.name)
+   if(!match)return
+   const id=Number(match[1])
+   if(!detail.has(id))detail.set(id,[])
+   detail.get(id).push({material,key,texture})
+ }
+ function mapUrl(id){
+   const path='dive/swim/50-'+id+'.png'
+   if(location.protocol!=='file:')return path
+   return new Promise((resolve,reject)=>{
+     const script=document.createElement('script')
+     script.src=path+'.js'
+     script.reefMap=resolve
+     script.onload=script.onerror=()=>{
+       script.remove();delete script.reefMap
+       reject(Error('Missing local turtle texture '+id))
+     }
+     document.head.appendChild(script)
+   })
+ }
+ async function refine(){
+   refining=true
+   const id=[3,1,2,0,5,4,11,10,9,8,7,6].find(n=>detail.has(n))
+   const group=detail.get(id)
+   detail.delete(id)
+   try{
+     const img=new Image()
+     img.decoding='async'
+     img.src=await mapUrl(id)
+     await img.decode()
+     const map=new T.Texture().copy(group[0].texture)
+     map.source=new T.Source(img)
+     map.needsUpdate=true
+     await new Promise(requestAnimationFrame)
+     renderer.initTexture(map)
+     for(const {material,key} of group)material[key]=map
+     for(const old of new Set(group.map(p=>p.texture)))old.dispose()
+   }catch(e){console.warn('Using the swimming texture for turtle map',id,e)}
+   finally{after=performance.now()+80;refining=false}
+ }
  function update(dt,time,current,level,following,macro,lastStep=true){
    inMacro=macro
    root.visible=!!animal&&!macro
    pasture.visible=!macro
    film.visible=!!animal&&!macro&&f.nostrilClearance>-.40
+   if(prepared&&detail.size&&!refining&&!macro&&lastStep&&performance.now()>=after){
+     const near=camera.position.distanceToSquared(root.position)<(level===2?3.24:1.96)
+     if(following||near&&camera.getWorldDirection(direction).dot(toTurtle.subVectors(root.position,camera.position))>0)refine()
+   }
    if(!animal||!dt)return
    const steps=Math.max(1,Math.ceil(dt*30))
    let contact=false
@@ -633,6 +684,8 @@ function glance(dt){
      }
      if(m.material.map)m.material.map.anisotropy=anisotropy
      if(m.material.normalMap)m.material.normalScale.set(.49,.49)
+     trackMap(m.material,'map')
+     trackMap(m.material,'normalMap')
    })
    reflect.forEach(addReflection)
    // GLTFLoader creates the armature in its native forward-facing basis.
@@ -657,7 +710,7 @@ function glance(dt){
    animal.visible=false
    try{await prepareSubject?.(animal)}
    catch(e){console.warn('Turtle will compile on first draw',e)}
-   finally{animal.visible=true}
+   finally{animal.visible=true;prepared=true}
    root.visible=!inMacro
    return f
  }).catch(e=>{
