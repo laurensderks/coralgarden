@@ -3,30 +3,42 @@
    Steering weights are illustration parameters, not measured biological constants. */
 (function () {
   'use strict'
-  // Share an angular budget based on travel over the reef in body lengths.
-  // A small fin-assisted adjustment remains available at a feeding station.
-  // These are animation parameters, not measured species turning limits.
-  window.reefTurnLimit=function(f,dt,rate,length,water){
-    const v=f.velocity
-    // Chromis carries a water-relative velocity. Resident velocity already
-    // includes drift. Use a mean of the two frames to keep a turning radius
-    // while still letting an individual swim to hold position in a current.
-    const sign=f.d?-1:1
-    const other=Math.hypot(v.x+sign*water.x,v.y+sign*water.y,v.z+sign*water.z)
-    const world=(f.d?v.length():other)/length
-    const local=(f.d?other:v.length())/length
-    f.turnTravel=Math.max(world,local)
-    f.worldSpeed=world
-    const travel=.65*world+.35*local
-    if(f.id==='09'||f.id==='10'||f.id==='19')
-      return dt*Math.min(rate,1.78*Math.max(0,(world+local)*.5-.02))
-    return dt*Math.min(rate,.72+4.2*world,1.58*Math.max(0,travel-.036))
+  // Fractions of the simulated light gradient, not clock times or measured
+  // thresholds. Evening loss of feeding light precedes nocturnal emergence.
+  // Stable individual offsets keep neighbours from all departing together.
+  const phases={
+    '01':[.34,.81],'02':[.32,.65],'03':[.24,.64],'04':[.48,.88],
+    '07':[.29,.62],'08':[.32,.8],'09':[.25,.56],'10':[.18,.51],
+    '11':[.37,.85],'13':[.62,.92],'14':[.27,.63],'17':[.36,.78],
+    '18':[.19,.46],'19':[.32,.66],'21':[.35,.83],'22':[.53,.89],
+    '23':[.44,.81],'26':[.25,.59],'27':[.17,.52],'28':[.29,.56],
+    '29':[.34,.77],'30':[.06,.65],'32':[.35,.93],'33':[.56,.88],
+    '34':[.59,.85],'35':[.49,.74],'40':[.29,.69],'48':[.29,.78],
+    '50':[.21,.63],'51':[.31,.62],'52':[.28,.66],'56':[.32,.76],
+    '59':[.14,.53],'60':[.69,.94]
+  }
+  window.reefRhythm=function(school,id,phase=0){
+    const range=phases[id]
+    if(!range||!school.dark)return 0
+    const x=Math.max(0,Math.min(1,(school.dark-range[0]+.051*Math.sin(phase))/(range[1]-range[0])))
+    return x*x*(3-2*x)
+  }
+  // Limit curvature from the displacement after drift, contact corrections
+  // and terrain constraints. Fin movement against a current earns no yaw.
+  window.reefTurnLimit=function(f,dt,rate,length){
+    const p=f.p||f.position
+    const last=f.lastCentre??=p.clone()
+    const travelled=Math.hypot(p.x-last.x,p.y-last.y)/length
+    f.worldSpeed=last.distanceTo(p)/(length*dt)
+    last.copy(p)
+    const radius=f.dir?.55:f.id==='10'||f.id==='19'||f.id==='27'?.46:.36
+    return Math.min(rate,Math.max(0,travelled/dt-.008)/radius)
   }
   // Angular momentum belongs to the animal, independent of the camera. Ease
   // into steering and brake *before* the chosen bearing. Budget yaw and pitch
   // together so a diving turn cannot spend the allowance twice. Values below
   // are tuning parameters for the simulation, not measured species traits.
-  window.reefSwimTurn=function(f,dt,goal,rate,length,low,high,water){
+  window.reefSwimTurn=function(f,dt,goal,rate,length,low,high){
     const d=f.d||f.heading
     const yaw=Math.atan2(d.y,d.x), pitch=Math.asin(Math.max(-1,Math.min(1,d.z)))
     const lateral=Math.hypot(goal.x,goal.y)
@@ -37,19 +49,18 @@
     // position must not flip the chosen side of a U-turn each frame.
     const old=f.yawSpeed||0, incline=f.pitchSpeed||0
     if(Math.abs(turn)>2.78&&Math.abs(old)>.45&&old*turn<0)turn-=Math.sign(turn)*2*Math.PI
-    const limit=reefTurnLimit(f,1,rate,length,water)
+    const limit=reefTurnLimit(f,dt,rate,length)
     const response=!f.d?7.6*f.response:f.id==='02'?13:f.id==='18'?12:9
     const active=goal.lengthSq()>1e-7
-    const tx=active?clamp(turn*response,limit):0,ty=active?clamp((target-pitch)*response,Math.min(rate,.48+2.2*limit)):0
+    const tx=active?clamp(turn*response,limit):0,ty=active?clamp((target-pitch)*response,Math.min(rate,.32+2.45*f.worldSpeed)):0
     // Even in moving water, a fish almost stationary against its home
     // should ease its nose down by sculling rather than snapping upright.
     const weight=Math.min(1,Math.min(rate,.24+3.24*f.worldSpeed)/Math.max(.0001,Math.hypot(tx,ty)))
     const dx=tx*weight-old,dy=ty*weight-incline
     const acceleration=f.id==='02'?49:f.id==='18'?47:rate>5?37:24
     const gain=Math.min(1-Math.exp(-dt*response*2.5),dt*acceleration/Math.max(.0001,Math.hypot(dx,dy)))
-    f.yawSpeed=old+dx*gain
-    if(f.turnTravel<(f.id==='10'?.096:.066))f.yawSpeed=0
-    f.pitchSpeed=incline+dy*gain
+    f.yawSpeed=clamp(old+dx*gain,limit)
+    f.pitchSpeed=clamp(incline+dy*gain,.24+2.35*f.worldSpeed)
     f.yaw=yaw+f.yawSpeed*dt
     // Limit the request, but allow a little inertial overshoot. A second
     // hard clamp at the requested pitch would stop the head in one tick.
@@ -70,7 +81,29 @@
   window.reefTurnArc=function(f,aim,facing,length){
     if(facing.lengthSq()<1e-10)return
     const weight=Math.max(0,1-aim.distanceTo(f.p)/(.55*length))
-    if(weight)aim.addScaledVector(arcTarget.copy(facing).normalize().sub(f.d),-.24*length*weight)
+    if(!weight){f.trimming=false;return}
+    arcTarget.copy(facing).normalize()
+    const yaw=Math.atan2(f.d.y,f.d.x)
+    const diff=Math.atan2(arcTarget.y,arcTarget.x)-yaw
+    const angle=Math.atan2(Math.sin(diff),Math.cos(diff))
+    // Finish alignment with a lateral fin stroke, then coast back to
+    // the requested contact point. A fixed offset alone has a second
+    // equilibrium where a fish stops a few mm short of its food.
+    const error=Math.abs(angle)
+    const contact=f.site||f.spot||f.socket||f.mode==='forage'||f.mode==='approach'
+    if(contact&&error>(f.id==='09'?.034:.021)){
+      if(weight>.67||f.trimming&&weight>.14){
+        f.trimming=true
+        const stroke=length*Math.min(.16,.49*error)*Math.sign(angle)
+        const forward=length*Math.min(.15,error*error*.15)
+        aim.x=f.p.x+Math.cos(yaw)*forward-Math.sin(yaw)*stroke
+        aim.y=f.p.y+Math.sin(yaw)*forward+Math.cos(yaw)*stroke
+        return
+      }
+    }
+    f.trimming=false
+    if(!contact)
+      aim.addScaledVector(arcTarget.sub(f.d),-.24*length*weight)
   }
   const starts = [
     [.036,-.306,.283,.981,-.17],[-.130,-.157,.333,.86,-.3],
@@ -107,6 +140,25 @@
     const food = Array.from({length:340},()=>new V(1.2*random()-.6,1.45*random()-.45,.085+.485*random()))
     food.push(new V(.22,-.278,.301),new V(.395,-.296,.282),new V(.31,-.154,.344),new V(.08,-.148,.317))
     const claimed=[]
+    // Find a separate patch beside a branching head for each puller.
+    // Search around the flanks below the crown. Keep the whole body
+    // outside the collision envelope and away from reserved neighbours.
+    function chooseShelter(f){
+      let best=Infinity,choice
+      for(const [x,y,z,a,b,c] of obstacles.slice(0,11)){
+        if(Math.hypot(f.refuge.x-x,f.refuge.y-y)>.83)continue
+        for(let j=0;j<24;j++)for(const h of [.08,.43,.69]){
+          const u=j*Math.PI/12,k=Math.sqrt(1-h*h)
+          const spot=new V(x+(a+f.radius+.01)*k*Math.cos(u),y+(b+f.radius+.01)*k*Math.sin(u),z+(c+f.radius+.01)*h)
+          if(spot.z<.055||fish.some(o=>o.shelterSpot&&spot.distanceTo(o.shelterSpot)<f.radius+o.radius+.027))continue
+          const cost=spot.distanceTo(f.refuge)+h*.068
+          if(cost>=best)continue
+          if(obstacles.some(([x,y,z,a,b,c])=>Math.hypot((spot.x-x)/(a+f.radius),(spot.y-y)/(b+f.radius),(spot.z-z)/(c+f.radius))<1))continue
+          best=cost;choice=spot
+        }
+      }
+      return choice||f.refuge.clone().add(new V(0,0,-.14))
+    }
     const school = {fish, food, step, current, flowX:-.082, appetite:1, catches:0, disturbance:new V(2,2,2)}
     const offset=new V(), lead=new V(), normal=new V(), direction=new V(), drift=new V()
     // Shared Eulerian velocity field for both swimmers and suspended food.
@@ -117,7 +169,7 @@
     // Tangent-plane distance to an ellipsoid bounds clearance conservatively
     // along its surface normal. Use it both for lookahead and for final contact.
     function avoid(p,f,project) {
-      const margin = f.radius+(project?0:.035)
+      const margin = f.radius+(project?0:.035-.028*f.shelter)
       for (const rock of obstacles) {
         const x=p.x-rock[0], y=p.y-rock[1], z=p.z-rock[2]
         const a=rock[3], b=rock[4], c=rock[5]
@@ -144,7 +196,15 @@
         f.interest.set((random()-.5)*.17,(random()-.5)*.115,(random()-.5)*.076)
       }
       f.attention.lerp(f.interest,dt*3.7)
-      d.add(f.attention)
+      const rest=f.shelter=reefRhythm(school,'03',f.id*2.39)
+      d.addScaledVector(f.attention,1-.93*rest)
+      // Return to the individual refuge and shelter lower beside the branches.
+      if(rest){
+        f.shelterSpot??=chooseShelter(f)
+        d.lerp(offset.subVectors(f.shelterSpot,p).multiplyScalar(2.6).clampLength(0,.21),rest)
+        const lee=1-sat((p.distanceTo(f.shelterSpot)-.035)/.14)
+        f.water.multiplyScalar(1-.77*lee*rest)
+      }
       offset.subVectors(p,school.disturbance)
       f.notice=Math.max(0,f.alert-.76*dt,sat((.25-offset.length())/.13))
       let nearest=.30, neighbour=null
@@ -168,7 +228,7 @@
       }
       f.cooldown=Math.max(0,f.cooldown-dt)
       f.pursuit=0
-      if (school.appetite>0 && !f.cooldown && f.notice<.1) {
+      if (rest<.54 && school.appetite>0 && !f.cooldown && f.notice<.1) {
         let choice=null, score=.101
         for (const particle of food) {
           const d2=offset.subVectors(particle,f.mouth).lengthSq()
@@ -218,7 +278,7 @@
     function feed(f,dt) {
       f.mouth.copy(f.position).addScaledVector(f.heading,.05*f.scale)
       f.bite=Math.max(0,f.bite-dt*7.5)
-      if(!(school.appetite>0) || f.cooldown>0 || f.alert>=.1) return
+      if(f.shelter>=.54 || !(school.appetite>0) || f.cooldown>0 || f.alert>=.1) return
       let target=null, nearest=(.0065*f.scale)**2
       for(const particle of food) {
         const d2=offset.subVectors(particle,f.mouth).lengthSq()

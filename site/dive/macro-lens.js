@@ -126,6 +126,9 @@ window.macroLens=function(renderer){
   }
   function draw(scene,camera,macro,level,diver){
     const sizeOfSubject=macro.active?0:(diver?.lensSpan||diver?.subjectSize||0)
+    const night=draw.night
+    if(night?.active){release();return night.render(renderer,scene,camera,level)}
+    night?.disposeTarget()
     if(level===0){
       release();renderer.render(scene,camera);return
     }

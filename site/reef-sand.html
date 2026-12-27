@@ -20,9 +20,10 @@
 <header>
 <div class="identity">
 <svg viewBox="0 0 44 44" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.65"><circle cx="22" cy="22" r="20.5"/><path d="M7 22q5-6 10-1t10 0 10 0M10 28q4-4 8-1t9 0 7-1M16 15a6 6 0 0 1 12 0"/></svg>
-<div><div class="region">Great Barrier Reef · 44 observations</div><h1>Into the Current</h1></div>
+<div><div class="region">Great Barrier Reef · 45 observations</div><h1>Into the Current</h1></div>
 </div>
 <div class="actions">
+<button id="nightToggle" class="glass" title="Night dive and observation tools" aria-controls="nightKit" aria-expanded="false" aria-label="Night dive"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20.8 14A9 9 0 0 1 10 3a9 9 0 1 0 10.8 11Z"/><path d="M17 3v6m-3-3h6"/></svg><span>Night dive</span></button>
 <button id="explore" class="glass" title="Find reef life"><i data-icon="lens"></i><span>Explore</span></button>
 <a class="glass" href="reef-guide.html" title="Film and field guide"><i data-icon="guide"></i><span>Field guide</span></a>
 <button class="glass" id="sound" aria-label="Reef soundtrack" aria-pressed="false" title="Play reef soundtrack"><i data-icon="muted"></i></button>
@@ -82,7 +83,7 @@
 <button data-stop="33"><span>South rim</span>Spine waves</button>
 <button data-stop="06"><span>Coral garden</span>Living shelter</button>
 </div>
-<div class="gardenSearch"><label class="searchLabel" for="reefSearch">Search all 44 observations</label><a href="reef-guide.html">Field guide →</a></div>
+<div class="gardenSearch"><label class="searchLabel" for="reefSearch">Search all 45 observations</label><a href="reef-guide.html">Field guide →</a></div>
 <input type="search" id="reefSearch" placeholder="Name, habitat or food">
 <p id="noResults" role="status" hidden>Try a shorter name or another habitat.</p>
 <button id="sandView">Watch the sand <small>Look for feeding</small></button><button id="stationView">Watch the station <small>See both fish</small></button><label style="display:flex;align-items:center;gap:8px;margin:15px 0 8px;font-size:.95rem"><input type="checkbox" id="lookFirst" style="width:18px;height:18px;accent-color:#7ee2cb">Watch first with the Inspector closed</label><div id="encounters"></div>
@@ -94,7 +95,8 @@
 <dl>
 <dt>Explore</dt><dd>Find a resident by name. Drag to look around it and scroll to change distance. Select the name above the controls to read its field notes.</dd>
 <dt>A circuit of the garden</dt><dd>Explore has six stops around the reef. Start on the west terrace. Find a slug’s yellow ridges, compare the fish at the north ledge, then follow the sea star, cuttlefish and urchin back to the anemone garden.</dd>
-<dt>Night ledge</dt><dd>Choose Both fish, then Night. Watch the cave entrance and try Hide prey. One catch counts only when a prey marker reaches a mouth. Day, Dusk and Night are time jumps with observation lighting. The ledge fish and urchin respond to the new conditions. Other residents keep their daytime routines.</dd>
+<dt>Night dive</dt><dd>Open the moon menu. Choose a time or watch dusk and dawn unfold. A full transition takes 45 seconds at normal speed. Use the camera to record the same place twice. Look closely before reading field notes. The torch and low-light view are observation aids and leave animal behaviour unchanged.</dd>
+<dt>Night ledge</dt><dd>Choose Both fish, then Night. Watch the cave entrance and try Hide prey. One catch counts only when a prey marker reaches a mouth. Time jumps change the light over the whole garden. Watch with the torch or low-light camera if you lose sight of the rock.</dd>
 <dt>Rock surfaces</dt><dd>Movement is sped up. Move biofilm shifts a green patch on the star’s rock. Pass shadow tests the urchin’s response. Routes and timings illustrate ideas to test.</dd>
 <dt>Camouflage in the east channel</dt><dd>Choose Cuttlefish and follow it between sand and branching coral. Choose Skin, pause over coral and compare the outline with Flatten skin. Choose Above to see the route.</dd>
 <dt>Seagrass meadow</dt><dd>In Explore choose Shoal weed. Compare the leaf tips with their bases, then reverse the current. Try Meadow for a wider view.</dd>
@@ -121,9 +123,9 @@
 <button class="instructions" type="button" id="showHelp">Camera and trackpad controls</button>
 <label for="choose">Choose an animal to follow</label>
 <div class="selection"><select id="choose"></select><button class="solid" id="chooseGo">Follow</button></div>
-<label for="ledgeLight">Ledge study · time of day</label>
-<select id="ledgeLight"><option>Day</option><option>Dusk</option><option>Night</option></select>
-<p>Time jumps change the lighting across the reef. The behaviour comparison applies to the two ledge fish and the urchin.</p>
+<label for="ledgeLight">Reef · time of day</label>
+<select id="ledgeLight"><option>Day</option><option>Dusk</option><option>Night</option><option>Dawn</option></select>
+<p>The passage, ledge and coral garden respond to time jumps. Use the moon menu for camera lights and field visits.</p>
 <label for="current">Water current</label>
 <select id="current"><option value="-.082">Flow left</option><option value="0">Gentle eddies</option><option value=".10">Flow right</option></select>
 <p>Change the current and watch which fish turns first.</p>
@@ -204,6 +206,12 @@
 <script defer src="dive/ledge-habitat.js"></script>
 <script defer src="dive/ledge-life.js"></script>
 <script defer src="dive/ledge-view.js"></script>
+<script defer src="dive/flashlightfish.js"></script>
+<script defer src="dive/night-life.js"></script>
+<script defer src="dive/night-optics.js"></script>
+<script defer src="dive/night-kit.js"></script>
+<script defer src="dive/night-notes.js"></script>
+<script defer src="dive/night-dive.js"></script>
 <script defer src="dive/dive.js"></script>
 </body>
 </html>

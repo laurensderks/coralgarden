@@ -147,14 +147,14 @@
       const partner=fish[0]===f ? fish[1] : fish[0]
       const crowded=f.alarm>0 || f.close
       const arrived=f.spot && f.p.distanceToSquared(point(f.spot))<.002*.002
-      if(!openPerch(f,f.spot) || seconds>f.until || (crowded && arrived && f.age>1.5)){
+      if(!openPerch(f,f.spot) || (seconds>f.until&&(f.shelter<.54||f.until===-1)) || (crowded && arrived && f.age>1.5)){
         let best=Infinity, chosen=null
         const partnerGoal=partner.spot ? point(partner.spot) : partner.p
         for(const s of sites) {
           if(s===f.spot || !open(s)) continue
           const p=point(s), dist=f.p.distanceTo(p)
           if(dist<.009 || p.distanceTo(partnerGoal)<.021) continue
-          const score=dist+random()*.02+(crowded ? p.z-f.p.z-offset.subVectors(p,f.p).dot(avoid) : 0)
+          const score=dist+random()*.02+f.shelter*2*(p.z-f.p.z)+(crowded ? p.z-f.p.z-offset.subVectors(p,f.p).dot(avoid) : 0)
           if(score<best && openPerch(f,s) && reachable(f,s)){best=score; chosen=s}
         }
         if(chosen){
@@ -190,7 +190,7 @@
     }
     function guard(f){
       const danger=f.alarm>0 || f.p.distanceTo(f.home)>.168
-      const canHunt=!danger && school.appetite>0 && seconds>f.rest
+      const canHunt=f.shelter<.34&&!danger && school.appetite>0 && seconds>f.rest
       if(!canHunt || (f.spot && (f.spot.distanceTo(f.home)>.153 || seconds>f.until ||
           !school.food?.includes(f.spot) || !availablePlankton(f,f.spot)))){
         if(f.spot) f.rest=seconds+.8
@@ -223,6 +223,15 @@
           f.mode='hunt'
           return
         }
+      }
+      if(f.shelter>.34&&!danger){
+        f.mode='host'
+        const side=f.scale<1?1:-1
+        desired.copy(f.home).add(tmp.set(side*(.042+.005*Math.sin(seconds*1.3)),.008*Math.cos(seconds*.97+side),.007+.004*Math.sin(seconds*2.03)))
+        gaze.copy(f.d).setZ(.025)
+        if(desired.distanceTo(f.p)>.063)gaze.subVectors(desired,f.p)
+        f.state='Fanning close to the anemone'
+        return
       }
       const mode=danger || f.mode==='hunt' || f.p.distanceTo(f.home)>(f.mode==='return' ? .059 : .09) ? 'return' : 'scull'
       if(mode!==f.mode || seconds>f.until){
@@ -272,8 +281,13 @@
         if(cost>=best) continue
         // Aim from the free side of this particular patch, testing room to lower the head.
         const yaw=Math.atan2(p.y-f.p.y,p.x-f.p.x)
-        for(let j=0;j<5;j++){
-          const a=yaw+(j ? random()*6.28 : 0)
+        // Test a near-forward peck first when a patch lies under the
+        // body. A fish can dip and back up without reversing its nose.
+        const now=Math.atan2(f.d.y,f.d.x)
+        const turn=Math.atan2(Math.sin(yaw-now),Math.cos(yaw-now))
+        const lead=now+turn*clamp((dist-.051)/.204,0,1)
+        for(let j=0;j<6;j++){
+          const a=j===0?lead:j===1?yaw:yaw+random()*6.28
           tmp.set(Math.cos(a),Math.sin(a),-(grazer ? .66 : .93)-random()*.49).normalize()
           next.copy(p).sub(snout(f,tmp,aim))
           if(!terrain(f,next,.0005,false)) continue
@@ -287,13 +301,23 @@
           f.bearing.copy(tmp)
           // A larger grazer needs extra room and time for a second,
           // shallower approach before abandoning an otherwise open patch.
-          f.until=seconds+dist/f.t.swim+(grazer?5.2:3.2)
+          f.until=seconds+dist/f.t.swim+(grazer?6.1:4.6)
           break
         }
       }
     }
     function feed(f){
       const grazer=f.id==='10', danger=f.alarm>0
+      if(f.shelter>.46&&seconds>=f.pickedUntil){
+        f.spot=null
+        f.mode='cover'
+        desired.copy(f.home).add(grazer?tmp.set(-.144,.085,.047):tmp.set(.081,.032,.039))
+        const away=desired.distanceTo(f.p)>.051
+        gaze.copy(f.d).setZ(.01)
+        if(away)gaze.subVectors(desired,f.p)
+        f.state=away?'Leaving the feeding patch':grazer?'Resting beside the limestone':'Sheltering beside the coral'
+        return
+      }
       if(f.spot && (!edible(f.spot,f.id) || !patches(f.id).includes(f.spot) ||
           danger || !(school.appetite>0) || seconds>f.until)){
         f.spot=null
@@ -378,13 +402,13 @@
       if(f.id!=='02')reefTurnArc(f,desired,gaze,k.length*f.scale)
       reefSwimTurn(f,dt,gaze,f.mode==='hunt'?5.4:k.turn,k.length*f.scale,-.99,.89,water)
       offset.subVectors(desired,f.p)
-      const cap=k.swim*(f.alarm>0?1.35:1)
+      const cap=k.swim*(f.alarm>0?1.35:1-.43*f.shelter)
       const rate=f.id==='02'?16:f.id==='07'?11:5.3
       offset.multiplyScalar(rate).clampLength(0,cap)
       if(f.mode==='feed' || f.mode==='search'){
-        // Brake before pivoting. Pectoral sculling still allows small alignment corrections.
+        // Brake on the approach. Pectoral sculling still allows small alignment corrections.
         const alignment=f.d.dot(tmp.copy(offset).normalize())
-        offset.multiplyScalar(clamp(.3+.82*alignment,.21,1))
+        offset.multiplyScalar(clamp(.3+.82*alignment,f.trimming?.64:.24,1))
       }
       f.velocity.lerp(offset,1-Math.exp(-dt*rate*2.8))
       // Slow a sideways hop without redirecting its swept, branch-tested path.
@@ -406,6 +430,9 @@
       if(!(dt>0)) return
       seconds+=dt
       for(const f of fish){
+        const last=f.shelter||0
+        f.shelter=reefRhythm(school,f.id,13*f.scale)
+        if(f.id==='02'&&last<.54&&f.shelter>=.54)f.until=-1
         sense(f,dt)
         behaviours[f.t.act](f)
         integrate(f,dt)

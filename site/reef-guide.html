@@ -17,8 +17,8 @@ h2{font-size:2.1rem}h3{font-size:1.65rem}
 a{color:var(--mint);text-underline-offset:4px}
 .btn{display:inline-flex;align-items:center;text-decoration:none;background:var(--mint);color:var(--ink);padding:10px 19px;border-radius:30px;font-weight:650;font-size:.96rem}
 .hero{display:grid;align-items:center;grid-template-columns:4fr 5fr;gap:6%;padding:44px 0 36px}
-.hero img,video{width:100%;border-radius:16px;background:#082a34;display:block}
-.hero img{aspect-ratio:1.72;object-fit:cover}
+video{width:100%;border-radius:16px;background:#082a34;display:block}
+.hero video{height:auto;max-width:none;margin:0}
 .hero p{font-size:1.09rem;margin:20px 0}
 p{margin:12px 0;color:var(--pale)}
 em{color:#a8c8d1;margin-top:4px}
@@ -48,7 +48,7 @@ video{max-width:660px;margin:18px 0}
 @media(max-width:850px){
  .hero{grid-template-columns:1fr;gap:22px;padding:30px 0}header b{font-size:1.1rem}
  .filters,input{width:100%}select{flex:1}.btn{font-size:.85rem;padding:10px 13px}
- .hero img{aspect-ratio:1.55}#trail{margin-bottom:24px}
+ #trail{margin-bottom:24px}
 }
 </style>
 </head>
@@ -58,9 +58,9 @@ video{max-width:660px;margin:18px 0}
 <section class="hero">
 <div><small>Great Barrier Reef · Field guide</small>
 <h1>Who comes out after dark?</h1>
-<p>Find two big-eyed fish under the same ledge. Choose <strong>Both fish</strong>, then <strong>Night</strong>. Which one stays closer to the bottom? Hide the prey and try again.</p>
-<a class="btn" href="reef-dive.html?watch=34">Visit the night ledge →</a></div>
-<a href="reef-dive.html?watch=34"><img width="800" style="height:auto" alt="Crimson soldierfish sheltering in the modelled cave" src="dive/portraits/34.jpg"></a>
+<p>Keep the lights off for a moment. What moves with a fish, and what stays behind in the water? Open the moon menu to change the light or return to the same place at dawn.</p>
+<a class="btn" href="reef-dive.html?night=1">Begin a night dive →</a></div>
+<video id="lanternFilm" width="1280" height="720" muted playsinline controls loop preload="metadata" poster="dive/portraits/60.jpg" src="dive/portraits/60.mp4" aria-label="Twofin flashlightfish in the simulated reef under a white torch"></video>
 </section>
 <nav id="trail" aria-label="Garden trail">
 <small>Six stops around the garden</small>
@@ -75,7 +75,7 @@ video{max-width:660px;margin:18px 0}
 </nav>
 <div class="tools"><h2>Choose an observation</h2><div class="filters">
 <select id="filter" aria-label="Choose a group">
-<option value="">All reef life</option><option value="new">Five new residents</option><option value="fish">Fish</option><option value="coral">Corals</option><option value="green">Seaweeds &amp; seagrass</option><option value="other">Other animals</option>
+<option value="">All reef life</option><option value="new">After dark</option><option value="fish">Fish</option><option value="coral">Corals</option><option value="green">Seaweeds &amp; seagrass</option><option value="other">Other animals</option>
 </select>
 <input type="search" id="search" placeholder="Name, habitat or food" aria-label="Search the field guide">
 </div></div>
@@ -84,9 +84,15 @@ video{max-width:660px;margin:18px 0}
 <noscript>Enable JavaScript for the searchable field notes.</noscript>
 <footer>
 <h2>From observation to explanation</h2>
-<p>This model brings selected reef habitats together. The day and night comparison applies to the ledge fish and urchin. Movements of the slug, sea star and urchin are sped up. Positions, routes and encounter rates are illustrative. The green patch represents biofilm and the bright specks represent prey.</p>
+<p>This model brings selected reef habitats together. Changing the time alters light across the garden. Look for movement at the ledge, in the north passage and beside the branching coral. Choose Watch dusk or Watch dawn to follow a gradual change at one station. Each sequence takes 45 seconds at normal speed. Open Compare after dark on an animal’s card to check the evidence. Movements of the slug, sea star and urchin are sped up. Positions, routes and encounter rates are illustrative. The green patch represents biofilm and the pale feeding markers represent prey. Some blue sparks come from simulated plankton. Light intensity, pigment colour and spawning dates illustrate possible conditions.</p>
+<details><summary>Compare two nights</summary>
+<p>Open the moon menu, choose a station and select Visit. Take a photo before changing one condition. Try another phase of the Moon or another camera light. Keep the viewpoint fixed. Open the notebook to compare observations and download your evidence.</p>
+<p>In the north passage, inspect an individual and count blinks for ten seconds. Repeat after adding prey and again after removing it. Which differences might be due to the way the fish turned?</p>
+<p>The cell lens shows an example of a luminous dinoflagellate. Look for a similar flash in a moving animal’s wake. Compare a dense patch with water containing no luminous plankton.</p>
+<p>Choose the branching garden and compare November visits with the same white torch before and after full moon. Give the colonies half a minute. The hydrophone offers a sound simulation. Field dates and animal sounds vary from place to place.</p>
+<p><a href="https://isbc-2018.sciencesconf.org/183091.html">Heron Island observations</a> · <a href="https://www.uts.edu.au/news/2024/08/coral-fluorescence-and-reef-survival">Fluorescent pigments</a> · <a href="https://www.gbrmpa.gov.au/learn/coral-spawning-101">Spawning on the Reef</a></p></details>
 <details><summary>Try a 15-minute investigation</summary>
-<p><strong>3 min · Observe.</strong> Sketch the cave in daylight. Mark both fish and a fixed rock edge. Keep the same view and choose Night.</p>
+<p><strong>3 min · Observe.</strong> Sketch the cave in daylight. Mark both fish and a fixed rock edge. Keep the same view and choose Night. Use the low-light camera if the fish are hard to see.</p>
 <p><strong>4 min · Compare.</strong> Record one position for each fish every ten seconds. Repeat with prey hidden. Note any moment when the rock obscures a fish.</p>
 <p><strong>5 min · Explain.</strong> Draw arrows from food to consumer. Label a shelter link separately. Support each link with a field note and its source.</p>
 <p><strong>3 min · Predict.</strong> Which behaviour might a daytime survey miss? Suggest a second observation that could test your idea in the wild.</p>
@@ -100,11 +106,15 @@ video{max-width:660px;margin:18px 0}
 <script src="dive/records.js"></script>
 <script src="dive/reef-life.js"></script>
 <script src="dive/garden-records.js"></script>
+<script src="dive/night-notes.js"></script>
+<script src="dive/night-dive.js"></script>
 <script src="dive/lessons.js"></script>
 <script>
+const lanternFilm=document.getElementById('lanternFilm')
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches)lanternFilm.play().catch(()=>{})
 const cards=document.querySelector('#cards'),search=document.querySelector('#search'),filter=document.querySelector('#filter')
 const records=new Map(reefRecords.map(r=>[r.id,r]))
-const first=['31','32','33','34','35']
+const first=['60','34','35','33','48','01']
 const order=[...first,...Array.from(records.keys()).filter(id=>!first.includes(id)).sort()]
 function element(type,text,parent){const item=document.createElement(type);item.textContent=text;parent.append(item);return item}
 function category(group){
@@ -140,6 +150,7 @@ function show(){
      const a=element('a',source.title+' ↗',notes)
      a.href=source.url;a.target='_blank';a.rel='noopener noreferrer'
    }
+   addNightNote(box,id)
    const compare=element('details','',box)
    element('summary',d.label,compare)
    if(d.prompt)element('p',d.prompt,compare)

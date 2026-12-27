@@ -1,6 +1,8 @@
 # Into the Current · Coral Garden
 
-This repository contains the student edition of the Great Barrier Reef dive. It runs in a WebGL 2 browser. The 44 illustrated observations, two 3D study viewers and searchable field guide use the files inside `site`. The student copy omits the project brief, research boards, Blender scenes and Unreal projects. The thorny seahorse photo link goes to Fishes of Australia. The turtle uses the same model as the offline dive, served as a binary GLB.
+This repository contains the student edition of the Great Barrier Reef dive. It runs in a WebGL 2 browser. The 45 illustrated observations, two 3D study viewers and searchable field guide use the files inside `site`. The student copy omits the project brief, research boards, Blender scenes and Unreal projects. The thorny seahorse photo link goes to Fishes of Australia. The turtle uses the same model as the offline dive, served as a binary GLB.
+
+Use `?night=1` to enter the north passage with the lights off. The moon menu includes time, lamps, stations, special nights and a local photo notebook. Use `?watch=60` for a single twofin flashlightfish. Photos and notes are stored in the current browser profile and can be downloaded locally. The optional hydrophone produces simulated sound.
 
 ## Publish with GitHub Desktop and Render
 

@@ -119,20 +119,27 @@ window.createCuttlefish=function({THREE:T,garden,scene,camera,reef,school,ocean,
    })
    pending.set(tier,job);return job
  }
- let distance=0,phase=0,relief=0,fan=0
+ let distance=0,phase=0,relief=0,fan=0,rest=0
  const matrix=new T.Matrix4(),right=V(),back=V(),rise=V(),dir=V()
  const towards=(value,end,rate,dt)=>lerp(value,end,1-Math.exp(-rate*dt))
  function update(dt,time,current,quality,following,macro){
-   const speed=.248-.094*field(distance/length,'cover')
+   // Settle over an open patch. Maintain ventilation, skin response
+   // and a low fin ripple without steering into a coral head.
+   const shade=reefRhythm(school,40),local=distance/length
+   const bottom=field(local,'z'),clearance=field(local,'height')-bottom
+   const secure=field(local,'cover')<.15&&clearance<.197&&bottom<-.135
+   rest=towards(rest,shade*(secure||rest>.52?1:0),shade>.4?1.85:.86,dt)
+   const speed=(.248-.094*field(local,'cover'))*(1-rest)*(1-.34*shade)
    distance=(distance+dt*speed)%length
    const u=distance/length,cover=field(u,'cover'),height=field(u,'height')
    pigment.value=towards(pigment.value,cover,3.72,dt)
    relief=towards(relief,smoothstep(pigment.value,.12,.93),3.35,dt)
    fan=towards(fan,relief,3.28,dt)
    const p=track.getPointAt(u)
-   p.z=height+.007*Math.sin(time*1.87)-.012*relief
+   p.z=lerp(height+.007*Math.sin(time*1.87)-.012*relief,field(u,'z')+.079+.0018*Math.sin(time*1.87),rest)
    track.getTangentAt(u,dir)
    dir.z=(field(loop(u+.019),'height')-field(loop(u-.019),'height'))/(length*.038)*.57+.022*Math.sin(time*1.51)
+   dir.z*=1-.93*rest
    dir.normalize();f.heading.copy(dir)
    root.position.copy(p)
    back.copy(dir).negate();right.crossVectors(back,up).normalize();rise.crossVectors(right,back)
@@ -140,14 +147,14 @@ window.createCuttlefish=function({THREE:T,garden,scene,camera,reef,school,ocean,
    root.rotateX(.033*Math.sin(time*.99))
    f.position.copy(p).addScaledVector(dir,.046);f.position.z-=.003
    seconds.value=time
-   phase=(phase+dt*(.84+speed*1.49+Math.abs(school.flowX)*.5))%4
+   phase=(phase+dt*(.84-.62*rest+speed*1.49+Math.abs(school.flowX)*.5))%4
    const dist=camera.position.distanceTo(f.position)
    const wanted=following||dist<.72?(quality>0?2:1):dist<1.66?1:0
    if(!macro)request(wanted)
    const tier=levels[wanted]?wanted:levels[1]?1:levels[0]?0:2
    root.visible=!macro&&dist<5.2
    f.detail=['far','medium','full'][tier]
-   f.state=cover>.52?'Over branching coral':cover<.04?'Over sand':'Crossing the coral edge'
+   f.state=rest>.73?'Resting low over sand':cover>.52?'Over branching coral':cover<.04?'Over sand':'Crossing the coral edge'
    f.state+=' · '+(f.flat?'Skin held smooth':relief>.76?'Raised papillae':relief<.15?'Smooth skin':pigment.value>relief?'Papillae rising':'Papillae flattening')
    f.camouflage={cover,pigment:pigment.value,relief:f.flat?0:relief,fan,clearance:p.z-field(u,'z'),u,phase,flat:f.flat}
    levels.forEach(({mesh,controls},i)=>{

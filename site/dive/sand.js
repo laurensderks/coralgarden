@@ -44,7 +44,8 @@ window.sandBend=function(id,g,meta,previous){
       float reach=smoothstep(2.,8.,mod(float(gl_VertexID-${start}),10.));
       float pull=retreat*(1.-smoothstep(.015,.046,distance(position.xy,shade.xy)));
       transformed.xy+=reach*(1.-pull)*vec2(current*.006,.00039*sin(sea*1.6+position.x*290.));
-      transformed.z-=reach*.0024*pull;
+      transformed.z+=reach*(.0024*nightExtension-.0024*pull)*(1.-.68*pull);
+      transformed.xy+=reach*nightExtension*vec2(.00035*sin(sea*1.3+position.y*238.),.00022*cos(sea*1.7+position.x*274.));
     }`
  }
  if(id==='25'&&meta.parents){
@@ -183,6 +184,28 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
  const foxes=[swimmer('26',vec(-1.778,-.216,.071),vec(1,.14,0),.81),swimmer('26',vec(-1.549,-.214,.109),vec(1,.14,0),.71)]
  const tang=swimmer('27',vec(-1.325,-.244,.166),vec(1,.18,-.23))
  gobies.push(swimmer('28',vec(-1.79,-.365,-.16),vec(.81,.07,-.33)),swimmer('28',vec(-1.345,-.424,-.15),vec(-1,.11,-.28),.92))
+ // Low rubble roofs with a slit facing out over the sand. The bed
+ // remains continuous and the gobies remain selectable under the lip.
+ for(const [j,f] of gobies.entries()){
+   const side=j?1:-1
+   const mouth=bed(f.home.x+side*.071,f.home.y-.072)
+   const stone=reef.limestone
+   const rock=new T.Mesh(stone.ledge(.094,.076,.039,221+j,false,false),reef.rocks[0].material)
+   rock.rotation.z=side*.18
+   rock.position.copy(mouth);rock.position.z+=.072
+   rock.castShadow=true;rock.receiveShadow=true
+   rock.name='Rubble at the sand burrow'
+   scene.add(rock);reef.rocks.push(rock)
+   let shape=232+j*3
+   for(const [x,y,r] of [[.069,0,.043],[-.015,.056,.027],[.008,-.055,.028]]){
+     const foot=new T.Mesh(stone.ledge(r,r*.84,.051,shape++,false,false),rock.material)
+     foot.castShadow=foot.receiveShadow=true
+     foot.rotation.y=side*.19
+     foot.position.copy(mouth).add(vec(x*side,y,.011))
+     scene.add(foot);reef.rocks.push(foot)
+   }
+   f.burrow=mouth.add(vec(-side*.053,0,.016))
+ }
  const cuke=swimmer('29',bed(-1.69,-.693),vec(1,.16,0))
  // Start in open sand. The 37 cm trailing reach must clear the western
  // limestone shelf even while the ray first turns towards available prey.
@@ -255,7 +278,7 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
    if(f.id==='26')giveWay(f,foxes)
    if(f.id==='28')giveWay(f,gobies)
    const target=f.want, yaw=Math.atan2(f.d.y,f.d.x), pitch=Math.asin(clamp(f.d.z,-1,1))
-   if(f!==cuke)reefTurnArc(f,f.aim,target,f.length)
+   if(f!==cuke&&!(f.shelter>.52))reefTurnArc(f,f.aim,target,f.length)
    const diffYaw=Math.atan2(target.y,target.x)-yaw
    if(f===cuke){
      const limit=rate*dt
@@ -320,6 +343,22 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
    const group=goby?gobies:unicorn?[]:foxes
    const socket=unicorn?[.2,-.0368]:goby?[.065,-.00299]:[.095,-.00836]
    school.current(f.p,water)
+   f.shelter=reefRhythm(school,f.id,13*f.scale)
+   if(f.shelter>.52&&!f.sift){
+     release(f)
+     if(goby)f.aim.copy(f.burrow)
+     else if(unicorn)f.aim.set(-1.37,.025,.116)
+     else f.aim.set(f===foxes[0]?-1.814:-1.635,.015,.058)
+     const distance=f.aim.distanceTo(f.p)
+     if(goby)f.aim.z+=Math.min(.034,Math.max(0,distance-.032)*.52)
+     const settled=distance<f.length*.18
+     if(settled||distance<f.length*.52)f.want.copy(f.d).setZ(.003)
+     else f.want.subVectors(f.aim,f.p).setZ(clamp(f.aim.z-f.p.z,-.031,.026))
+     f.state=settled?(goby?'Sheltering at the burrow mouth':'Resting at the reef edge'):(goby?'Returning to the sand burrow':'Leaving the feeding ground')
+     steer(f,dt,unicorn?.155:goby?.076:.109,2.45)
+     alignSnout(f,socket)
+     return
+   }
    const nearDanger=f.p.distanceTo(school.disturbance)<.27
    if(f.site&&(!f.site.open||elapsed>f.deadline||nearDanger||unicorn&&f.site.p.distanceTo(blade.position)>.214)){
      f.rest=elapsed+1.16;release(f)
@@ -398,7 +437,7 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
    f.want.subVectors(f.site,f.p).setZ(0)
    f.aim.copy(f.site).setZ(f.p.z)
    f.state='Creeping towards feeding sediment'
-   steer(f,dt,.003,.26)
+   steer(f,dt,.003*(1-.31*reefRhythm(school,29)),.26)
    f.p.z=floor(f.p.x,f.p.y)-.001
    if(f.mouth.distanceTo(f.site)<.019&&f.rest<elapsed){
      f.bite=1;stats.collections++;f.rest=elapsed+2.6
@@ -411,6 +450,7 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
  let tailLag=0, settleUntil=0, cruiseUntil=0, roamYaw=0, yawRate=0, climb=0
  let rayActor
  function forage(dt){
+   const active=reefRhythm(school,30)
    const f=ray, yaw=Math.atan2(f.d.y,f.d.x)
    if(!rayActor)rayActor=scene.children.find(m=>m.userData.reefId==='30')
    if(f.site&&(!f.site.open||f.site.limit>state.depth||elapsed>f.deadline))release(f)
@@ -431,7 +471,7 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
        f.lead=(x*x+y*y<.65*Math.abs(cross)?-1:1)*Math.sign(cross)
      }
    }
-   let heading=yaw, speed=.134, altitude=.071
+   let heading=yaw, speed=.134+.023*active, altitude=.071
    const feeding=elapsed<settleUntil
    if(feeding){
      f.state='Foraging on the sand'
@@ -441,7 +481,7 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
      const range=Math.hypot(dx,dy)
      heading=Math.atan2(dy,dx)
      const error=Math.max(0,range-.07356)
-     speed=clamp(error*2.3,0,.174)
+     speed=clamp(error*2.3,0,.174+.024*active)
      altitude=.001+Math.min(.072,error*.47)
      if(range<.071){release(f);f.rest=elapsed+1.35;cruiseUntil=0}
      f.state='Searching the sand for buried prey'
@@ -492,7 +532,7 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
    if(f.site&&f.mouth.distanceTo(f.site.p)<.0055){
      grains(f.site.p,62,.116);stats.dives++;f.last=f.site;f.site.ready=elapsed+13+rand()*4
      settleUntil=elapsed+.91+rand()*.45
-     f.rest=settleUntil+3.0+rand()*1.8;f.bite=1;release(f);cruiseUntil=0
+     f.rest=settleUntil+3.0-1.92*active+rand()*1.8;f.bite=1;release(f);cruiseUntil=0
    }
  }
  function step(dt,t){

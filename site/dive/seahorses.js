@@ -9,7 +9,7 @@ attribute vec3 pigment;
 attribute vec2 C,D,E,F;
 varying vec3 vNormalW,vRest,vColor,vWorld;
 varying vec2 uvWeb;
-uniform float typ,clockTime,Uncurl,Swim,Lean,FrameSeconds,breathing,spur;
+uniform float watchfulness,typ,clockTime,Uncurl,Swim,Lean,FrameSeconds,breathing,spur;
 uniform vec3 response;
 float hsClamp(float x){return clamp(x,0.,1.);}
 mat2 rotation(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
@@ -56,8 +56,8 @@ vec3 flow=response;
 float f=flow.x,lag=flow.y,load=flow.z;
 float pump=3.24*t+.13*sin(1.8*t)+.09*f;
 float cheek=breathing*(.5+.5*cos(pump-1.41));
-float nearlook=atan(5.8*sin(1.74*t+.92*sin(2.05*t)-.45));
-float farlook=atan(5.1*sin(1.32*t+.65*cos(1.83*t)+1.72));
+float nearlook=watchfulness*atan(5.8*sin(1.74*t+.92*sin(2.05*t)-.45));
+float farlook=watchfulness*atan(5.1*sin(1.32*t+.65*cos(1.83*t)+1.72));
 vec3 q=p;
 if(typ==1.||typ==3.||typ==11.){
     // UVs store the actual morph deltas for each corresponding vertex.
@@ -260,7 +260,7 @@ window.createSeahorses=function({THREE:T,scene,camera,reef,school,ocean,notify})
     root.name=tiny?'Pygmy seahorse and sea fan':'Thorny seahorse and sponge colony'
     root.userData.reefId=id
     root.position.copy(origin);root.scale.setScalar(.001);scene.add(root)
-    const controls={clockTime:U(0),current:U(0),surge:U(.38),particle:U(0),cue:U(-1),
+    const controls={watchfulness:U(1),clockTime:U(0),current:U(0),surge:U(.38),particle:U(0),cue:U(-1),
       breathing:U(.98),quality:U(0),keyDir:U(V(-.64,-.62,.81).normalize()),focusDist:U(.04),
       Uncurl:U(0),Swim:U(0),Lean:U(0),FrameSeconds:U(1/60),response:U(V())}
     const f={id,position,heading,length,scale:1,root,update,getFocus,state:tiny?'Holding on to the sea fan':'Gripping the sponge'}
@@ -365,7 +365,7 @@ window.createSeahorses=function({THREE:T,scene,camera,reef,school,ocean,notify})
       rest+=dt
       if(!phase){
         loadBudget+=dt*(.16+flow*flow)
-        if(rest>13&&loadBudget>11&&Math.abs(flow)>.54)f.changePerch()
+        if(f.shelter<.45&&rest>13&&loadBudget>11&&Math.abs(flow)>.54)f.changePerch()
       }
       if(phase===1){
         goal=select()
@@ -411,6 +411,8 @@ window.createSeahorses=function({THREE:T,scene,camera,reef,school,ocean,notify})
     function update(dt,time,current,level,following,macro){
       const c=controls
       if(dt>0){
+        f.shelter=reefRhythm(school,id)
+        c.watchfulness.value=1-.78*f.shelter
         current(position,water)
         c.clockTime.value+=dt
         c.FrameSeconds.value=follow(c.FrameSeconds.value,dt,3.8,dt)
@@ -420,6 +422,8 @@ window.createSeahorses=function({THREE:T,scene,camera,reef,school,ocean,notify})
         r.x=clamp(c.current.value+c.surge.value*(.78*Math.sin(1.08*t-.56)+.25*Math.sin(2.01*t+.81)+.095*Math.sin(3.99*t)),-1,1)
         r.y=follow(r.y,r.x,4.7,dt);r.z=follow(r.z,r.y,3.8,dt)
         if(!tiny)change(dt,r.x)
+        if(!phase&&f.shelter>.68)f.state=tiny?'Holding still on the sea fan':'Resting with the tail wrapped'
+        else if(tiny)f.state='Holding on to the sea fan'
         position.copy(getFocus())
       }
       const dist=camera.position.distanceTo(position)

@@ -158,9 +158,22 @@ window.makeFusiliers=function(T,reef,school,garden,seed){
     const d=offset.subVectors(f.position,point).length()
     if(d<radius+.19)f.desired.addScaledVector(offset,(radius+.19-d)*3.2/Math.max(.001,d))
   }
+  // Select the nearest margin when the school comes in. Retain it
+  // until morning so the resting school cannot orbit a moving target.
+  const margins=[V(-1.64,.17,.31),V(-.21,.54,.34),V(1.38,.06,.33),V(3.62,.08,.31)]
+  let margin=null
+  function roost(){
+    if(!margin){
+      margin=margins.reduce((best,v)=>v.distanceToSquared(centre)<best.distanceToSquared(centre)?v:best)
+      for(const f of fish){
+        f.bed=margin.clone().add(V(f.along*.91,f.lane*.85,f.height+.024*Math.sin(f.phase)))
+      }
+    }
+  }
   function sense(f){
     const p=f.position,d=f.desired,h=f.heading
     school.current(p,f.water)
+    const rest=f.shelter=reefRhythm(school,59,f.phase)
     const delay=.16-.22*f.along+.05*Math.sin(f.phase)
     const linger=feeding?smoothstep(feeding-delay,0,.62)*smoothstep(duration-feeding+delay,.24,.92):0
     f.linger=linger
@@ -170,6 +183,7 @@ window.makeFusiliers=function(T,reef,school,garden,seed){
     d.addScaledVector(f.water,-.74)
     // Small fin-driven corrections preserve spacing while the fish hover.
     d.lerp(offset.copy(h).multiplyScalar(.065).addScaledVector(f.water,-.72),.69*linger)
+    if(rest)d.lerp(offset.subVectors(f.bed,p).multiplyScalar(1.67).clampLength(0,.34).sub(f.water),rest)
     const forward=lead.copy(h).multiplyScalar(.13).add(p)
     avoid.set(0,0,0)
     let nearby=0
@@ -183,11 +197,11 @@ window.makeFusiliers=function(T,reef,school,garden,seed){
       avoid.addScaledVector(o.heading,weight)
       nearby+=weight
     }
-    if(nearby)d.lerp(avoid.multiplyScalar((.42-.34*linger)/nearby),.23+.10*alarm)
+    if(nearby)d.lerp(avoid.multiplyScalar((.42-.34*linger)/nearby),(.23+.10*alarm)*(1-rest))
     // Pursue particles in front of the head. Abort the feeding run when
     // the shark comes close or a crown divides the school.
     let prey=null,range=.27
-    if(f.cooldown<=0&&alarm<.42&&f.fork<.42&&school.appetite>0){
+    if(rest<.35&&f.cooldown<=0&&alarm<.42&&f.fork<.42&&school.appetite>0){
       for(const particle of food){
         if(particle.life<=0)continue
         const dist=offset.subVectors(particle.p,p).length()
@@ -219,7 +233,9 @@ window.makeFusiliers=function(T,reef,school,garden,seed){
     const h=f.heading,p=f.position,d=f.desired
     const urgency=Math.max(alarm,Math.abs(f.turn),f.prey?.life>0?.7:0)
     f.steering.lerp(d,1-Math.exp(-dt*(10+11*urgency)*f.response))
-    reefSwimTurn(f,dt,f.steering,2.75+1.45*alarm,f.length,-.82,.82,f.water)
+    const settle=f.shelter*(1-smoothstep(f.bed?.distanceTo(p)||0,.045,.31))
+    const aim=settle>.84?offset.copy(h).setZ(.008):f.steering
+    reefSwimTurn(f,dt,aim,2.75+1.45*alarm,f.length,-.82,.82,f.water)
     // Cruise strokes trail off between efforts, except during evasive turns.
     const kick=.5+.5*Math.sin(clock*4.1*f.response+f.phase+.55*Math.sin(clock*1.8))
     f.drive=.36+.64*Math.max(urgency,smoothstep(kick,.04,.54))
@@ -227,6 +243,10 @@ window.makeFusiliers=function(T,reef,school,garden,seed){
     const target=clamp(f.steering.dot(h)+.066*(f.drive-.8),.17-.155*f.linger,.61+alarm*.14)
     f.speed+=(target-f.speed)*(1-Math.exp(-dt*6))
     f.velocity.copy(h).multiplyScalar(f.speed)
+    if(settle){
+      f.velocity.lerp(f.steering,settle)
+      f.drive*=1-.82*settle
+    }
     p.addScaledVector(f.velocity,dt).addScaledVector(f.water,dt)
     f.beat+=dt*((.97+f.speed/f.length*.68+Math.abs(f.turn)*.78)*(.65+.35*f.drive))*Math.PI*2
     f.bank+=(clamp(-f.yawSpeed*.126,-.39,.39)-f.bank)*(1-Math.exp(-dt*6))
@@ -236,7 +256,7 @@ window.makeFusiliers=function(T,reef,school,garden,seed){
       f.prey.life=0
       f.bite=1;f.cooldown=.26;f.catches++;catches++
     }
-    f.state=alarm>.45?'Closing ranks near the shark':f.fork>.46?'Passing around coral':
+    f.state=settle>.79?'Holding close to the reef':f.shelter>.44?'Returning to the reef':alarm>.45?'Closing ranks near the shark':f.fork>.46?'Passing around coral':
       f.bite>0?'Taking plankton':f.prey?'Tracking plankton':f.linger>.35?'Hovering to feed':f.water.dot(h)<-.04?'Swimming into the current':'Cruising in midwater'
   }
   function contacts(){
@@ -264,6 +284,16 @@ window.makeFusiliers=function(T,reef,school,garden,seed){
   }
   function step(dt){
     clock+=dt
+    const rest=reefRhythm(school,59)
+    if(school.dark>.085)roost()
+    if(margin&&school.dark<.085){
+      let best=Infinity
+      path.forEach((v,i)=>{
+        const d=v.distanceToSquared(centre)
+        if(d<best){best=d;travel=i/n*length}
+      })
+      margin=null
+    }
     sample(travel,front)
     sample(travel+.1,axis).sub(front).normalize()
     school.current(front,flow)
@@ -287,10 +317,11 @@ window.makeFusiliers=function(T,reef,school,garden,seed){
     sample(travel+.32,outgoing).sub(front).normalize()
     const curve=smoothstep(1+incoming.dot(outgoing),.025,.23)
     bend+=(curve-bend)*(1-Math.exp(-dt*3.5))
-    const speed=.39+.035*Math.sin(clock*.76)+.10*alarm+.62*axis.dot(flow)
-    feedingStop(dt,threat)
+    const speed=(.39+.035*Math.sin(clock*.76)+.10*alarm+.62*axis.dot(flow))*(1-rest)
+    if(rest>.35)feeding=hold=0
+    else feedingStop(dt,threat)
     travel=(travel+speed*(1-hold)*dt)%length
-    if(!feeding&&clock>=nextBloom){bloom();nextBloom=clock+8+3*random()}
+    if(rest<.35&&!feeding&&clock>=nextBloom){bloom();nextBloom=clock+8+3*random()}
     for(const particle of food)if(particle.life>0){
       particle.p.addScaledVector(school.current(particle.p,flow),dt)
       particle.life-=dt

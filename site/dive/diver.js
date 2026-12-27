@@ -19,11 +19,12 @@ window.createDiver=function(camera,school,obstacles,notify){
   const keys=new Set()
   let perch=null,opening=-1.14,tiltUp=.79
   let fixed=null,near=.117,far=.71
+  let mounted=false
   let yaw=initialYaw,pitch=initialPitch,orbit=0,elevation=.18,range=.235,zoom=0,manual=false,sideTravel=0
   const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
   camera.up.copy(up)
   position.copy(start)
-  const ctrl={keys,focusDistance:0,subjectSize:0,mode:'swim',index:-1,reduced:false,home,swim,drift,follow,detail,observe,look,dolly,scroll,stopScroll,step,
+  const ctrl={keys,focusDistance:0,subjectSize:0,mode:'swim',index:-1,reduced:false,home,place,swim,drift,follow,detail,observe,look,dolly,scroll,stopScroll,step,
     get schoolView(){return special&&part==='school'},
     get tablePatch(){return !!fixed?.macro&&range<.068},
     get observationMesh(){return fixed?.mesh},
@@ -39,6 +40,7 @@ window.createDiver=function(camera,school,obstacles,notify){
     notify(garden?'Back at the coral garden':school.sand?'Back over the sand':school.station?'Back at the cleaning station':'Back at the coral garden')
   }
   function swim(){
+    mounted=false
     route.reset()
     if(fixed?.mesh?.userData.pocket)fixed.mesh.userData.pocket.visible=true
     if(special){
@@ -51,6 +53,13 @@ window.createDiver=function(camera,school,obstacles,notify){
     lensLag.set(0,0,0);riseSpeed=0
     velocity.set(0,0,0)
     stopScroll()
+  }
+  function place(p,target){
+    swim();keys.clear()
+    position.copy(p);mounted=true
+    direction.subVectors(target,p).normalize()
+    yaw=Math.atan2(direction.x,direction.y);pitch=Math.asin(direction.z)
+    aimCamera()
   }
   function drift(){swim();ctrl.mode='drift'}
   function follow(index,overview=false){
@@ -560,7 +569,8 @@ window.createDiver=function(camera,school,obstacles,notify){
       destination.copy(position).addScaledVector(velocity,dt).addScaledVector(direction,travel)
       destination.x+=sideStep*Math.cos(yaw)
       destination.y-=sideStep*Math.sin(yaw)
-      slide(destination)
+      if(mounted&&move.lengthSq()+travel*travel+sideStep*sideStep>1e-11)mounted=false
+      if(!mounted)slide(destination)
     }
     aimCamera()
   }

@@ -179,6 +179,10 @@ function initialise(){
  const renderView=macroLens(renderer)
  const skin=makeLivingSkin(scene,branches,cups,macro)
  const warm=makeMacroLight(renderer,branches,cups,reef,skin)
+ const night=life&&window.makeNightDive?.({T,scene,reef,school,garden,life,polyps,seed,branches,cups,skin,diver,camera,canvas,macro,shark:additions.find(f=>f.id==='48'),
+   resetInput,hideCard,leaveMacro,labels,setLight,see,release,notify,startMacro,
+   resume(){if(paused)$('pause').click()}})
+ if(night)renderView.night=night.optic
  const keys=diver.keys
  let pickedPart,branchPoint,contactRaised
  function startMacro(point,polypView=false){
@@ -214,6 +218,7 @@ function initialise(){
    ray.setFromCamera(pointer,camera)
    const candidates=clickable.concat(skin.group.children).filter(m=>m.visible)
    ledgeView?.pick(candidates)
+   night?.pick(candidates)
    for(const animal of additions)animal.root.traverseVisible(m=>{
      if(!m.isMesh||m.userData.skipInspect)return
      m.userData.fishIndex=animal.root.userData.fishIndex
@@ -274,7 +279,9 @@ function initialise(){
    if(selectedId==='50'&&index!==diver.index)$('track').textContent='Follow the turtle'
    const studyText=document.createElement('p')
    studyText.className='watchFor'
-   studyText.textContent='Watch for · '+s.lookFor
+   const nightPrompt=life&&life.mode.time!=='Day'&&window.reefNightNotes?.[selectedId]?.question
+   if(nightPrompt)$('details').querySelector('.question').textContent=nightPrompt
+   studyText.textContent=nightPrompt?'Repeat the observation at another time from the same spot.':'Watch for · '+s.lookFor
    $('details').append(studyText)
    if(record.zone){
      const place=document.createElement('small')
@@ -286,6 +293,7 @@ function initialise(){
      reveal.innerHTML='<summary>'+s.discovery.label+'</summary><p>'+s.discovery.answer+'</p><p>'+s.discovery.followUp+'</p>'
      $('details').append(reveal)
    }
+   window.addNightNote?.($('details'),selectedId)
    if(garden.sand&&s.compare){
      const compare=document.createElement('button')
      compare.className='compareReef'
@@ -340,7 +348,7 @@ function initialise(){
      $('choose').value=diver.index
    }
    if(fixed){
-     $('who').textContent=observing==='sand'?'Feeding on sand':observing==='station'?'Cleaning station':records.get(observing).commonName
+     $('who').textContent=observing==='60'?'Twofin flashlightfish · '+(diver.observationMesh.userData.individual+1):observing==='sand'?'Feeding on sand':observing==='station'?'Cleaning station':records.get(observing).commonName
      $('tip').hidden=true
    }
    $('tip').textContent=diver.mode==='drift'?'Drifting with the water · Choose Swim to stop':$('showPad').checked?'Drag to look · Tap a fish or coral to inspect':'Drag to look · Two-finger scroll or WASD to swim · Click to inspect'
@@ -390,7 +398,7 @@ function initialise(){
    labels();canvas.focus()
  }
  function observingPick(){
-   return diver.mode==='observe'&&observing===selectedId&&(selectedId!=='01'||diver.observationMesh===pickedPart)
+   return diver.mode==='observe'&&observing===selectedId&&(!['01','60'].includes(selectedId)||diver.observationMesh===pickedPart)
  }
  $('track').onclick=()=>{
    if(selected>=0)return selected===diver.index&&!diver.schoolView?release():follow(selected)
@@ -414,7 +422,7 @@ function initialise(){
    hideCard();diver.drift();labels()
    if(paused)notify('Resume reef life to drift with the current')
  }
- $('home').onclick=()=>{leaveMacro();hideCard();if(life)setLight('Day');diver.home();labels()}
+ $('home').onclick=()=>{leaveMacro();hideCard();if(life){setLight('Day');if(paused)ledge.dark.value=0}night?.home();diver.home();labels()}
  // The short ambience runs in a continuous audio buffer so repeating it
  // never waits for a media element to seek. Stream the longer alternatives.
  async function loadAmbience(){
@@ -545,10 +553,11 @@ function initialise(){
      else if(garden.beds?.choices.has(id)&&(id==='57'||new URLSearchParams(location.search).get('bed')===id)){
        pickedPart=garden.beds.choices.get(id);see(id,pickedPart)
      }
+     else if(id==='60'){setLight('Night');night.resume();see(id)}
      else if(id==='01')startMacro()
      else see(id)
      if($('lookFirst').checked){
-       $('question').textContent=window.reefObservations?.[id]?.observe||o.inspector.question
+       $('question').textContent=(life&&life.mode.time!=='Day'&&window.reefNightNotes?.[id]?.question)||window.reefObservations?.[id]?.observe||o.inspector.question
        $('questionBox').hidden=false
        $('notesNow').onclick=()=>inspect(i,innerWidth/2,id)
        $('dismissQuestion').onclick=()=>{$('questionBox').hidden=true}
@@ -564,10 +573,11 @@ function initialise(){
    const cauliflower=bed==null&&!macro.active&&diver.mode==='observe'&&observing==='12'
    const meadowView=observing==='58'&&diver.mode==='observe'&&!macro.active
    const clam=observing==='08'&&diver.mode==='observe'&&!macro.active
+   const atLantern=diver.mode==='observe'&&!macro.active&&observing==='60'
    const atRock=diver.mode==='observe'&&!macro.active&&ledge?.states[observing]
    const id=atRock||table||cauliflower||meadowView||clam?observing:diver.index>=0&&!macro.active?fishId(diver.index):null
    const host=$('animalTools')
-   host.hidden=!atRock&&bed==null&&!table&&!cauliflower&&!clam&&+id<40
+   host.hidden=!atLantern&&!atRock&&bed==null&&!table&&!cauliflower&&!clam&&+id<40
    $('findAnimals').hidden=macro.active||diver.mode==='follow'||diver.mode==='observe'
    if(host.hidden)return
    const animal=garden.allFish[diver.index]
@@ -577,6 +587,13 @@ function initialise(){
      btn.textContent=text;btn.onclick=()=>{run();canvas.focus()}
      host.append(btn)
      return btn
+   }
+   if(atLantern){
+     action('Wider view',()=>night.place('ledge'))
+     action('Next fish',()=>night.next(diver.observationMesh))
+     action('Time 10 s',()=>night.timeTrial(diver.observationMesh))
+     action(night.state.prey?'Remove prey':'Add prey',()=>{night.prey(!night.state.prey);showAnimalTools()})
+     return
    }
    if(clam){
      const animal=garden.sites['08'].userData
@@ -607,7 +624,7 @@ function initialise(){
        const wide=diver.observationMesh?.userData.size>atRock.target.userData.size
        action(wide?'Close view':'Wider view',()=>see(id,wide?atRock.target:{userData:{...atRock.target.userData,size:id==='31'?.326:.57}}))
      }
-     for(const light of ['Day','Dusk','Night']){
+     for(const light of ['Day','Dusk','Night','Dawn']){
        const b=action(light,()=>live(()=>setLight(light)))
        b.dataset.light=light;b.setAttribute('aria-pressed',String(life.mode.time===light))
      }
@@ -715,13 +732,14 @@ function initialise(){
  }
  function setLight(value){
    life.mode.time=value
+   night?.change(value)
    $('ledgeLight').value=value
    for(const b of document.querySelectorAll('[data-light]'))b.setAttribute('aria-pressed',String(b.dataset.light===value))
-   $('lightLabel').hidden=value==='Day'
+   $('lightLabel').hidden=!!night||value==='Day'
    $('lightLabel').textContent=value+' · Observation light'
  }
  if(life){
-   $('ledgeLight').onchange=()=>setLight($('ledgeLight').value)
+   $('ledgeLight').onchange=()=>{setLight($('ledgeLight').value);night?.resume()}
    for(const b of document.querySelectorAll('[data-stop]'))b.onclick=()=>openObservation(b.dataset.stop)
    $('reefSearch').oninput=()=>{
      const query=$('reefSearch').value.toLowerCase().trim()
@@ -784,6 +802,7 @@ function initialise(){
  $('reduce').onchange()
  const motionKeys=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','KeyE','KeyQ','KeyI','KeyJ','KeyK','KeyL','ShiftLeft','ShiftRight']
  addEventListener('keydown',event=>{
+   if(event.target.closest('textarea,select,input,#nightKit,dialog')||document.querySelector('dialog[open]'))return
    if($('world').inert||panel.open||event.metaKey||event.ctrlKey||event.altKey)return
    if(event.code==='KeyJ'&&!macro.active&&garden.allFish[diver.index]?.id==='50'){
      event.preventDefault()
@@ -948,12 +967,13 @@ function initialise(){
    measure(now,elapsed)
    let simulated=0
    if(!paused&&!panel.open){
-     accumulator+=dt
+     accumulator+=dt*(night?.rate()||1)
      while(accumulator>=1/60){
        school.step(1/60)
        garden.step(1/60,time)
        fusiliers?.step(1/60)
        life?.step(1/60)
+       night?.step(1/60)
        time+=1/60
        simulated+=1/60
        accumulator-=1/60
@@ -1055,7 +1075,9 @@ function initialise(){
    ocean.update(simulated,time,camera,level)
    meadow?.update(camera,level,time,macro.active)
    shoal?.update(camera,level,macro.active,diver.schoolView?-1:diver.index)
+   night?.prepare(camera,level,macro.active)
    renderView(scene,camera,macro,level,diver)
+   night?.afterRender()
    if(!frames++){
      $('waiting').hidden=true
      window.reefArrival?.finish()
@@ -1075,7 +1097,7 @@ function initialise(){
        return {id:f.id,state:f.state,camouflage:f.camouflage,host:f.host,contactError:f.contactError,position:f.position.toArray(),screen:[innerWidth*(1+p.x)*.5,innerHeight*(1-p.y)*.5],meshes,index:f.root.userData.fishIndex,detail:f.detail,perch:f.perch,release:f.release,air:f.air,surfaceZ:f.surfaceZ,nostrilClearance:f.nostrilClearance,breaths:f.breaths}
      })
      const clam=garden.sites['08'].userData
-     return {clam:{embedded:clam.pocket.visible,withdrawal:clam.response.value},ledge:life?.snapshot(),subjects,meadow:meadow?.stats,bedDetail:garden.beds?.detailed,beds:garden.beds?.patches.map(b=>[b.type,b.count,b.triangles]),bed:diver.observationMesh?.userData.bed,fine:swimmers.concat(garden.meshes).filter(o=>o.userData.inspectionDetail&&o.geometry?.userData.master).map(o=>[o.userData.reefId,o.userData.fishIndex,o.geometry.userData.master]),frames,time,level,sand:garden.sand?.stats,assets,seed,visits:garden.station.visits,contacts:garden.station.attendant?.catches,life:garden.fish.map(f=>[f.id,f.state,f.catches,f.p.toArray()]),observing,selectedId,macro:macro.active,joined:skin.count,zoom:camera.zoom,cups:cups.stats,tips:branches.mesh.visible,polyps:polyps.mesh.visible,position:camera.position.toArray(),yaw:camera.rotation.z,
+     return {night:night?.stats(),clam:{embedded:clam.pocket.visible,withdrawal:clam.response.value},ledge:life?.snapshot(),subjects,meadow:meadow?.stats,bedDetail:garden.beds?.detailed,beds:garden.beds?.patches.map(b=>[b.type,b.count,b.triangles]),bed:diver.observationMesh?.userData.bed,fine:swimmers.concat(garden.meshes).filter(o=>o.userData.inspectionDetail&&o.geometry?.userData.master).map(o=>[o.userData.reefId,o.userData.fishIndex,o.geometry.userData.master]),frames,time,level,sand:garden.sand?.stats,assets,seed,visits:garden.station.visits,contacts:garden.station.attendant?.catches,life:garden.fish.map(f=>[f.id,f.state,f.catches,f.p.toArray()]),observing,selectedId,macro:macro.active,joined:skin.count,zoom:camera.zoom,cups:cups.stats,tips:branches.mesh.visible,polyps:polyps.mesh.visible,position:camera.position.toArray(),yaw:camera.rotation.z,
        mode:diver.mode,index:diver.index,selected,paused,draws:renderer.info.render.calls,performanceLog,resolution:[canvas.width,canvas.height],focusDistance:diver.focusDistance,
        fusiliers:fusiliers&&{...fusiliers.stats(),overview:diver.schoolView,drawn:shoal.meshes.map(m=>m.count),fish:fusiliers.fish.map(f=>{
          const p=f.position.clone().project(camera)
@@ -1086,6 +1108,7 @@ function initialise(){
  }
  resize()
  labels()
+ night?.begin()
  renderView.prepare?.(scene,camera)
  draw(performance.now())
  if(initialWatch&&/^\d\d$/.test(initialWatch)){

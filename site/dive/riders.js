@@ -1,6 +1,6 @@
 /* Whitetip and sharksucker share the dive clock and the original turtle.
    The crossing times describe a teaching sequence, not a wild activity budget. */
-window.createRiders=function({THREE:T,scene,garden,prepareSubject,notify}){
+window.createRiders=function({THREE:T,scene,garden,school,reef,prepareSubject,notify}){
  const V=(...p)=>new T.Vector3(...p),up=V(0,0,1),M=()=>new T.Matrix4(),Q=()=>new T.Quaternion()
  const {clamp,smoothstep}=T.MathUtils
  const turn=2*Math.PI,normal=V(0,1,0)
@@ -75,22 +75,51 @@ window.createRiders=function({THREE:T,scene,garden,prepareSubject,notify}){
    return Q().setFromRotationMatrix(M().makeBasis(a,b.clone().cross(a),b))
  }
  const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
- let travel=.18
+ // The sandy stretch just west of the seagrass is wide enough for
+ // the whole animal. Slow before the bed, then lift off along the tangent.
+ let berth=0,best=Infinity
+ const mark=V(-.61,-2.74,.445)
+ for(let i=0;i<480;i++){
+   const d=loop.getPointAt(i/480).distanceToSquared(mark)
+   if(d<best){best=d;berth=i*length/480}
+ }
+ let travel=.18,tailJoint=null,layover=0,depth=0,strokeClock=0,leaving=false
+ shark.wake=V()
  shark.update=(dt,time,current,level,following,macro)=>{
    if(!shark.loaded)return
    shark.root.visible=!macro
-   travel+=.427*dt
+   const hunt=reefRhythm(school,48)
+   const left=(berth-travel%length+length)%length
+   if(layover>0){
+     layover=Math.max(0,layover-dt*(1+6*hunt))
+     if(hunt>.54||!layover){layover=0;leaving=true}
+   }
+   if(leaving&&left<length-1.2&&left>1.4)leaving=false
+   const approach=!leaving&&left<1.1&&hunt<.4
+   const down=layover>0?1:approach?(1-smoothstep(left,0,1.1))*(1-smoothstep(hunt,.12,.4)):0
+   depth+=(down-depth)*(1-Math.exp(-dt*(down>depth?3:1.6)))
+   const speed=(.427+.114*hunt)*(1-.8*depth)
+   if(!layover){
+     if(approach&&left<=speed*dt){travel+=left;layover=46}
+     else travel+=speed*dt
+   }
+   strokeClock+=dt*(1-.91*depth)
    const s=travel,dir=tangent(s)
    shark.root.position.copy(loop.getPointAt(u(s)))
+   const p=shark.root.position
+   p.z+=(garden.sand.floor(p.x,p.y)+.157-p.z)*depth
    shark.root.quaternion.copy(upright(dir))
    shark.heading.copy(dir)
    shark.position.copy(shark.root.position).addScaledVector(dir,-.137)
-   shark.state='Patrolling the garden edge'
-   shark.pose(time,(bone)=>{
+   shark.state=layover?'Resting on the sand':depth>.28?(leaving?'Lifting off the sand':'Descending to the sand'):hunt>.53?'Searching the garden edge after sunset':'Patrolling the garden edge'
+   shark.pose(strokeClock,(bone,bind)=>{
+     if(depth)bone.quaternion.slerp(bind,depth*.91)
      if(!bone.name.startsWith('Axial'))return
      const i=Number(bone.name.slice(5))
      if(i>0&&i<lags.length)bone.rotateZ(clamp(wrap(angle(s-lags[i])-angle(s-lags[i-1])),-.15,.15)*.84)
    })
+   tailJoint??=shark.bones.find(a=>a.b.name==='Axial14')?.b
+   if(tailJoint)shark.wake.setFromMatrixPosition(tailJoint.matrixWorld)
    if(!flank)flank=probe(shark.body,-.157,.074,.033,false)
  }
  let host=0,leg=null,wait=6,freeHeading=V(),prev=V(),started=false
@@ -114,7 +143,7 @@ window.createRiders=function({THREE:T,scene,garden,prepareSubject,notify}){
    const pads=[flank(),shell?.()]
    if(!started){started=true;prev.copy(pads[0].p)}
    if(!leg&&shell&&dt){
-     wait-=dt
+     wait-=dt*(1-reefRhythm(school,56))
      if((host&&turtle.position.z>1.06)||wait<=0&&(host||turtle.position.z<1.18)){
        const src=pads[host],dst=pads[1-host]
        const dist=src.p.distanceTo(dst.p)

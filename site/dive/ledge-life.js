@@ -53,8 +53,9 @@ window.ledgeLife=function(T,habitat,school,shark,seed){
    const s=star
    const dx=film.value.x-geometry[32][0]-s.x,dy=film.value.y-geometry[32][1]-s.y
    const a=Math.atan2(dy,dx),dist=Math.hypot(dx,dy)
-   const moving=dist>.017&&Math.cos(.71*clock+phase)>-.7&&footing(s,a,.126,.055)
-   const d=Math.min(dist,.0026*dt)
+   const search=reefRhythm(school,32)
+   const moving=dist>.017&&Math.cos(.71*clock+phase)>-.48-.42*search&&footing(s,a,.126,.055)
+   const d=Math.min(dist,.0026*dt*(.91+.32*search))
    if(moving){
      s.x+=d*Math.cos(a);s.y+=d*Math.sin(a);stepPhase+=d*745
    }
@@ -104,17 +105,26 @@ window.ledgeLife=function(T,habitat,school,shark,seed){
    const test=mode.shadow>0?1-smoothstep(Math.abs(mode.shadow-1.35),.47,1.35):0
    const target=Math.max(test,overhead*(1-dark.value))
    alert+=(target-alert)*(1-Math.exp(-dt*(target>alert?8:1.72)))
-   const eating=mode.night&&alert<.25&&Math.sin(clock*.83+phase)>-.63
-   if(eating)graze(s,dt)
+   const outing=reefRhythm(school,33)
+   const eating=outing>.04&&alert<.25&&Math.sin(clock*.83+phase)>1-1.75*outing
+   const returning=!outing&&Math.hypot(s.x+.082,s.y+.012)>.002&&alert<.25
+   if(eating)graze(s,dt*outing)
+   else if(returning){
+     grazing=null
+     const a=Math.atan2(-.012-s.y,-.082-s.x)
+     if(footing(s,a,.029,.027)&&habitat.fits(s.x+.005*Math.cos(a),s.y+.005*Math.sin(a))){
+       s.x+=dt*.0018*Math.cos(a);s.y+=dt*.0018*Math.sin(a)
+     }
+   }
    place(s,.026)
    shade.value.set(s.p.x+.18*(mode.shadow>0?1.35-mode.shadow:0),s.p.y,target)
    const strength=.089+alert*.89
    s.weights=[strength*Math.sin(clock*5.28),strength*Math.cos(clock*5.28)]
-   s.status=alert>.28?'Spines waving under a passing shadow':eating&&s.crowded?'Holding still between rocks':eating&&grazing?'Moving along the algal patch':'Spines making small adjustments'
+   s.status=alert>.28?'Spines waving under a passing shadow':returning?'Moving back towards the rock edge':eating&&s.crowded?'Holding still between rocks':eating&&grazing?'Moving along the algal patch':'Spines making small adjustments'
  }
  for(const [j,s] of pair.entries()){
    s.home=V(offset+(j?1.518:.979),j?2.57:2.49,lift+(j?-.028:.069))
-   s.p.copy(s.home);s.yaw=j?-2.84:-.31
+   s.p.copy(s.home);s.yaw=j?-1.78:-1.34
    s.target.userData.focus=s.focus
    s.mouth=V();s.food=V();s.timer=.75+j*1.2;s.catches=0;s.attempts=0;s.chew=0;s.swim=phase+j
    s.onHunt=false;s.available=false;s.blocked=false;s.checkIn=0
@@ -129,7 +139,8 @@ window.ledgeLife=function(T,habitat,school,shark,seed){
  function fish(s,j,dt){
    const t=clock+j*1.38
    s.chew=Math.max(0,s.chew-dt)
-   if(!mode.night||!mode.prey){
+   const hunting=reefRhythm(school,j?35:34)>.47
+   if(!hunting||!mode.prey){
      s.available=false;s.timer=.47+j*.32;s.blocked=false
    }else if(!s.available){
      s.timer-=dt
@@ -146,27 +157,50 @@ window.ledgeLife=function(T,habitat,school,shark,seed){
      }
      if(s.timer>8){s.available=false;s.timer=1.2;s.blocked=false}
    }
-   const chasing=s.available&&mode.night&&!s.blocked
+   const chasing=s.available&&hunting&&!s.blocked
    if(!s.onHunt&&chasing)s.attempts++
    s.onHunt=chasing
    const goal=s.goal
    // Short hunting runs with deliberate pauses for the bottom searcher.
    const stop=j&&chasing&&Math.sin(s.timer*6.1)<-.49
    if(chasing)goal.copy(s.food)
-   else if(mode.night&&mode.prey&&!s.blocked)goal.copy(s.gate)
+   else if(hunting&&mode.prey&&!s.blocked)goal.copy(s.gate)
    else goal.copy(s.home)
    if(!chasing){
      goal.x+=.011*Math.sin(1.57*t);goal.z+=.0045*Math.sin(t*1.9)
    }
    const d=s.direction.subVectors(goal,s.p),len=d.length()
-   const facing=j?-2.84:-.31
-   const desired=chasing||len>.055?Math.atan2(d.y,d.x):facing+.072*Math.sin(t*1.12)
-   const diff=Math.atan2(Math.sin(desired-s.yaw),Math.cos(desired-s.yaw))
-   s.yaw+=clamp(diff,-3.39*dt,3.39*dt)
-   const speed=stop?0:Math.min(chasing?(j?.247:.168):.136,Math.max(0,len-(chasing?.074:0))*5)*Math.max(.05,Math.cos(diff))
-   if(len>0)s.p.addScaledVector(d,speed*dt/len)
-   const pitch=clamp(Math.atan2(d.z,Math.max(len,.047)),-.28,.28)
-   s.root.rotation.set(0,-pitch,s.yaw,'ZYX')
+   // Short retreats use the pectoral fins. Stay facing out between
+   // strikes instead of reversing twice in a fraction of a body length.
+   const range=Math.hypot(d.x,d.y)
+   const outward=j?-1.78:-1.34
+   const cruise=len>.14&&!chasing
+   const aim=chasing||cruise?Math.atan2(d.y,d.x):outward
+   const diff=Math.atan2(Math.sin(aim-s.yaw),Math.cos(aim-s.yaw))
+   const limit=dt?reefTurnLimit(s,dt,3.02,j?.171:.161):0
+   s.rate=clamp(lerp(s.rate||0,clamp(6*diff,-3.02,3.02),1-Math.exp(-dt*12)),-limit,limit)
+   s.yaw+=dt*s.rate
+   const pitch=clamp(Math.atan2(d.z,Math.max(range,.042)),-.28,.28)
+   s.pitch=lerp(s.pitch||0,pitch,1-Math.exp(-dt*7))
+   s.root.rotation.set(0,-s.pitch,s.yaw,'ZYX')
+   if(chasing){
+     // Approach the actual lip contact, retaining room to steer on the
+     // way in. Back out a little if the prey passes the leading shoulder.
+     const reach=j?.0837:.0793
+     d.x-=reach*Math.cos(s.yaw)*Math.cos(s.pitch)
+     d.y-=reach*Math.sin(s.yaw)*Math.cos(s.pitch)
+     d.z-=reach*Math.sin(s.pitch)
+     if(Math.abs(diff)>.68)d.y+=.042
+   }
+   const speedGoal=stop?0:Math.min(chasing?(j?.247:.168):.136,d.length()*6)
+   const v=s.velocity??=V()
+   d.setLength(speedGoal)
+   if(!stop&&cruise&&Math.abs(diff)>.64){
+     d.x+=.07*Math.cos(s.yaw);d.y+=.07*Math.sin(s.yaw)
+   }
+   v.lerp(d,1-Math.exp(-dt*15))
+   const speed=v.length()
+   s.p.addScaledVector(v,dt)
    s.focus.copy(s.p)
    // Use the same offset and transform as the outer lip of the Blender mesh.
    s.mouth.set(j?.0837:.0793,0,j?-.002:.0005).applyQuaternion(s.root.quaternion).add(s.p)
@@ -177,15 +211,17 @@ window.ledgeLife=function(T,habitat,school,shark,seed){
    s.swim+=dt*(5.6+speed*51)
    const power=clamp(.14+speed*3.78+Math.abs(diff)*.18,0,1)
    s.weights=[power*Math.sin(s.swim),power*Math.cos(s.swim),(.53+.44*Math.sin(7.9*t))*(1-speed*2),s.chew>0||chasing&&gap<.03?.96:.21+.18*Math.sin(6*t)]
-   s.status=s.chew>0?'Prey reached the mouth':!mode.night||!mode.prey||s.blocked?len>.07?'Returning to cover':'Hovering beneath the overhang':stop?'Pausing over the bottom':chasing?j?'Searching just above the rock':'Following drifting prey':'Waiting near the entrance'
+   s.status=s.chew>0?'Prey reached the mouth':!hunting||!mode.prey||s.blocked?len>.07?'Returning to cover':'Hovering beneath the overhang':stop?'Pausing over the bottom':chasing?j?'Searching just above the rock':'Following drifting prey':'Waiting near the entrance'
  }
  function step(dt){
    clock+=dt
-   const target=({Day:0,Dusk:.57,Night:1})[mode.time]
+   const target=mode.gradient??({Day:0,Dusk:.57,Night:1,Dawn:.42})[mode.time]
    dark.value=lerp(dark.value,target,1-Math.exp(-2.15*dt))
+   school.dark=dark.value
+   mode.morning=lerp(mode.morning||0,+(mode.time==='Dawn'),1-Math.exp(-dt*1.24))
    // Hysteresis keeps both animals from repeatedly crossing the threshold.
    if(dark.value>.72)mode.night=true
-   if(dark.value<.47)mode.night=false
+   if(dark.value<.53||mode.time==='Dusk'&&dark.value<.65)mode.night=false
    crawl(dt);walk(dt);grazer(dt)
    pair.forEach((s,j)=>fish(s,j,dt))
  }

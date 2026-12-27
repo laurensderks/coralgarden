@@ -139,6 +139,7 @@ window.buildGarden=function(scene,reef,school,variant=0){
    const lip=({'02':-.012,'07':-.018,'09':-.161,'10':-.065,'14':-.0192,'18':0,'19':-.0487,'26':-.044,'27':-.092,'28':-.023})[id]||0
    m.userData.focus=g.boundingSphere.center.clone().multiplyScalar(mult).applyAxisAngle(new V(0,0,1),angle).add(p)
    m.userData.size=Math.max(...span)*mult
+   const nightExtension=m.userData.nightExtension={value:0}
    m.userData.response=fold
    m.userData.drift=drift
    m.userData.stem=p
@@ -229,14 +230,14 @@ window.buildGarden=function(scene,reef,school,variant=0){
      float foldArea=retreat*localArea*${id==='16'?'.57':'.14'};
      float h=sin(55.*position.y+11.*position.x+sea*1.4+4.*sin(sea*.4+position.x*12.));
      transformed.xy+=height*sway*(drift*.65+min(1.,length(drift)*14.)*vec2(.044*h,.029*cos(position.x*47.+sea*1.34)));
-     transformed.z-=height*sway*(foldArea*.48+.018*h);
+     transformed.z-=height*sway*(foldArea*.48+.018*h-.027*nightExtension*(1.-retreat));
    `
    if(id==='08')bend=window.clamMotion
    if(id==='04')bend=`
      float localShade=1.-smoothstep(.028,.115,length(position.xy-shade.xy));
      float flex=rootPart.w;
      vec3 sprig=position-rootPart.xyz;
-     transformed+=sprig*flex*(.18*localShade-.68*retreat);
+     transformed+=sprig*flex*(.18*localShade-.68*retreat+.34*nightExtension*(1.-retreat));
      transformed.xy+=flex*vec2(.0014*current+.00006*sin(sea*1.4+position.y*52.),.00009*cos(sea*1.7+position.x*80.));
    `
    if(id==='13')bend=`
@@ -258,8 +259,8 @@ window.buildGarden=function(scene,reef,school,variant=0){
    `
    mat.customProgramCacheKey=()=>id
    mat.onBeforeCompile=s=>{
-     Object.assign(s.uniforms,{drift,walk:m.userData.walk||{value:0},hostA,hostB,shade,sea:seconds,current:flow,pace:rate,flap:stroke,openJaw:bite,retreat:fold,len:{value:length},height:{value:high},low:{value:start.z}})
-     s.vertexShader=(fish?'attribute float film; varying float filmLight;\n':'attribute vec4 rootPart;\n')+'uniform vec3 hostA,hostB,shade; varying vec3 habitat,localP;uniform vec2 drift;uniform float walk,sea,current,pace,flap,openJaw,retreat,len,height,low;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+     Object.assign(s.uniforms,{nightExtension,drift,walk:m.userData.walk||{value:0},hostA,hostB,shade,sea:seconds,current:flow,pace:rate,flap:stroke,openJaw:bite,retreat:fold,len:{value:length},height:{value:high},low:{value:start.z}})
+     s.vertexShader=(fish?'attribute float film; varying float filmLight;\n':'attribute vec4 rootPart;\n')+'uniform vec3 hostA,hostB,shade; varying vec3 habitat,localP;uniform vec2 drift;uniform float nightExtension,walk,sea,current,pace,flap,openJaw,retreat,len,height,low;\n'+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       localP=position;
       float w=clamp((position.z-low)/height,0.,1.);
@@ -267,9 +268,18 @@ window.buildGarden=function(scene,reef,school,variant=0){
       ${bend}
       ${window.sandConform?.(id)||''}
       habitat=(modelMatrix*vec4(transformed,1.)).xyz;`)
-     s.fragmentShader=(fish?'varying float filmLight;\n':'')+'varying vec3 habitat,localP;uniform float sea,retreat;uniform vec3 shade;\n'+noise+'\n'+s.fragmentShader.replace('#include <color_fragment>',`
+     s.fragmentShader=(fish?'varying float filmLight;\n':'')+'varying vec3 habitat,localP;uniform float nightExtension,sea,retreat;uniform vec3 shade;\n'+noise+'\n'+s.fragmentShader.replace('#include <color_fragment>',`
        #include <color_fragment>
        diffuseColor.rgb=pow(diffuseColor.rgb,vec3(2.12));
+       ${id==='26'?`
+         // The mottled phase follows the skin, including when the lamp moves.
+         vec2 pelt=localP.xz*vec2(124.,163.);
+         float blotches=sin(.67*pelt.x+sin(pelt.y))+cos(1.16*pelt.y-.34*pelt.x)+.49*sin(1.56*pelt.x+.94*pelt.y);
+         float mask=smoothstep(-.7,.69,blotches+.26*fleck(floor(pelt*4.)));
+         float flank=smoothstep(.055,.49,diffuseColor.r);
+         vec3 duskSkin=mix(vec3(.057,.053,.036),vec3(.38,.365,.24),mask);
+         diffuseColor.rgb=mix(diffuseColor.rgb,duskSkin,.81*nightExtension*flank);
+       `:''}
        ${fish?'diffuseColor.a=clamp(.14+.86*filmLight,0.,1.);':''}
        vec2 uv=habitat.xy-vec2(1.65,-1.15)/3.1*habitat.z;
        float wave=sin(uv.x*24.+1.64*sea+2.4*cos(18.*uv.y-sea))+sin(uv.y*20.-.88*sea+cos(uv.x*21.+sea));
@@ -512,6 +522,7 @@ window.buildGarden=function(scene,reef,school,variant=0){
  function update(t,dt){
    seconds.value=t;flow.value+=(school.flowX-flow.value)*(1-Math.exp(-dt*4.2))
    for(const {m,fish:f,rate,stroke,bite,fold,id,hostA,hostB,shade} of live){
+     m.userData.nightExtension.value=f?.shelter??reefRhythm(school,id,m.position.x)
      if(f){
        m.position.copy(f.p);lateral.crossVectors(up,f.d).normalize();dorsal.crossVectors(f.d,lateral)
        m.quaternion.setFromRotationMatrix(basis.makeBasis(f.d,lateral,dorsal))
@@ -561,8 +572,9 @@ window.buildGarden=function(scene,reef,school,variant=0){
            dist=0
          }
        }
-       const target=id==='15'?T.MathUtils.clamp((.074-dist)/.042,0,1)
+       let target=id==='15'?T.MathUtils.clamp((.074-dist)/.042,0,1)
          :T.MathUtils.clamp((m.userData.size*.36+.11-dist)/.085,0,1)
+       if(id==='08')target=Math.max(target,.67*m.userData.nightExtension.value)
        if(id==='15'&&target>.4)m.userData.calmAfter=t+2.1+Math.abs(Math.sin(m.position.x*134.))*3.1
        if(id==='15'&&m.userData.calmAfter>t){
          fold.value+=(1-fold.value)*(1-Math.exp(-dt*29))

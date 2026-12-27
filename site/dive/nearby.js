@@ -293,7 +293,7 @@ window.attachHabitatStudy=function(garden,camera,renderer,pores,prepareSubject){
        float retract=max(stress,pass);
        vec2 bend=flowHere*(.0038+.00066*sin(phase));
        transformed.xy+=tip*tip*(1.-retract)*bend;
-       transformed.z-=tip*(.00046*retract+52.*dot(bend,bend));
+       transformed.z-=tip*(.00046*retract+52.*dot(bend,bend)-.00026*nightExtension*(1.-retract));
      }`
    if(id==='06')return common+`
      float tip=flex*flex;
@@ -312,7 +312,7 @@ window.attachHabitatStudy=function(garden,camera,renderer,pores,prepareSubject){
      transformed=mix(transformed,vec3(0.,0.,low+.027*height),smoothstep(.05,.99,retreat)*fan);`
    if(id==='16'||id==='17')return common+`
      transformed.xy+=len*flex*(.135*surge+.0036*ripple)*${id==='16'?'1.0':'.48'};
-     transformed.z-=height*flex*(.079*shadow+.126*retreat);`
+     transformed.z-=height*flex*(.079*shadow+.126*retreat-.027*nightExtension*(1.-retreat));`
    if(['05','20','24','25'].includes(id))return common+`
      vec2 shift=flex*flex*(.34*surge+.009*ripple)*${id==='20'||id==='24'?'1.0':'.48'};
      transformed.xy+=height*shift;
@@ -320,7 +320,7 @@ window.attachHabitatStudy=function(garden,camera,renderer,pores,prepareSubject){
    return common+`
      float softPart=1.-smoothstep(.985,.999,pigment.a);
      transformed.xy+=.001*softPart*(ripple+surge*7.);
-     transformed.z-=.0016*softPart*(shadow+retreat);`
+     transformed.z-=.0016*softPart*(shadow+retreat-nightExtension*(1.-retreat)*${id==='22'||id==='23'?'1.5':'.38'});`
  }
  // Both resolutions share a material, a rest frame and live current/animal inputs.
  const originals=new WeakMap()

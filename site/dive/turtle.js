@@ -21,6 +21,9 @@ window.createGreenTurtle=function({THREE:T,scene,camera,reef,school,renderer,not
  let animal,mixer,stroke,beak,tipIndex=0,effort=.53,lean=0,neck=0,bank=0,clock=0,inMacro=false
  let speed=.3,yaw=0,pitch=0,mode='seek',hunger=1,biteTime=0,bitten=false,nibbles=0
  let wander=0,vertical=0,turn=0,depart=0
+ // The unobstructed southern sand is beyond the last coral heads.
+ const bed=V(-.04,-1.65,0)
+ let settling=0
  let requestAir=false,breathHeld=0,diveRate=0
  const nares=[],noseSamples=[V(),V()],reflectionParts=[],reflectionFade={value:0}
  // Keep the optics, surface elevation and contact sensors in the same world
@@ -323,19 +326,26 @@ function glance(dt){
  function swim(dt,current){
    clock+=dt
    const p=root.position
+   const night=reefRhythm(school,50)
+   const returning=night>.52
+   if(returning&&(mode==='seek'||mode==='feed'&&biteTime>1.55))mode='cruise'
    current(p,water)
    // Time-compressed observation model. This reserve is for scheduling,
    // not a measurement of a wild turtle's oxygen use or dive duration.
-   f.air=Math.max(0,f.air-dt*(.006+.005*effort+.003*Math.abs(vertical)+.014*water.length()))
+   f.air=Math.max(0,f.air-dt*(.006-.0035*settling+.005*effort+.003*Math.abs(vertical)+.014*water.length()))
    if(mode!=='rise'&&mode!=='breath'&&mode!=='dive'&&(requestAir||f.air<.22)){
      requestAir=false;breathHeld=0;mode='rise'
    }
    const up=mode==='rise'||mode==='breath'
+   const comeHome=returning&&mode==='cruise'
+   const range=Math.hypot(bed.x-p.x,bed.y-p.y)
+   const inPlace=comeHome&&range<.34
+   settling=damp(settling,+inPlace,inPlace?.94:2.7,dt)
    const nearAir=up||mode==='dive'?ease(-.36,-.025,f.nostrilClearance):0
    const dx=patch.x-p.x,dy=patch.y-p.y,dist=Math.hypot(dx,dy)
    const bearing=Math.atan2(dy,dx),angle=delta(bearing-yaw)
    let food=mode==='seek'||mode==='feed'
-   if(mode==='cruise'){
+   if(mode==='cruise'&&!returning){
      hunger+=dt/36
      if(hunger>=1&&!wink.lid&&depart<=0&&dist>1.45&&Math.abs(angle)<.68){
        mode='seek';food=true
@@ -361,7 +371,8 @@ function glance(dt){
    // reef edge ahead, and favour open water and the prevailing flow.
    wander=damp(wander,(Math.random()-.5)*4,.6,dt)
    let steer=0
-   if(food)steer=angle
+   if(comeHome)steer=inPlace?0:delta(Math.atan2(bed.y-p.y,bed.x-p.x)-yaw)
+   else if(food)steer=angle
    else{
      const aheadX=p.x+1.28*Math.cos(yaw),aheadY=p.y+1.28*Math.sin(yaw)
      const edge=Math.max(Math.abs(aheadX)/2.48,Math.abs(aheadY-.35)/1.97)
@@ -375,13 +386,13 @@ function glance(dt){
    const drive=Math.exp(-(((beat-.34)/.16)**2)),glide=Math.exp(-(((beat-.804)/.09)**2))
    const demand=clamp(.22+water.length()*3.1+.15*Math.abs(steer),.18,.89)
    const cruise=.213+.161*demand+.134*drive
-   const v=up?.316-.254*nearAir:feeding?0:food?clamp((dist-.715)*.86,.035,.312):depart>2.25?.108:cruise
+   const v=up?.316-.254*nearAir:comeHome?(inPlace?0:cruise):feeding?0:food?clamp((dist-.715)*.86,.035,.312):depart>2.25?.108:cruise
    speed=damp(speed,v,food?4.5:2.3,dt)
    const turnMax=1.32*speed
    turn=clamp(damp(turn,steer*1.53,3,dt),-turnMax,turnMax)
    yaw+=turn*dt
    lean=damp(lean,clamp(turn*2.1,-1,1),3.9,dt)
-   const forwardSpeed=Math.max(0,speed+(food?0:.16*(Math.cos(yaw)*water.x+Math.sin(yaw)*water.y)))
+   const forwardSpeed=Math.max(0,speed+(food||comeHome?0:.16*(Math.cos(yaw)*water.x+Math.sin(yaw)*water.y)))
    p.x+=forwardSpeed*Math.cos(yaw)*dt
    p.y+=forwardSpeed*Math.sin(yaw)*dt
    // Look under the flipper sweep and climb over obstructing heads of coral.
@@ -393,7 +404,9 @@ function glance(dt){
      if(ex*ex+ey*ey<.9)floor=Math.max(floor,rock[2]+rock[5])
    }
    const height=food?patch.z+.205+.141*ease(.82,2.3,dist):.934+.075*Math.sin(.63*clock)
-   const z=Math.max(height,floor+.325-.10*close)
+   const cruiseZ=Math.max(height,floor+.325-.10*close)
+   const bedZ=reefSandHeight(p.x,p.y)+.211
+   const z=cruiseZ+(bedZ-cruiseZ)*settling
    const climb=up?clamp((.013-f.nostrilClearance)*4.5,-.115,.207):clamp(1.88*(z-p.z),-.18,.193)
    vertical=damp(vertical,climb,up?10:5.2,dt)
    p.z+=vertical*dt
@@ -412,13 +425,13 @@ function glance(dt){
    bank=damp(bank,-lean*.118*(1-nearAir),2.7,dt)
    const room=clamp((p.z-floor-.14)*1.43,.13,.95)
    const ceiling=clamp((f.surfaceZ-p.z-.23)*1.36,.12,.95)
-   effort=damp(effort,Math.min(.46+.40*demand-.39*close,room,ceiling),2.9,dt)
+   effort=damp(effort,(1-.89*settling)*Math.min(.46+.40*demand-.39*close,room,ceiling),2.9,dt)
    const rate=(.80+.54*demand)*(1-.51*glide)*(1-.54*close-.49*nearAir)
    // Restore the sampled pose before applying additive adjustments. Three
    // skips unchanged tracks on a held frame, so offsets must never compound.
    for(const item of rest)item.bone.quaternion.copy(item.q)
    stroke.setEffectiveWeight(effort)
-   mixer.update(dt*rate)
+   mixer.update(dt*rate*(1-.83*settling))
    for(const item of rest)item.q.copy(item.bone.quaternion)
    // Release the extended neck as the shell levels out after a breath.
    const extension=mode==='dive'?ease(-.055,.36,pitch):0
@@ -461,7 +474,7 @@ function glance(dt){
    f.heading.set(1,0,0).applyQuaternion(root.quaternion).normalize()
    f.position.copy(p).addScaledVector(f.heading,.078)
    f.state=mode==='rise'?'Surfacing for air':mode==='breath'?'Breathing at the surface':mode==='dive'?'Diving':
-     wink.lid?'Looking at the diver':feeding?'Grazing on algae':food?'Approaching algae':depart>1.8?'Leaving the ledge':'Cruising'
+     comeHome?(inPlace?(p.z<bedZ+.05?'Resting on the sand':'Settling towards the sand'):'Swimming to the resting area'):wink.lid?'Looking at the diver':feeding?'Grazing on algae':food?'Approaching algae':depart>1.8?'Leaving the ledge':'Cruising'
    return feeding&&!bitten&&bite>.64
  }
  function update(dt,time,current,level,following,macro){

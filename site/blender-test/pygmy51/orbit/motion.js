@@ -4,6 +4,8 @@ window.pygmyVertex = /* glsl */ `
 attribute vec3 pigment;
 attribute vec2 C, D, E, F;
 uniform float typ, clockTime, current, surge, particle, cue, breathing;
+uniform float watchfulness;
+float gazeGain(){return watchfulness>0.0?watchfulness:1.0;}
 varying vec3 vNormalW, vRest, vColor, vWorld;
 varying float vMask;
 
@@ -33,7 +35,7 @@ void main() {
         float flex = typ == 2.0 ? 0.75*flow + 4.6*tilt : 0.28*flow + 13.3*tilt;
         q += vec3(C, D.x) * flex;
     } else {
-        float scan = 0.012*atan(3.0*sin(2.0*t + 0.4 + sin(t))) + 0.45*tilt;
+        float scan = gazeGain()*0.012*atan(3.0*sin(2.0*t + 0.4 + sin(t))) + 0.45*tilt;
         float turn = mix(scan, clamp(-0.086*atan(cue, 1.1), -0.077, 0.077), particle);
         bool eye = typ == 4.0 || typ == 5.0;
         if (typ == 1.0) {
@@ -51,9 +53,9 @@ void main() {
             // Each eye rolls about its own centre before following the head.
             float side = typ == 4.0 ? -1.0 : 1.0;
             vec3 centre = vec3(-3.36139, 0.535685*side, 4.273869);
-            float yaw = 0.128*atan(7.0*sin((typ == 4.0 ? 2.0 : 3.0)*t
+            float yaw = gazeGain()*0.128*atan(7.0*sin((typ == 4.0 ? 2.0 : 3.0)*t
                         + side + 0.75*sin(t) + 0.38*sin(3.0*t + side)));
-            float pitch = 0.079*atan(4.0*cos((typ == 4.0 ? 3.0 : 2.0)*t
+            float pitch = gazeGain()*0.079*atan(4.0*cos((typ == 4.0 ? 3.0 : 2.0)*t
                           + side*0.5 + 0.71*sin(2.0*t)));
             float attention = particle*clamp(0.61 + side*cue*0.73, 0.0, 1.0);
             float toward = clamp(side*0.759 - atan(cue - centre.y, 1.1) - turn, -0.28, 0.28);

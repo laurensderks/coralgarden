@@ -146,9 +146,14 @@ window.buildStation=function({create,ledge,spots,reef,school,sites,models,homes,
   })
   let foot=middle
   function cling(dt,fish){
-    const swimmer=fish.find(f=>f.active && f.p.distanceTo(grip)<.251)
+    const patrol=reefRhythm(school,13)
+    const swimmer=fish.find(f=>f.active&&(!f.gap||!patrol) && f.p.distanceTo(grip)<.251)
     const cue=startled(grip,.17) ? school.disturbance : swimmer && swimmer.p
     let goal=middle
+    if(!cue&&patrol){
+      const site=Math.round(middle+patrol*middle*Math.sin(.7*seconds)*(.76+.24*Math.cos(seconds*.33)))
+      if(clearances[site]>=shellWidth)goal=site
+    }
     if(cue){
       let score=-Infinity
       for(const [i,spot] of feet.entries()){
@@ -284,7 +289,9 @@ window.buildStation=function({create,ledge,spots,reef,school,sites,models,homes,
   function humbug(f,dt){
     const risk=client.p.distanceTo(f.p)<f.fear || startled(f.p,f.fear) ||
       (seconds<shadowUntil&&f.p.distanceTo(perch)<f.fear)
+    f.shelter=reefRhythm(school,14,f.flock.x*55)
     if(risk) f.rest=seconds+f.recover
+    else if(f.shelter>.46)f.rest=Math.max(f.rest,seconds+.44)
     if(f.gap && (seconds>f.rest || f.gap.blocked || f.gap.owner!==f)){
       if(f.gap.owner===f) f.gap.owner=null
       f.gap=null
@@ -304,6 +311,7 @@ window.buildStation=function({create,ledge,spots,reef,school,sites,models,homes,
       aim.copy(f.gap.p)
       const closing=f.p.distanceTo(aim)>.023
       if(closing)facing.subVectors(aim,f.p)
+      else if(f.shelter>.46)facing.copy(f.d).setZ(.015)
       f.state=closing ? 'Darting towards a vacant coral gap' : 'Sheltering among coral branches'
     }else{
       if(!f.until || f.until<seconds){
@@ -401,6 +409,18 @@ window.buildStation=function({create,ledge,spots,reef,school,sites,models,homes,
   function wrasse(dt,available){
     const f=client
     f.need=Math.min(1,f.need+dt*.104)
+    f.shelter=reefRhythm(school,19)
+    if(f.shelter>.51){
+      if(f.mode!=='rest'){leave();f.mode='rest'}
+      aim.copy(landmark).add(tmp.set(-.248,-.105,-.168))
+      const near=aim.distanceTo(f.p)<.063
+      if(near)facing.copy(f.d).setZ(.016)
+      else facing.subVectors(aim,f.p)
+      f.state=near?'Resting beside the reef':'Moving to cover'
+      steer(f,dt,.192,2.7,5)
+      return
+    }
+    if(f.mode==='rest'){f.mode='rise';f.rest=seconds+1.58}
     const willing=available && !startled(f.p,.28) && !f.decline && f.active && fish.includes(f)
     if((f.mode==='approach' || f.mode==='hold') && !willing) leave()
     if(f.mode==='hold' && (f.d.dot(pose)<.94 || f.p.distanceTo(landmark)>.052 ||
@@ -521,7 +541,8 @@ window.buildStation=function({create,ledge,spots,reef,school,sites,models,homes,
     if(!(dt>0))return
     seconds+=dt
     sampleFlank()
-    const available=attendant.active && fish.includes(attendant) && !startled(landmark,.28)
+    attendant.shelter=reefRhythm(school,18)
+    const available=attendant.shelter<.62&&attendant.active && fish.includes(attendant) && !startled(landmark,.28)
     wrasse(dt,available)
     if(available)clean(dt,client.active && fish.includes(client))
     else{
@@ -529,7 +550,8 @@ window.buildStation=function({create,ledge,spots,reef,school,sites,models,homes,
       attendant.bite=0
       aim.copy(landmark).add(tmp.set(-.1,-.014,-.081))
       facing.set(-1,.1,.03)
-      attendant.state='Taking cover near the station'
+      if(attendant.shelter>.6&&aim.distanceTo(attendant.p)<.025)facing.copy(attendant.d).setZ(0)
+      attendant.state=attendant.shelter>.6?'Resting under cover':'Taking cover near the station'
       steer(attendant,dt,.17,5.15)
     }
     for(const f of group)humbug(f,dt)
@@ -585,13 +607,13 @@ window.openFringe=function(colony,id,count,seconds,flow,shade,retreat){
   const exposure={value:new T.Vector2(1,1)}
   colony.userData.exposure=exposure
   material.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,{seconds,flow,shade,retreat,exposure})
-    shader.vertexShader='attribute vec4 anchor;uniform vec3 shade;uniform vec2 exposure;uniform float seconds,flow,retreat;\n'+shader.vertexShader.replace('#include <begin_vertex>',[
+    Object.assign(shader.uniforms,{seconds,flow,shade,retreat,exposure,nightExtension:colony.userData.nightExtension})
+    shader.vertexShader='attribute vec4 anchor;uniform vec3 shade;uniform vec2 exposure;uniform float seconds,flow,retreat,nightExtension;\n'+shader.vertexShader.replace('#include <begin_vertex>',[
        'float retract=retreat*(1.-smoothstep(.019,.072,distance(anchor.xy,shade.xy)));',
        'float flowAtCup=flow*mix(exposure.x,exposure.y,smoothstep(-.08,.08,anchor.x));',
        'retract=max(retract,smoothstep(.125,.23,abs(flowAtCup)));',
        'float flick=sin(2.4*seconds+anchor.x*515.+anchor.y*419.);',
-       'vec3 transformed=mix(position,anchor.xyz,retract*.98);',
+       'vec3 transformed=mix(anchor.xyz,position,(1.-retract*.98)*(1.+.32*nightExtension));',
        'transformed.x+=anchor.w*anchor.w*(.000079*flick+.0018*flowAtCup)*(1.-retract);'
     ].join('\n'))
   }

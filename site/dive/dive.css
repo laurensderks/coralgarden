@@ -231,3 +231,67 @@ nav{width:100%;justify-content:space-around;padding:5px;gap:0}nav button{flex-di
  #animalTools button{min-height:32px}
  #subject #who{white-space:normal;text-align:center}
 }
+/* Night tools. Controls dim independently of the light inside the reef. */
+#world.atNight .vignette{background:radial-gradient(ellipse at center,transparent 51%,#00030b65)}
+#world.atNight :is(header,.glass,.controlPad button){--mint:#98d8d2;--ice:#bfd8de;color:#bed2d8}
+#world.atNight :is(.glass,.controlPad button),#nightKit.glass,.nightDialog{background:#07121de8;border:1px solid #9ac5da35;box-shadow:0 10px 23px #0004}
+#nightToggle[aria-expanded=true],#world.atNight #nightToggle{color:#acede6;border-color:#8ee4df80;background:#113338}
+#nightKit,#nightBar{position:absolute;top:clamp(80px,calc(6vw + 47px),135px);right:clamp(16px,3vw,42px);border-radius:20px}
+#nightBar:not([hidden]){display:flex;gap:1px;align-items:center;padding:3px}
+#nightBar button{font-size:.8rem;min-height:33px;padding:5px 10px;color:#b1cdcf;border-radius:20px}
+#nightBar #quickLamp{color:#a1e4de}
+#nightBar #quickPhoto{border-left:1px solid #ffffff1a;border-right:1px solid #ffffff1a;border-radius:0}
+#nightKit{width:min(334px,94vw);max-height:calc(100dvh - clamp(93px,6vw + 64px,152px));overflow:auto;z-index:6;padding:12px 16px 16px;font-size:.86rem;color:#cfe3e5;scrollbar-width:thin;overscroll-behavior:contain}
+.nightHead,.nightLine{display:flex;gap:7px;align-items:center;justify-content:space-between}
+#nightKit .caps{font-size:.64rem}
+#nightKit #foldKit{font-size:22px;background:transparent;min-height:32px;min-width:32px}
+#nightKit .strip{display:grid;gap:4px;margin:6px 0 12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#nightKit .times{grid-template-columns:repeat(4,minmax(0,1fr))}
+#nightKit button,.nightDialog button,.nightDialog a{background:#9ecfe511;border-radius:10px;min-height:37px;font-size:.82rem;padding:5px 7px}
+#nightKit [aria-pressed="true"]{background:#92d6cf;color:#08252b}
+#nightKit :disabled{opacity:.4;cursor:default}
+#nightKit button:hover,.nightDialog button:hover{box-shadow:inset 0 0 0 1px #9ad7d2}
+#nightKit select,.nightDialog select{min-width:0;width:100%;padding:7px 9px;border-radius:9px;border:1px solid #9ac5da44;background:#101f2a;font-size:.87rem;margin:3px 0}
+#nightKit #goSite{min-width:68px}
+#nightKit #moonRead,#nightKit small{color:#97b3c2;font-size:.75rem}
+#nightKit small,#nightKit label{display:block;margin:6px 0}
+#nightKit details{border-top:1px solid #adc9d629;padding:4px 0}
+#nightKit summary,.nightDialog summary{cursor:pointer;color:#abe3d9;font-weight:600;padding:8px 0}
+#nightKit details>button,#nightKit input[type=range]{width:100%;margin:5px 0;accent-color:#93dad3}
+#nightKit input[type=checkbox]{accent-color:#93dad3}
+#nightKit .nightCheck{margin:10px 0 14px}
+#restoreDive{display:none;position:absolute;bottom:15px;right:15px;opacity:.38;font-size:12px;border-radius:20px;min-height:31px}
+#world.quietDive #restoreDive{display:flex}
+#world.quietDive #restoreDive:is(:hover,:focus){opacity:1}
+#world.quietDive>:not(#ocean,.vignette,#restoreDive),#world.atNight #findAnimals,#world.atNight #tip,#world.inspecting #nightBar,#world:has(#questionBox:not([hidden])) #nightBar{display:none}
+#world.atNight #bottom nav,#world.atNight header{opacity:.83}
+#world.atNight #bottom nav:hover,#world.atNight header:hover{opacity:1}
+.nightDialog{color:#d7eaee;padding:20px;border-radius:22px;max-width:96vw;width:810px;max-height:92dvh;overflow:auto}
+.nightDialog::backdrop{background:#020611cf}
+.nightDialog p{font-size:.9rem;color:#b6cbd2;margin:10px 0}
+.nightDialog h2{font-size:1.7rem}
+.nightDialog .pair{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:18px 0}
+.nightDialog figure{margin:0;min-width:0}
+.nightDialog img{width:100%;max-height:38vh;object-fit:contain;background:black}
+.nightDialog textarea{width:100%;margin-top:9px;padding:9px;font:inherit;color:inherit;background:#091822;border:1px solid #305560;border-radius:8px;resize:vertical}
+.nightDialog a{display:inline-block;color:var(--mint)}
+.nightDialog canvas{width:100%;max-height:49vh;aspect-ratio:1.7;display:block;touch-action:none}
+@media(max-width:1040px){#nightToggle span{display:none}#nightToggle{padding:0}.station .actions a span{display:none}}
+@media(max-width:760px),(max-height:550px){
+ #nightKit,#nightBar{top:68px;right:3vw}
+ #nightKit{max-height:calc(100dvh - 81px)}
+ #nightBar button{font-size:12px;min-height:32px}
+ #world:has(#animalTools:not([hidden])) #nightBar{top:auto;bottom:135px}
+ #world.atNight.pads #pad,#world.atNight.pads #depth{bottom:106px}
+ .nightDialog .pair{gap:6px}
+ .nightDialog{padding:12px;font-size:.85rem}
+}
+@media(max-width:500px){#world .actions #help{display:none}.station .identity{max-width:calc(100vw - 244px)}#world .actions #nightToggle{min-width:40px}.station header{gap:4px}.station .identity .region{display:none}}
+@media(max-width:365px){#world .actions #sound{display:none}.station .identity{max-width:90px}}
+@media(max-height:490px){#nightKit,#nightBar{top:57px}#nightKit{max-height:calc(100dvh - 60px)}#world:has(#animalTools:not([hidden])) #nightBar{display:none}}
+#nightKit #enterNight{background:#a0e5d8;color:#083042;width:100%;margin:6px 0 8px}
+#world:has(#nightKit:not([hidden])) .controlPad{display:none}
+
+#world.atNight #notice{color:#99d9d7}
+#world.atNight #notice:not(:empty){background:#07141de8;border-radius:16px;padding:6px 14px}
+@media(max-width:850px){#world:has(#animalTools:not([hidden])) #nightBar{top:auto;bottom:149px}#world.atNight.pads:has(#animalTools:not([hidden])) .controlPad{display:none}}

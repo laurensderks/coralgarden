@@ -198,7 +198,7 @@
         const rate=target>pulses[i]?10.8:1.38;
         pulses[i]+=(target-pulses[i])*(1-Math.exp(-rate*adjust[i]*dt));
         if(!renderPose) continue;
-        const f=1-pulses[i], amp=scale[i]*f*f;
+        const f=(1-pulses[i])*(.79+.21*(school&&window.reefRhythm?reefRhythm(school,'01',c.x*9):reef.ledge?.dark.value||0)), amp=scale[i]*f*f;
         const a=43*c.y+23*c.x-17*c.z, b=57*c.x-27*c.y+36*c.z;
         // Coherent travelling swells plus small local eddies. The attached
         // foot stays fixed. Flex increases quadratically towards the tip.
