@@ -51,9 +51,11 @@ video{max-width:660px;margin:18px 0}
  #trail{margin-bottom:24px}
 }
 </style>
+<link rel="stylesheet" href="dive/about.css">
+<script defer src="dive/about.js"></script>
 </head>
 <body>
-<header><b>Into the Current</b><a class="btn" href="reef-dive.html">Dive into the garden ↗</a></header>
+<header><b>Into the Current</b><a class="btn" href="reef-dive.html" aria-label="Dive into the garden"><span>Dive<span class="guideDestination"> into the garden</span> ↗</span></a></header>
 <main>
 <section class="hero">
 <div><small>Great Barrier Reef · Field guide</small>
@@ -114,7 +116,7 @@ const lanternFilm=document.getElementById('lanternFilm')
 if(!matchMedia('(prefers-reduced-motion: reduce)').matches)lanternFilm.play().catch(()=>{})
 const cards=document.querySelector('#cards'),search=document.querySelector('#search'),filter=document.querySelector('#filter')
 const records=new Map(reefRecords.map(r=>[r.id,r]))
-const first=['60','34','35','33','48','01']
+const first=['60','34','35','33','48','36','62','01']
 const order=[...first,...Array.from(records.keys()).filter(id=>!first.includes(id)).sort()]
 function element(type,text,parent){const item=document.createElement(type);item.textContent=text;parent.append(item);return item}
 function category(group){

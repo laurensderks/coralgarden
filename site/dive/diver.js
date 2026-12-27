@@ -67,7 +67,7 @@ window.createDiver=function(camera,school,obstacles,notify){
     ctrl.mode='follow';ctrl.index=index
     const f=school.fish[index]
     gaze.copy(f.position)
-    if(Number(f.id)>=50||f.id==='48'||f.id==='40'){
+    if(f.id==='36'||Number(f.id)>=50||f.id==='48'||f.id==='40'){
       special=true
       detail(overview&&f.id==='59'?'school':'whole')
       return
@@ -134,6 +134,14 @@ window.createDiver=function(camera,school,obstacles,notify){
     orbit=turtle?bearing+(part==='face'?.32:1.03):-1.92
     elevation=turtle?(part==='face'?.10:.36):.10
     range=f.length*(turtle?(part==='whole'?1.03:.29):part==='whole'?1.71:part==='face'?.52:.48)
+    if(f.id==='36'||f.id==='62'){
+      orbit=bearing+(part==='face'?.84:part==='barbels'?.47:1.46)
+      elevation=part==='feet'?.98:part==='barbels'?.22:f.id==='62'?.48:.24
+      range=f.length*({whole:.84,face:.32,feet:.55,barbels:.36}[part]||.88)
+    }
+    if(f.id==='52'&&part==='sponge'){
+      range=.144;orbit=-1.74;elevation=.25
+    }
     if(f.id==='56'){range=f.length*(part==='whole'?1.29:.62);elevation=part==='whole'?.56:.41;orbit=bearing+1.44}
     if(f.id==='48'){range=f.length*(part==='whole'?.91:.37);orbit=bearing+1.29}
     if(f.id==='40'){
@@ -143,7 +151,7 @@ window.createDiver=function(camera,school,obstacles,notify){
     }
     near=f.length*(turtle?.17:.22)
     far=f.length*4.2
-    ctrl.subjectSize=f.length*(part==='whole'?1:turtle?.52:.4)
+    ctrl.subjectSize=part==='sponge'?.173:f.length*(part==='whole'?1:turtle?.52:.4)
     if(f.id==='59'){
       const group=part==='school'
       orbit=group?-1.46:bearing+1.42
@@ -231,6 +239,7 @@ window.createDiver=function(camera,school,obstacles,notify){
       range=s*1.51
       far=range*2.4;near=s*.54
     }
+    if(id==='61'){range=.296;orbit=-1.74;elevation=.25}
     if(id==='58'){elevation=s>.4?1.13:.49;range=s*1.60;near=.067;far=2.2}
     if(m.userData.satellite){
       if(m.userData.lensPoint){
@@ -268,6 +277,7 @@ window.createDiver=function(camera,school,obstacles,notify){
     dolly(vertical*gain*(special?range*4:1))
   }
   // Conservative ellipsoid contact. Short substeps prevent a fast dolly crossing a ledge.
+  const before=new V()
   function legal(p){
     for(let pass=0;pass<3;pass++){
       let active=false
@@ -292,14 +302,18 @@ window.createDiver=function(camera,school,obstacles,notify){
       }
     }
     const shellView=ctrl.mode==='observe'&&fixed?.mesh?.userData.reefId==='08'
-    p.x=clamp(p.x,-2.5,east);p.y=clamp(p.y,south,north);p.z=clamp(p.z,shellView?reefSandHeight(p.x,p.y)+.015:-.18,1.12)
+    // Leaving Follow offshore must not snap the camera back onto the reef.
+    // Allow the diver to swim back from the current position.
+    p.x=clamp(p.x,Math.min(-2.5,before.x),Math.max(east,before.x))
+    p.y=clamp(p.y,Math.min(south,before.y),Math.max(north,before.y))
+    p.z=clamp(p.z,shellView?reefSandHeight(p.x,p.y)+.015:Math.min(-.18,before.z),Math.max(1.12,before.z))
     return p
   }
   function slide(to){
     delta.subVectors(to,position)
     const n=Math.max(1,Math.ceil(delta.length()/.015))
     delta.divideScalar(n)
-    for(let i=0;i<n;i++){position.add(delta);legal(position)}
+    for(let i=0;i<n;i++){before.copy(position);position.add(delta);legal(position)}
   }
   function clearLine(a,b){
     for(const item of obstacles){
@@ -380,15 +394,16 @@ window.createDiver=function(camera,school,obstacles,notify){
       if(!resume)manual=false
     }
     const fusilier=f.id==='59'
-    if(!manual&&(turtle||(f.id==='40'&&part!=='above'&&!ctrl.reduced)||(fusilier&&part==='whole'))){
-      const bearing=Math.atan2(f.heading.y,f.heading.x)+(fusilier?1.42:f.id==='40'?1.28:f.id==='56'?1.44:f.id==='48'?1.29:part==='face'?.32:1.03)
+    const forager=f.id==='36'||f.id==='62'
+    if(!manual&&(forager||turtle||(f.id==='40'&&part!=='above'&&!ctrl.reduced)||(fusilier&&part==='whole'))){
+      const bearing=Math.atan2(f.heading.y,f.heading.x)+(forager?(part==='face'?.84:part==='barbels'?.47:1.46):fusilier?1.42:f.id==='40'?1.28:f.id==='56'?1.44:f.id==='48'?1.29:part==='face'?.32:1.03)
       orbit=wrap(orbit+clamp(wrap(bearing-orbit),-1.6,1.6)*(1-Math.exp(-dt*(f.id==='40'?4.5:2.1))))
     }
     const turn=manual||ctrl.reduced?0:Math.sin(elapsed*.41)*(turtle?.19:.12)
     arc+=(turn-arc)*(1-Math.exp(-dt*2))
     carry.subVectors(point,gaze).clampLength(0,fusilier?dt*.94:f.length*dt*2)
     gaze.copy(point)
-    const dist=range/(2*Math.tan(camera.fov*Math.PI/360))*Math.max(1,(fusilier||turtle?1.20:f.id==='40'?1.18:.70)/camera.aspect)
+    const dist=range/(2*Math.tan(camera.fov*Math.PI/360))*Math.max(1,(part==='sponge'?1.65:fusilier||turtle||forager?1.20:f.id==='40'?1.18:.70)/camera.aspect)
     const lift=manual||ctrl.reduced?0:.028*Math.sin(elapsed*.71)
     // Stay submerged. Tilt the sightline towards the surface along a
     // constant-radius arc, so a high angle doesn't squash the framing.
@@ -396,10 +411,11 @@ window.createDiver=function(camera,school,obstacles,notify){
     const ceiling=fusilier?waterLine-.11:turtle?waterLine-(part==='whole'?.29:.075):Infinity
     const upper=Math.asin(clamp((ceiling-gaze.z)/dist,-1,1))
     viewpoint(orbit+arc,Math.min(upper,clamp(elevation+lift,-.75,1.25)),dist)
-    destination.z=Math.max(-.21,destination.z)
+    const floor=forager?reefSandHeight(destination.x,destination.y)+.018:-.21
+    destination.z=Math.max(floor,destination.z)
     const blend=1-Math.exp(-dt*(ctrl.reduced?18:turtle?6:9))
     delta.copy(position).add(carry).lerp(destination,blend)
-    route.move(position,delta,destination,-.21,waterLine-.055)
+    route.move(position,delta,destination,floor,waterLine-.055)
     ctrl.focusDistance=position.distanceTo(gaze)
     direction.subVectors(gaze,position).normalize()
     const aim=Math.atan2(direction.x,direction.y),tilt=Math.asin(clamp(direction.z,-1,1))
@@ -442,8 +458,10 @@ window.createDiver=function(camera,school,obstacles,notify){
       heave=(sheltered?.012:.037)*Math.sin(.89*elapsed)
       surge=(sheltered?.011:.027)*Math.sin(.56*elapsed)
     }
+    const host=fixed?.mesh?.userData.reefId==='61'
     const aspect=fixed?.mesh?.userData.pocket ? .49 : fixed ? .58 : .9
-    const dist=range*(1+surge)*(camera.aspect<aspect?Math.min(1.9,aspect/camera.aspect):1)
+    const fit=host?Math.max(1,.48/(camera.aspect*Math.tan(camera.fov*Math.PI/360))):Math.max(1,aspect/camera.aspect)
+    const dist=range*(1+surge)*Math.min(host?1.26:1.9,fit)
     const angle=orbit+arc,requested=clamp(elevation+heave,-.7,1.22)
     const alt=fixed?.macro?Math.max(.44,requested):fixed?.table||fixed?.cauliflower?tableAltitude(angle,requested,dist):requested
     // Preflight the next half second of the arc to start lifting before a ledge.
@@ -480,7 +498,7 @@ window.createDiver=function(camera,school,obstacles,notify){
         destination.x=clamp(destination.x,1.38,2.24)
       }
     }
-    if(fixed)legal(destination)
+    if(fixed){before.copy(position);legal(destination)}
     else{
       destination.x=clamp(destination.x,-2.5,east)
       destination.y=clamp(destination.y,south,north)
@@ -512,7 +530,10 @@ window.createDiver=function(camera,school,obstacles,notify){
     if(fixed){
       slide(destination)
       const closer=clamp(position.distanceTo(gaze)/dist,fixed?.ledge?.28:1,fixed.macro?2.4:4.4)
-      const z=camera.zoom+(closer-camera.zoom)*(1-Math.exp(-dt*10))
+      // A close wide-angle view keeps the sponge clear of foreground
+      // grass on portrait phones, even with the outlying branches framed.
+      const lens=host?Math.min(1,1.26/fit):1
+      const z=camera.zoom+(closer*lens-camera.zoom)*(1-Math.exp(-dt*10))
       if(Math.abs(z-camera.zoom)>.0001){camera.zoom=z;camera.updateProjectionMatrix()}
     }
     ctrl.focusDistance=position.distanceTo(gaze)

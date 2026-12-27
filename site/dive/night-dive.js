@@ -7,9 +7,9 @@ window.reefRecords.push({id:'60',commonName:'Twofin flashlightfish',scientificNa
  {title:'Hellinger et al. · feeding experiments and video',url:'https://doi.org/10.1371/journal.pone.0170489'},
  {title:'Jägers et al. · schooling and spacing',url:'https://www.nature.com/articles/s41598-021-85770-w'}]}})
 window.makeNightDive=function(api){
- const {T,reef,branches,cups,polyps,skin,camera,diver,canvas,life,notify,macro}=api,V=T.Vector3
+ const {T,reef,branches,cups,skin,camera,diver,canvas,life,notify,macro}=api,V=T.Vector3
  const state={clock:0,time:'Day',lamp:0,moon:.1,prey:false,density:1,event:'ordinary',speed:1}
- const optic=nightOptics(T,reef,branches,cups,polyps,skin,state)
+ const optic=nightOptics(T,reef,branches,cups,skin,state,api.garden)
  const animals=nightLife({...api,optic,state})
  const $=id=>document.getElementById(id)
  const sites={
@@ -17,7 +17,8 @@ window.makeNightDive=function(api){
    cave:['Under the ledge',[1.8,1.19,.608],[1.8,2.52,.633]],
    garden:['Branching garden',[-.105,-.74,.363],[-.115,.035,.297]],
    channel:['Outer channel',[.72,-1.52,.75],[1.82,-1.43,.469]],
-   rim:['South rim',[1.27,-3.01,.232],[1.27,-2.55,-.03]]
+   rim:['South rim',[1.27,-3.01,.232],[1.27,-2.55,-.03]],
+   east:['Eastern meadow',[3.87,-.53,.085],[3.81,-.01,-.175]]
  }
  const dock=document.createElement('aside')
  dock.id='nightKit';dock.className='glass';dock.hidden=true;dock.setAttribute('aria-label','Night dive tools')

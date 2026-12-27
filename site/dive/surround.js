@@ -95,14 +95,34 @@
         faces[i]=last;
       }
       const offsets=Int8Array.from(atob(packed.seats),c=>c.charCodeAt(0));
+      // Some terminal shoots grow back into the older, fused skeleton.
+      // A buried apex can otherwise poke a bright disc through the far
+      // side of a fork. Require two interior samples along its axis.
+      function clearance(point){
+        const {x,y,z}=point;
+        let best=Infinity,k=0;
+        for(let j=0;j<p.length;j+=3){
+          const dx=x-p[j],dy=y-p[j+1],dz=z-p[j+2],d=dx*dx+dy*dy+dz*dz;
+          if(d<best){best=d;k=j}
+        }
+        return (x-p[k])*normal[k]+(y-p[k+1])*normal[k+1]+(z-p[k+2])*normal[k+2];
+      }
+      for(const stem of stems)if(stem.tip){
+        stem.buried=clearance(stem.line.getPoint(1))<-.64*stem.radius(1)&&
+          clearance(stem.line.getPoint(.85))<-.47*stem.radius(.85);
+      }
       skeleton={p,normal,faces,count,offsets};
       return skeleton;
     }
     function build(quality){
       const base=quality&&window.reefForks?fusedBase():null;
-      const sides=quality===2?14:quality?9:5,petals=quality===2?9:5;
+      const sides=quality===2?18:quality?9:5,petals=quality===2?12:6;
       const capacity=stems.length*(sides*22+1)+(quality?seats.length*(petals*6+1):0)+(base?.count||0);
       const xyz=new Float32Array(capacity*3),rgb=new Uint8Array(capacity*3),tri=new Uint32Array(capacity*6);
+      // A continuous pigment mask from the floor of a cup to its rim.
+      // Ordinary branch tissue sits midway between the two.
+      const aperture=new Uint8Array(capacity).fill(128);
+      const roots=[];
       const axis=new V(),u=new V(),v=new V(),up=new V(0,0,1),across=new V(1,0,0);
       const x=new V(),y=new V(),d=new V(),p=new V(),c=new V();
       let n=0,f=0,prev=-1;
@@ -118,12 +138,13 @@
         rgb[3*n+2]=Math.min(255,light*(68+132*blue));n++;
       }
       function face(i,j,k){tri[f++]=i;tri[f++]=j;tri[f++]=k}
-      function ring(m,r,z,blue,l,irregular=0){
+      function ring(m,r,z,blue,l,irregular=0,lip=128){
         const row=n;
         for(let j=0;j<m;j++){
           const theta=tau*j/m,co=Math.cos(theta),si=Math.sin(theta);
           const w=r*(1+irregular*(.45*Math.sin(3*theta)+.28*si));
           p.copy(c).addScaledVector(x,co*w).addScaledVector(y,si*w).addScaledVector(d,z+irregular*r*co);
+          aperture[n]=lip;
           vertex(p,blue,l*(1+.044*si+.024*Math.cos(3*theta)));
           if(prev>=0){
             const b=(j+1)%m;
@@ -132,7 +153,8 @@
         }
         prev=row;
       }
-      function close(m,z,b,l){
+      function close(m,z,b,l,lip=128){
+        aperture[n]=lip;
         const end=n;vertex(p.copy(c).addScaledVector(d,z),b,l);
         for(let j=0;j<m;j++)face(prev+j,prev+(j+1)%m,end);
         prev=-1;
@@ -145,7 +167,7 @@
         }
         tri.set(base.faces);f=base.faces.length;
       }
-      for(const {line,radius,tip,phase,tint} of stems){
+      for(const {line,radius,tip,phase,tint,buried} of stems){
         if(base&&!tip)continue;
         const steps=quality===2?12:quality?7:3;
         for(let j=0;j<=steps;j++){
@@ -157,9 +179,10 @@
           // Start each new shoot inside the older tissue. The measured
           // radius resumes before the first exposed row of side cups.
           const root=line===stems[0].line?1:.26+.74*S(t,0,.145);
-          const r=radius(t)*root*(tip?1:1-.23*S(t,.73,1));
-          ring(sides,r,0,tip?tint*S(t,.50,.96):0,(tip ? .48+.53*t : .31+.34*t)*(.93+.07*Math.sin(phase+t*6)),.042);
+          const r=radius(t)*root*(buried?1-.89*S(t,.65,.96):tip?1:1-.23*S(t,.73,1));
+          ring(sides,r,0,tip&&!buried?tint*S(t,.50,.96):0,(tip&&!buried ? .48+.53*t : .31+.34*t)*(.93+.07*Math.sin(phase+t*6)),.042);
         }
+        if(buried){close(sides,0,0,.56);continue;}
         const r=radius(1)*(tip?1:.77);
         // At swimming distance the cavity covers less than a pixel. Keep
         // the colour and height of the lip without drawing its inside wall.
@@ -168,10 +191,10 @@
           close(sides,.77*r,tip?tint:0,tip ? .63 : .64);
         }else if(tip){
           ring(sides,r*.97,r*.48,tint,1.04);
-          ring(sides,r*.75,r*.79,tint,1.26);
-          ring(sides,r*.46,r*.76,tint,1.06);
-          ring(sides,r*.38,r*.31,tint,.36);
-          close(sides,.12*r,tint,.13);
+          ring(sides,r*.75,r*.79,tint,1.26,0,238);
+          ring(sides,r*.46,r*.76,tint,1.06,0,214);
+          ring(sides,r*.38,r*.31,tint,.36,0,45);
+          close(sides,.12*r,tint,.13,8);
         }else{
           ring(sides,r*.82,r*.39,0,.63);
           ring(sides,r*.41,r*.65,0,.65);
@@ -184,28 +207,49 @@
         const offset=base?base.offsets[j]:0;
         if(offset===-128)continue;
         const {stem,t,angle,span:r,reach:h,tone}=seats[j];
+        if(stem.buried&&t>.65)continue;
         stem.line.getPoint(t,c);frame(stem.line.getTangent(t));
         radial.copy(u).multiplyScalar(Math.cos(angle)).addScaledVector(v,Math.sin(angle));
         const taper=stem.tip ? .91 : .98*(1-.23*S(t,.73,1));
         c.addScaledVector(radial,stem.radius(t)*taper+offset/64000);
         d.copy(radial).multiplyScalar(.75).addScaledVector(axis,.66).normalize();
         y.crossVectors(axis,radial).normalize();x.crossVectors(y,d);
-        const b=stem.tip?stem.tint*S(t,.48,.93):0,l=tone*(.64+.44*t);
-        ring(petals,r*1.66,-r*.84,b,l*.48);
+        const b=stem.tip&&!stem.buried?stem.tint*S(t,.48,.93):0,l=tone*(.64+.44*t);
+        // Sink the foot of the tilted cup into the branch, including
+        // the low side of its skirt. Leave the lip and seat in place.
+        roots.push(n,radial.x,radial.y,radial.z);
+        ring(petals,r*1.53,-r*1.19,b,l*.52);
+        for(let k=n-petals;k<n;k++){
+          const o=k*3;
+          const over=(xyz[o]-c.x)*radial.x+(xyz[o+1]-c.y)*radial.y+(xyz[o+2]-c.z)*radial.z+.35*r;
+          if(over>0){xyz[o]-=over*radial.x;xyz[o+1]-=over*radial.y;xyz[o+2]-=over*radial.z;}
+        }
         if(quality===2)ring(petals,r*1.25,h*.38,b,l*.76,.2);
-        ring(petals,r*1.04,h*.79,b,l*1.08,.27);
-        if(quality===2)ring(petals,r*.82,h,b,l*1.35,.32);
-        ring(petals,r*.45,h*.98,b,l*1.18,.28);
-        if(quality===2)ring(petals,r*.43,h*.64,b,l*.51,.12);
-        close(petals,h*.37,b,l*.18);
+        ring(petals,r*1.04,h*.79,b,l*1.08,.27,187);
+        if(quality===2)ring(petals,r*.82,h,b,l*1.35,.32,247);
+        ring(petals,r*.45,h*.98,b,l*1.18,.28,218);
+        if(quality===2)ring(petals,r*.43,h*.64,b,l*.51,.12,58);
+        close(petals,h*.37,b,l*.18,8);
       }
       if(n>capacity||f>tri.length)throw Error('Coral surface capacity exceeded');
       const g=new T.BufferGeometry();
       g.setAttribute('position',new T.BufferAttribute(xyz.slice(0,3*n),3));
       g.setAttribute('color',new T.BufferAttribute(rgb.slice(0,3*n),3,true));
+      g.setAttribute('flCup',new T.BufferAttribute(aperture.slice(0,n),1,true));
       g.setIndex(new T.BufferAttribute(n<65536?Uint16Array.from(tri.subarray(0,f)):tri.slice(0,f),1));
       g.computeVertexNormals();
       if(base)g.attributes.normal.array.set(base.normal);
+      // Match the growth direction at the seat instead of outlining a
+      // polygon around it. The rim and the hollow retain their own normals.
+      const norm=g.attributes.normal;
+      for(let i=0;i<roots.length;i+=4){
+        radial.fromArray(roots,i+1);
+        for(let j=0;j<(quality===2?2:1)*petals;j++){
+          const k=roots[i]+j;
+          p.fromBufferAttribute(norm,k).lerp(radial,j<petals?.94:.35).normalize();
+          norm.setXYZ(k,p.x,p.y,p.z);
+        }
+      }
       g.computeBoundingSphere();
       return g;
     }

@@ -1,6 +1,6 @@
 /* Linear-light exposure with a depth-tested second pass for biological
    emission. Forward scatter attenuates the torch twice along its path. */
-window.nightOptics=function(T,reef,branches,cups,polyps,skin,state){
+window.nightOptics=function(T,reef,branches,cups,skin,state,garden){
  const stage=new T.Scene(),fx=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1),size=new T.Vector2()
  const u={base:{value:null},zMap:{value:null},px:{value:new T.Vector2()},clipD:{value:new T.Vector2()},fovScale:{value:new T.Vector2()},principal:{value:new T.Vector2()},lamp:{value:0},gain:{value:0},dark:reef.ledge.dark,moon:{value:0},morning:{value:0},now:{value:0}}
  const depth=`uniform sampler2D zMap;
@@ -11,6 +11,12 @@ window.nightOptics=function(T,reef,branches,cups,polyps,skin,state){
    float beam(vec2 p,float z){
      vec2 a=(p-.5)*2.*fovScale;
      float r=length(a-vec2(.014,-.015));
+     if(lamp==2.){
+       // Blue excitation is tightly focussed, with a softer shoulder.
+       // The long-pass viewing filter suppresses most reflected blue.
+       float profile=.84*exp(-r*r*55.)+.16*exp(-r*r*24.);
+       return profile*(1.-smoothstep(.25,.49,r))*exp(-.47*z)/(1.+.43*z*z);
+     }
      float spot=exp(-r*r*16.)*.75+.25*exp(-r*r*5.);
      return spot*exp(-.25*z)/(1.+.27*z*z);
    }`
@@ -100,10 +106,11 @@ window.nightOptics=function(T,reef,branches,cups,polyps,skin,state){
      extent.setXYZ(i,halfLength*axis.x,halfLength*axis.y,halfLength*axis.z)
    }
  }
+ const fluorescence=coralFluorescence(T,u,depth,reef,garden,branches,cups,skin)
  const bounce={value:null},hasBounce={value:false}
  const vert='varying vec2 st; void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}'
- stage.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:{...u,bounce,hasBounce},depthTest:false,depthWrite:false,vertexShader:vert,fragmentShader:depth+`
-   varying vec2 st;uniform sampler2D base,bounce;uniform bool hasBounce;
+ stage.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:{...u,bounce,hasBounce,filtered:fluorescence.light},depthTest:false,depthWrite:false,vertexShader:vert,fragmentShader:depth+`
+   varying vec2 st;uniform sampler2D base,bounce,filtered;uniform bool hasBounce;
    void main(){
      float z=sceneZ();
      vec3 c=texture2D(base,st).rgb;
@@ -131,50 +138,30 @@ window.nightOptics=function(T,reef,branches,cups,polyps,skin,state){
      if(lamp>.5){
        float k=beam(st,z);
        if(lamp<1.5)colour+=(c*vec3(3.6,2.83,2.63)/(1.+lum*1.84)+vec3(.005,.009,.014))*k*a;
+       else if(lamp==2.){
+         colour+=vec3(.003,.018,.075)*k*(.023+lum)*a;
+         if(dark>.2&&k>.00006){
+           // A narrow optical footprint smooths subpixel polyps. Keep
+           // the raw signal at the centre and combine in linear light.
+           vec2 d=px*.70;
+           vec3 signal=texture2D(filtered,st).rgb*.60;
+           signal+=.10*(texture2D(filtered,st+d).rgb+texture2D(filtered,st-d).rgb+
+                    texture2D(filtered,st+vec2(d.x,-d.y)).rgb+texture2D(filtered,st+vec2(-d.x,d.y)).rgb);
+           colour+=signal*smoothstep(.20,.95,dark);
+         }
+       }
        else colour+=vec3(.022,.045,.12)*k*(.06+lum)*a;
      }
      gl_FragColor=vec4(colour,1.);
      #include <colorspace_fragment>
    }`})))
- // Overlay only actual living surfaces. Compare the second draw to the
- // recorded depth to keep near fish, overlapping branches and rock opaque.
- const tissue=new T.ShaderMaterial({uniforms:u,side:T.DoubleSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-  vertexShader:`varying vec3 worldP;varying vec3 norm;
-   void main(){worldP=(modelMatrix*vec4(position,1.)).xyz;norm=normalMatrix*normal;
-   gl_Position=projectionMatrix*viewMatrix*vec4(worldP,1.);}`,
-  fragmentShader:depth+`varying vec3 worldP;varying vec3 norm;
-   void main(){
-    float z=metres(gl_FragCoord.z);if(abs(z-sceneZ())>.00043+z*.0003)discard;
-    vec2 pos=gl_FragCoord.xy*px;
-    float k=beam(pos,z);
-    vec3 p=worldP*73.;
-    float band=sin(p.x+sin(p.z*1.6))+cos(p.y+sin(p.x*.75))+sin(p.z);
-    float facing=abs(normalize(norm).z);
-    vec3 pigment=mix(vec3(.006,.66,.205),vec3(.87,.117,.028),smoothstep(.42,.86,sin(p.x*.063+p.y*.099)));
-    float intensity=.12+.88*smoothstep(-1.,2.,band);
-    gl_FragColor=vec4(pigment*intensity*k*dark*(.15+.85*facing),.81);
-    #include <colorspace_fragment>
-   }`})
- const masks=new Map()
- function fluorescence(){
-   for(const copy of masks.values())copy.visible=false
-   if(u.lamp.value!==2)return
-   for(const obj of [...reef.corals,branches.mesh,...cups.meshes,polyps.mesh,...skin.group.children]){
-     if(!obj?.isMesh||obj.isInstancedMesh||!obj.visible||!obj.geometry.attributes.normal)continue
-     let copy=masks.get(obj)
-     if(!copy){
-       copy=new T.Mesh(obj.geometry,tissue);copy.matrixAutoUpdate=false
-       masks.set(obj,copy);fx.add(copy)
-     }
-     copy.visible=true;copy.geometry=obj.geometry;copy.matrix.copy(obj.matrixWorld)
-   }
- }
  let rt,reflected
  function render(renderer,scene,camera,level){
    renderer.getDrawingBufferSize(size)
-   if(!rt||rt.width!==size.x||rt.height!==size.y){
+   const samples=level===2?2:0
+   if(!rt||rt.width!==size.x||rt.height!==size.y||rt.samples!==samples){
      disposeTarget()
-     rt=new T.WebGLRenderTarget(size.x,size.y,{samples:level===2?2:0,colorSpace:T.SRGBColorSpace,depthTexture:new T.DepthTexture(size.x,size.y)})
+     rt=new T.WebGLRenderTarget(size.x,size.y,{samples,colorSpace:T.SRGBColorSpace,depthTexture:new T.DepthTexture(size.x,size.y)})
      u.base.value=rt.texture;u.zMap.value=rt.depthTexture;u.px.value.set(1/size.x,1/size.y)
    }
    u.clipD.value.set(camera.near,camera.far)
@@ -199,15 +186,15 @@ window.nightOptics=function(T,reef,branches,cups,polyps,skin,state){
      renderer.render(bounced,camera)
      bounce.value=reflected.texture
    }
+   fluorescence.render(renderer,camera,rt)
    renderer.setRenderTarget(null);renderer.info.autoReset=false
    renderer.render(stage,ortho)
-   fluorescence()
    renderer.autoClear=false
    try{renderer.render(fx,camera)}
    finally{renderer.autoClear=true;renderer.info.autoReset=true}
  }
  function disposeTarget(){
-   rt?.dispose();reflected?.dispose();rt=reflected=null
+   fluorescence.dispose();rt?.dispose();reflected?.dispose();rt=reflected=null
    u.zMap.value=u.base.value=bounce.value=null
  }
  return {fx,u,depth,spill,render,disposeTarget,get active(){return reef.ledge.dark.value>.002}}

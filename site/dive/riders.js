@@ -65,9 +65,13 @@ window.createRiders=function({THREE:T,scene,garden,school,reef,prepareSubject,no
  // Arc-length sampling keeps the shark's pace steady around both ends.
  const loop=new T.CatmullRomCurve3([
    V(-1.65,-.43,.50),V(-.48,.25,.52),V(.98,.21,.545),V(1.92,-.55,.54),
-   V(2.03,-1.79,.465),V(1.29,-2.59,.44),V(-.32,-2.76,.446),V(-1.77,-2.33,.48),V(-2.02,-1.28,.48)
+   V(2.03,-1.79,.465),V(1.29,-2.59,.44),V(-.32,-2.76,.446),V(-1.77,-2.56,.48),
+   // The patrol continues across the western sand apron. The head and
+   // each axial joint use this same route, even beyond the diver's view.
+   V(-3.2,-3.43,.34),V(-4.82,-4.38,.22),V(-5.92,-3.73,.21),
+   V(-6.12,-2.12,.35),V(-5.27,-.91,.44),V(-3.46,-1.06,.56),V(-2.34,-.96,.57)
  ],true)
- loop.arcLengthDivisions=480
+ loop.arcLengthDivisions=1440
  const length=loop.getLength(),u=s=>((s/length)%1+1)%1
  const tangent=s=>loop.getTangentAt(u(s)),angle=s=>{const d=tangent(s);return Math.atan2(d.y,d.x)}
  function upright(d){
@@ -129,6 +133,7 @@ window.createRiders=function({THREE:T,scene,garden,school,reef,prepareSubject,no
    if(!shell||!guest.loaded||!shark.loaded)return notify('Waiting for both hosts to load.')
    if(!host&&turtle.position.z>1.22)return notify('Watch for the turtle to dive first.')
    wait=0
+   if(shark.position.distanceTo(turtle.position)>3.6)notify('Waiting for the hosts to pass closer together.')
  }
  guest.transfer=shark.transfer=command
  function roll(a,b,k){
@@ -144,7 +149,10 @@ window.createRiders=function({THREE:T,scene,garden,school,reef,prepareSubject,no
    if(!started){started=true;prev.copy(pads[0].p)}
    if(!leg&&shell&&dt){
      wait-=dt*(1-reefRhythm(school,56))
-     if((host&&turtle.position.z>1.06)||wait<=0&&(host||turtle.position.z<1.18)){
+     // A remora can travel with a host offshore. Wait for a nearby
+     // encounter instead of racing between opposite sides of the garden.
+     if(pads[0].p.distanceToSquared(pads[1].p)<3.6**2&&
+        ((host&&turtle.position.z>1.06)||wait<=0&&(host||turtle.position.z<1.18))){
        const src=pads[host],dst=pads[1-host]
        const dist=src.p.distanceTo(dst.p)
        leg={t:0,duration:clamp(dist*1.18+2.45,4.7,9.8),start:src.p.clone(),out:src.out.clone(),

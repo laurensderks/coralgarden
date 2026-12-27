@@ -8,7 +8,8 @@ window.makeFusiliers=function(T,reef,school,garden,seed){
   function random(){state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296}
   const shark=garden.allFish.find(f=>f.id==='48'),turtle=garden.allFish.find(f=>f.id==='50')
   const route=new T.CatmullRomCurve3([
-    V(.93,-.31,.57),V(.04,.018,.53),V(-.93,.79,.38),V(-1.22,1.39,.55),
+    // Pass north of the resident pullers, above the outer coral heads.
+    V(.84,.80,.63),V(-.14,1.15,.65),V(-.93,1.18,.58),V(-1.22,1.39,.55),
     V(-1.63,1.66,.62),V(-2.06,1.36,.64),V(-2.10,.67,.64),V(-1.91,-.87,.59),V(-1.25,-1.89,.75),V(-.06,-1.72,.81),
     V(1.41,-2.04,.62),V(3.24,-2.43,.51),V(4.70,-1.61,.60),V(4.81,.36,.45),
     V(4.03,1.78,.58),V(2.84,1.87,.58),V(2.04,.40,.31),V(1.49,-.22,.49)

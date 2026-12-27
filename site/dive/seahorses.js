@@ -9,18 +9,20 @@ attribute vec3 pigment;
 attribute vec2 C,D,E,F;
 varying vec3 vNormalW,vRest,vColor,vWorld;
 varying vec2 uvWeb;
-uniform float watchfulness,typ,clockTime,Uncurl,Swim,Lean,FrameSeconds,breathing,spur;
+uniform float watchfulness,typ,clockTime,Uncurl,Swim,Lean,FrameSeconds,breathing;
 uniform vec3 response;
 float hsClamp(float x){return clamp(x,0.,1.);}
 mat2 rotation(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
 vec3 deform(vec3 p,inout vec3 n){
+if(typ==12.){
+    // Millimetre-scale flex at the growing ends. The basal tissue and
+    // the three fitted tail seats remain fixed in the substrate.
+    float height=smoothstep(-23.,67.,p.z);
+    p.x+=height*(1.26*response.y+.31*sin(.93*clockTime+.043*p.y));
+    p.y+=height*.37*sin(.75*clockTime+.048*p.x);
+    return p;
+}
 if(typ==2.){
-    // Vary the three distal sponge forks without touching the bearing stems.
-    float tip=smoothstep(-17.,0.,p.z);
-    float freeEnd=smoothstep(9.,15.,p.x);
-    p.x+=spur*tip*(freeEnd*2.1-1.);
-    p.y+=abs(spur)*tip*(4.+1.2*freeEnd);
-    p.z-=tip*abs(spur)*(2.2+freeEnd*2.7);
     return p;
 }
 if(p.z<=-18.5){
@@ -156,7 +158,41 @@ if(typ>=6.&&typ<=9.){
     return c*mix(vec3(.63,.62,.61),vec3(.34,.37,.46),C.x);
 }
 float grazing=1.-hsClamp(abs(dot(N,Ray)));
-if(typ==1.||typ==2.){
+if(typ==2.||typ==12.){
+    // Both the older branches and the attached shallow forks share a
+    // world-space pigment field. The depth of the red varies between
+    // shaded inner folds and the younger, rose-coloured distal tissue.
+    float host=typ==12.?1.:0.;
+    float shade=mix(clamp(.68+.99*c.r,.66,1.12),c.r,host);
+    vec3 mm=p+(1.-host)*(vWorld*1000.-p-vec3(836.,-782.,-49.));
+    float growth=smoothstep(-43.,32.,mm.z);
+    float wash=.5+.25*sin(.136*mm.x+.19*mm.z+1.1*sin(.22*mm.y))+.25*cos(.27*mm.y-.12*mm.z+.15*mm.x);
+    float colour=clamp(.05+.57*growth+.47*wash-.08*host,0.,1.);
+    vec3 pigment=mix(vec3(.125,.011,.009),vec3(.39,.066,.059),colour);
+    pigment=mix(pigment,vec3(.57,.173,.106),.38*wash*wash+.24*smoothstep(26.,65.,mm.z));
+    float width=max(length(dFdx(mm)),length(dFdy(mm)));
+    // Smaller inlet pores disappear below pixel size. Larger excurrent
+    // openings have irregular, raised rims and much darker floors.
+    vec3 micro=mm+.027*sin(21.2*mm.yzx)+.016*cos(36.1*mm.zxy);
+    vec3 ridges=sin(34.7*micro+2.63*cos(22.*micro.yzx))+cos(63.*micro.zxy+2.1*sin(38.*micro));
+    float grain=dot(ridges,vec3(.38,.34,.28));
+    float filtered=1.-smoothstep(.046,.235,width);
+    vec3 q=mm*.466+.071*sin(1.62*mm.zxy+.56*sin(mm.yzx));
+    vec3 hash=fract(floor(q)*vec3(.1031,.0973,.11369));
+    hash+=dot(hash,hash.yxz+33.33);
+    hash=fract((hash.xxy+hash.yxx)*hash.zyx);
+    float d=length(fract(q)-.26-.48*hash);
+    float aa=clamp(.3*width,.008,.09);
+    float size=.123+.093*hash.y;
+    float present=smoothstep(.32,.69,hash.z)*(1.-smoothstep(.32,.88,width));
+    float pit=(1.-smoothstep(size*.58-aa,size*.58+aa,d))*present;
+    float rim=(1.-smoothstep(.01,.043+aa,abs(d-size*.75)))*present;
+    pigment*=1.+filtered*(.17*grain-.39*smoothstep(.68,1.4,grain))+.24*rim-.75*pit;
+    vec3 flecks=sin(3.83*mm+1.51*cos(2.14*mm.yzx+sin(mm.zxy)));
+    pigment*=.95+.047*dot(flecks,vec3(1.))+.19*smoothstep(1.9,2.9,dot(flecks,vec3(1.)));
+    return pigment*shade*(.79+.25*growth);
+}
+if(typ==1.){
     vec3 dx=dFdx(p),dy=dFdy(p);
     float footprint2=dot(dx,dx)+dot(dy,dy);
     float grainFilter=1.-smoothstep(.001,.014,footprint2);
@@ -164,11 +200,10 @@ if(typ==1.||typ==2.){
     vec3 lobes=sin(34.7*g+2.63*cos(22.*g.yzx))+cos(63.*g.zxy+2.1*sin(38.*g));
     float grain=dot(lobes,vec3(.38,.34,.28));
     float pits=smoothstep(.66,1.44,grain);
-    float detail=(typ==1.?.35:.65)*grainFilter;
+    float detail=.35*grainFilter;
     c*=1.+detail*(.155*grain-.36*pits);
     c+=detail*.12*smoothstep(.68,1.52,-grain)*vec3(.69,.56,.32);
-    if(typ==2.)c*=vec3(.56,.45,.41);
-    else{
+    {
         // The same animal photographed from two angles in references 1500/1501
         // has pale points over the operculum and rust-red ones on cream saddles.
         vec3 r=p-vec3(-6.85,0.,25.8);
@@ -247,7 +282,7 @@ function transfer(id,full){
   return files.get(tag).then(()=>window[tag]())
 }
 
-window.createSeahorses=function({THREE:T,scene,camera,reef,school,ocean,notify}){
+window.createSeahorses=function({THREE:T,scene,camera,reef,school,ocean,notify,garden}){
   const V=(...a)=>new T.Vector3(...a), U=value=>({value}), clamp=T.MathUtils.clamp
   const follow=(prev,target,k,dt)=>prev+(target-prev)*(1-Math.exp(-k*dt))
   const pygmySurface=window.pygmySurface
@@ -263,6 +298,7 @@ window.createSeahorses=function({THREE:T,scene,camera,reef,school,ocean,notify})
     const controls={watchfulness:U(1),clockTime:U(0),current:U(0),surge:U(.38),particle:U(0),cue:U(-1),
       breathing:U(.98),quality:U(0),keyDir:U(V(-.64,-.62,.81).normalize()),focusDist:U(.04),
       Uncurl:U(0),Swim:U(0),Lean:U(0),FrameSeconds:U(1/60),response:U(V())}
+    if(!tiny)garden.sites['61']={userData:{reefId:'61',focus:origin.clone().add(V(0,.015,.007)),size:.144}}
     const f={id,position,heading,length,scale:1,root,update,getFocus,state:tiny?'Holding on to the sea fan':'Gripping the sponge'}
     const travel=V(),aim=V(),to=V()
     const seats=tiny?[V()]:[V(),V(-34,-3.5,-1.6),V(41,-5,2)]
@@ -296,7 +332,7 @@ window.createSeahorses=function({THREE:T,scene,camera,reef,school,ocean,notify})
       const k=Number(full)
       if(loading[k])return
       loading[k]=true
-      transfer(id,full).then(data=>{
+      Promise.all([transfer(id,full),tiny?null:window.sponge52(full)]).then(([data,sponge])=>{
         const group=new T.Group(),body=new T.Group()
         group.add(body)
         body.position.copy(travel)
@@ -309,7 +345,7 @@ window.createSeahorses=function({THREE:T,scene,camera,reef,school,ocean,notify})
           g.boundingSphere.radius+=tiny?1:10
           const habitat=m.typ===2||(tiny&&m.typ===3)
           const fin=m.typ>=6&&m.typ<10,ray=/rays/i.test(m.key)
-          const uniforms={...controls,typ:U(m.typ),spur:U(0),glaze:U(fin?(ray?.62:.30):1)}
+          const uniforms={...controls,typ:U(m.typ),glaze:U(fin?(ray?.62:.30):1)}
           const shader=new T.ShaderMaterial({uniforms,side:T.DoubleSide,
             vertexShader:tiny?window.pygmyVertex:thornyVertex,
             fragmentShader:tiny?pygmySurface:thornyFragment,
@@ -319,11 +355,22 @@ window.createSeahorses=function({THREE:T,scene,camera,reef,school,ocean,notify})
           o.name=m.key
           if(habitat){
             o.userData.skipInspect=true
+            if(!tiny)o.userData.reefId='61'
             for(const [j,seat] of seats.entries()){
               const habitatPiece=j?o.clone():o
               if(j){
-                habitatPiece.material=shader.clone()
-                habitatPiece.material.uniforms={...uniforms,spur:U(j===1?1:-1.4)}
+                // Bend only the free ends, above the tail. Keep rendered and
+                // pickable surfaces identical, including on the two outer forks.
+                const tipMesh=habitatPiece.geometry=g.clone(),p=tipMesh.attributes.position
+                const direction=j===1?1:-1.4
+                for(let i=0;i<p.count;i++){
+                  let x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+                  const end=T.MathUtils.smoothstep(x,9,15),amount=direction*T.MathUtils.smoothstep(z,-17,0)
+                  x+=amount*(end*2.1-1)
+                  p.setXYZ(i,x+amount*(2.6*Math.sin(.14*z+.31*x)+1.5*end),y+Math.abs(amount)*(4+2.2*end),z+amount*(2.2+end*4.7))
+                }
+                tipMesh.computeVertexNormals()
+                tipMesh.computeBoundingSphere()
               }
               habitatPiece.position.copy(seat);group.add(habitatPiece)
             }
@@ -331,6 +378,25 @@ window.createSeahorses=function({THREE:T,scene,camera,reef,school,ocean,notify})
             o.userData.reefId=id
             body.add(o)
           }
+        }
+        if(sponge){
+          const g=new T.BufferGeometry()
+          g.setAttribute('position',new T.BufferAttribute(sponge.position,3))
+          g.setAttribute('normal',new T.BufferAttribute(sponge.normal,3))
+          const tone=new Uint8Array(3*sponge.shade.length)
+          sponge.shade.forEach((shade,i)=>{tone[3*i]=shade})
+          g.setAttribute('pigment',new T.BufferAttribute(tone,3,true))
+          g.setIndex(new T.BufferAttribute(sponge.index,1))
+          g.computeBoundingSphere();g.boundingSphere.radius+=2
+          const material=new T.ShaderMaterial({
+            uniforms:{...controls,typ:U(12),glaze:U(1)},
+            vertexShader:thornyVertex,fragmentShader:thornyFragment})
+          ocean.waterColumn(material,'vWorld-cameraPosition')
+          const host=new T.Mesh(g,material)
+          host.name='Branching sponge | encrusting base and mature fronds'
+          host.userData.skipInspect=true
+          host.userData.reefId='61'
+          group.add(host)
         }
         lod[k]={group,body}
         group.visible=false
@@ -343,7 +409,7 @@ window.createSeahorses=function({THREE:T,scene,camera,reef,school,ocean,notify})
     }
     let rest=0,loadBudget=0,phase=0,seat=0,goal=-1,speed=0
     const states=['Gripping the sponge','Uncurling from the tip','Moving clear of the branches',
-      'Swimming towards another sponge','Lining up with the stem','Wrapping the tail around the stem']
+      'Swimming towards another branch','Lining up with the stem','Wrapping the tail around the stem']
     function select(){
       let best=Infinity,selected=-1
       for(let i=0;i<seats.length;i++){
@@ -394,6 +460,7 @@ window.createSeahorses=function({THREE:T,scene,camera,reef,school,ocean,notify})
       f.state=states[phase];f.perch=seat;f.release=c.Uncurl.value
     }
     function getFocus(part='whole'){
+      if(!tiny&&part==='sponge')return V(0,15,7).multiplyScalar(.001).add(origin)
       const c=controls,load=c.response.value.z,lag=c.response.value.y
       const sway=4.4*lag-1.64*load+4.9*c.Lean.value
       let v
@@ -428,17 +495,18 @@ window.createSeahorses=function({THREE:T,scene,camera,reef,school,ocean,notify})
       }
       const dist=camera.position.distanceTo(position)
       c.focusDist.value=dist
-      const visible=!macro&&(following||dist<(tiny?1.2:2.2))
+      const visible=!macro&&(!tiny||following||dist<1.2)
       root.visible=visible
       if(!visible)return
       if(!lod[0])load(false)
       const nearby=dist/Math.max(1,camera.zoom)<length*(f.detail==='full'?10:7)
-      const high=following||dist<length*3.5||!!lod[1]&&nearby
+      const high=following||dist<length*(tiny?3.5:5.3)||!!lod[1]&&nearby
       if(high&&!lod[1])load(true)
       const k=high&&lod[1]?1:lod[0]?0:1
       f.detail=lod[k]?(k?'full':'low'):'loading'
       for(let j=0;j<2;j++)if(lod[j]){
         lod[j].group.visible=k===j
+        lod[j].body.visible=tiny||following||dist<2.2
         lod[j].body.position.copy(travel)
       }
     }

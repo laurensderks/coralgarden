@@ -300,3 +300,34 @@ window.reefRecords.push(...[
     }
   }
 ])
+
+// The host has an identity of its own even while the seahorse is away.
+window.reefRecords.push(
+ {id:'61',commonName:'Branching sponge',scientificName:'Porifera',group:'Sponge',zone:'Reef slope beside seagrass',scale:'About 21 cm across in this model',inspector:{
+  question:'How many branches can you trace back to the same base?',
+  lookFor:'Follow a branch down to the rock. Look along its surface for openings of different sizes. Where could a curled tail hold on?',
+  fact:'A sponge is an animal. It draws water through tiny pores, filters out food and releases water through larger openings. This model shows a branching growth form. Its shape and colour alone cannot tell us the species.',
+  compare:'52',discovery:{label:'Check your ideas',answer:'The fingers join a spreading base on the rock. The sponge stays attached while a seahorse can release its grip and move to a new branch.',followUp:'Compare the two animals in a changing current. Which parts move together? What evidence would you need to see water moving through the sponge?'},
+  references:[
+   {title:'NOAA · How sponges feed',url:'https://oceanservice.noaa.gov/facts/sponge.html'},
+   {title:'Queensland Museum · Sponge forms in northern Australia',url:'https://www.museum.qld.gov.au/assets/media/project/qm/qm-website/collections-and-research/memoirs/nature-memoirs/nature-volume-52/mqm-n52-2-8-alvarez-et-al.pdf'},
+   {title:'Fishes of Australia · Thorny seahorse habitat',url:'https://fishesofaustralia.net.au/Home/species/2696'}]}},
+ {id:'36',commonName:'Yellowstripe goatfish',scientificName:'Mulloidichthys flavolineatus',group:'Fish',zone:'Sand flat',scale:'22 cm in this model',inspector:{
+  question:'Which part of the fish reaches the sand first?',
+  lookFor:'Look below the chin. Follow the two slender barbels as the fish lowers its head. Compare their position at midday and at night.',
+  fact:'A yellow stripe runs past the eye and a dark mark sits below the first dorsal fin. This goatfish searches open sand at night for small animals. Taste buds on goatfish barbels help detect buried food.',
+  compare:'28',discovery:{label:'Check your ideas',answer:'The goatfish can taste its way across sand with its barbels. A sand-sifting goby takes sand into its mouth and sorts it.',followUp:'Compare three searches. Is a puff of sand enough evidence that a fish caught something?'},
+  references:[
+   {title:'Fishes of Australia · Identification and night feeding',url:'https://fishesofaustralia.net.au/Home/species/583'},
+   {title:'Reef Life Survey · Yellowstripe goatfish photographs',url:'https://reeflife.org/species/mulloidichthys-flavolineatus/'},
+   {title:'Leigh Marine Laboratory review · Senses in related goatfishes',url:'https://doi.org/10.1080/00288330.2013.803985'}]}},
+ {id:'62',commonName:'Epaulette shark',scientificName:'Hemiscyllium ocellatum',group:'Fish',zone:'Shallow reef flat',scale:'30 cm juvenile in this model',inspector:{
+  question:'When one front fin lifts, what happens to the fin diagonally opposite it?',
+  lookFor:'Locate the real eye near the snout and the much larger dark spot above each front fin. Watch the pairs of fins from above and from the side.',
+  fact:'The epaulette shark can walk underwater using its paired fins. It often forages on shallow reef flats at night. It can also be active in daylight, especially at low tide.',
+  compare:'48',discovery:{label:'Check your ideas',answer:'The front and rear fins work in diagonal pairs. During slow walking, the rear fins tend to stay on the bottom longer than the front fins.',followUp:'Compare a turn with the whitetip reef shark. What does each animal push against to move forward?'},
+  references:[
+   {title:'Fishes of Australia · Habitat and markings',url:'https://fishesofaustralia.net.au/home/species/1973'},
+   {title:'Reef Life Survey · Epaulette shark photographs',url:'https://reeflife.org/species/hemiscyllium-ocellatum/'},
+   {title:'Porter and colleagues · Walking and swimming in young epaulette sharks',url:'https://pubmed.ncbi.nlm.nih.gov/35896482/'}]}}
+)

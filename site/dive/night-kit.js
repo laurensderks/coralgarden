@@ -8,13 +8,12 @@ window.nightKit=function({api,state,sites,lamps,animals}){
  book.innerHTML=`<div class="nightHead"><h2>Observation notebook</h2><button id="endBook">Back to dive</button></div>
  <p id="storeState"></p><div class="pair"></div>
  <details><summary>Things to investigate</summary>
- <p>Watch dusk from a fixed station. Which animal changes first? Hold the light level and record a second observation. Try the same comparison at dawn.</p>
- <p>Which animals would a daytime count miss? Return to one station after dark and repeat the count with the same camera light.</p>
- <p>How could you tell a light coming from an animal from a colour revealed by the torch? Try all three light settings without moving.</p>
- <p>Choose one fish in the north passage. Count the times its light disappears over ten seconds. Repeat with drifting prey. What else could hide the light?</p>
- <p>Look at one branch under the white torch. Compare the position of a polyp’s tentacles by day and after dark. What could they reach?</p>
- <p>Compare two lunar dates at the branching garden in November. Does the timing alone explain what you see?</p>
- <p>At the outer channel, compare moving water with and without luminous plankton. Which direction did the disturbance travel?</p></details>
+ <p>Make a prediction. Take two photos from the same viewpoint, explain what changed and repeat your test. Which observations support your prediction?</p>
+ <p><strong>1 · The changing shift</strong><br>Count the animals you can see from one station by day and at night. Keep your camera light the same. Watch dusk and dawn. What could you miss in a daytime count?</p>
+ <p><strong>2 · Who turned on the lights?</strong><br>Compare lights off, white torch and blue light with a filter. Which lights depend on your torch? Follow one fish in the north passage for ten seconds. Repeat your blink count with drifting prey.</p>
+ <p><strong>3 · The invisible hunter</strong><br>At the outer channel, can you tell which way an animal travelled from the flashes alone? Try again with luminous plankton set to Absent. What else could move the water?</p>
+ <p><strong>4 · The midnight garden</strong><br>Choose one branch. Compare the reach of a polyp’s tentacles by day and after dark under the white torch. What would you need to see to conclude it caught food?</p>
+ <p><strong>5 · A night of synchrony</strong><br>Compare two lunar dates at the branching garden in November. Try the same moon phase in a different season. Which cues might help corals spawn together? Can a simulation show what causes this in the wild?</p></details>
  <details><summary>Evidence and model limits</summary>
  <p>The garden combines GBR habitats. Timing, density, pigment patterns and encounter rates are illustrative. Watch dusk and Watch dawn compress twilight into 45 seconds at normal speed. An animal’s Compare after dark note identifies evidence from related species and estimated behaviour. Lights and the camera do not affect the animals. Darkness can hide a present animal. Observation speed changes the entire simulation.</p>
  <p><a target="_blank" rel="noopener" href="https://isbc-2018.sciencesconf.org/183091.html">Heron Island field survey</a>

@@ -4,16 +4,16 @@ window.createGreenTurtle=function({THREE:T,scene,camera,reef,school,renderer,not
  const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
  const {clamp,damp,smoothstep}=T.MathUtils
  const ease=(a,b,x)=>smoothstep(x,a,b),tau=Math.PI*2
- const patch=V(1.14,1.87,.572),root=new T.Group()
+ const patch=V(-.47,2.12,.572),root=new T.Group()
  root.name="Green turtle"
- root.position.set(-1.12,1.8,.93)
+ root.position.set(-2.73,2.05,.93)
  scene.add(root)
  const f={id:'50',position:root.position.clone(),heading:V(1),root,length:1.39,scale:1,
    state:'Loading turtle',bites:0,winks:0,update,
    air:1,breaths:0,surfaceZ:1.86,nose:V(),nostrilClearance:-1,
    cueAir(){if(mode!=='rise'&&mode!=='breath')requestAir=true},
    cueWink(){wink.cue=true},
-   cueFood(){hunger=1},
+   cueFood(){hunger=1;gate=-1},
    getFocus(view){return view==='face'&&face.parent?face.getWorldPosition(V()):f.position.clone()}
  }
  const bones={},lids=[],rest=[],water=V(),snip=V(),face=new T.Object3D()
@@ -21,6 +21,11 @@ window.createGreenTurtle=function({THREE:T,scene,camera,reef,school,renderer,not
  let animal,mixer,stroke,beak,tipIndex=0,effort=.53,lean=0,neck=0,bank=0,clock=0,inMacro=false
  let speed=.3,yaw=0,pitch=0,mode='seek',hunger=1,biteTime=0,bitten=false,nibbles=0
  let wander=0,vertical=0,turn=0,depart=0
+ // Broad gates give the swimmer room to choose its own line. These are
+ // steering targets only. Keep the original propulsion and yaw limits.
+ const offshore=[V(1.42,.90),V(3.05,.36),V(4.8,.62),V(5.92,1.66),
+   V(5.94,3.12),V(4.68,4.16),V(2.87,4.59),V(.73,4.18),V(-1.62,3.65),V(-2.59,2.72),V(-2.29,1.67)]
+ let gate=-1,trip=0
  // The unobstructed southern sand is beyond the last coral heads.
  const bed=V(-.04,-1.65,0)
  let settling=0
@@ -328,6 +333,7 @@ function glance(dt){
    const p=root.position
    const night=reefRhythm(school,50)
    const returning=night>.52
+   if(returning)gate=-1
    if(returning&&(mode==='seek'||mode==='feed'&&biteTime>1.55))mode='cruise'
    current(p,water)
    // Time-compressed observation model. This reserve is for scheduling,
@@ -346,8 +352,11 @@ function glance(dt){
    const bearing=Math.atan2(dy,dx),angle=delta(bearing-yaw)
    let food=mode==='seek'||mode==='feed'
    if(mode==='cruise'&&!returning){
+     if(gate>=0&&Math.hypot(p.x-offshore[gate].x,p.y-offshore[gate].y)<.88){
+       if(++gate===offshore.length)gate=-1
+     }
      hunger+=dt/36
-     if(hunger>=1&&!wink.lid&&depart<=0&&dist>1.45&&Math.abs(angle)<.68){
+     if(gate<0&&hunger>=1&&!wink.lid&&depart<=0&&dist>1.45&&Math.abs(angle)<.68){
        mode='seek';food=true
      }
    }
@@ -361,6 +370,7 @@ function glance(dt){
        biteTime-=1.83;nibbles++;bitten=false
        if(nibbles===3){
          mode='cruise';depart=3.5;food=false;hunger=0
+         if(!returning&&trip++%2===0)gate=0
        }
      }
    }
@@ -373,6 +383,10 @@ function glance(dt){
    let steer=0
    if(comeHome)steer=inPlace?0:delta(Math.atan2(bed.y-p.y,bed.x-p.x)-yaw)
    else if(food)steer=angle
+   else if(gate>=0){
+     const next=offshore[gate]
+     steer=delta(Math.atan2(next.y-p.y,next.x-p.x)-yaw)+.07*Math.sin(clock*.51)
+   }
    else{
      const aheadX=p.x+1.28*Math.cos(yaw),aheadY=p.y+1.28*Math.sin(yaw)
      const edge=Math.max(Math.abs(aheadX)/2.48,Math.abs(aheadY-.35)/1.97)

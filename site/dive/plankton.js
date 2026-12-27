@@ -22,10 +22,12 @@ window.planktonWater=function(T,current,seed){
    patches.push({p,rx:1/radius,ry:1/(radius*(.48+.81*field())),rz:1/(.16+.49*field()),weight:.55+1.3*field()})
  }
  function advect(p,dt){p.addScaledVector(current(p,water),dt)}
- function concentration(p){
+ function concentration(p,wrap=false){
    let sum=0
    for(const a of patches){
-     const x=(p.x-a.p.x)*a.rx
+     let dx=p.x-a.p.x
+     if(wrap&&Math.abs(dx)>4)dx-=8*Math.sign(dx)
+     const x=dx*a.rx
      if(Math.abs(x)>=1)continue
      const y=(p.y-a.p.y)*a.ry,z=(p.z-a.p.z)*a.rz
      const q=1-x*x-y*y-z*z
@@ -112,13 +114,17 @@ window.planktonWater=function(T,current,seed){
      if(a.cost<.019)spent.splice(i,1)
    }
    if(!density){clear(sources);return}
-   for(let i=pulses.length-1;i>=0;i--){
-     const a=pulses[i]
+   // Compact in one pass when a whole band of canopy flashes subsides.
+   let keep=0
+   const drag=Math.exp(-dt*28)
+   for(const a of pulses){
      a.age+=dt
-     if(a.age>=a.end){pulses.splice(i,1);continue}
+     if(a.age>=a.end)continue
      advect(a.p,dt)
-     a.p.addScaledVector(a.v,dt);a.v.multiplyScalar(Math.exp(-dt*28))
+     a.p.addScaledVector(a.v,dt);a.v.multiplyScalar(drag)
+     pulses[keep++]=a
    }
+   pulses.length=keep
    for(const s of sources){
      if(s.sample()===false){s.last=null;continue}
      disturb(s,s.p,s.axis,dt)
@@ -153,5 +159,14 @@ window.planktonWater=function(T,current,seed){
    const u=(a.age-a.rise)/(a.end-a.rise)
    return a.brightness*Math.exp(-4.3*u*u)*(1-smoothstep(u,.76,1))
  }
- return {step,clear,pulses,intensity,counts,get total(){return total}}
+ // Leaf wakes share the same water, latency, finite emission and drift.
+ // Use separate random draws so adding a meadow never retimes a fish wake.
+ function leafFlash(p,impulse,brightness,size,random){
+   const delay=.015+.007*random()
+   pulses.push({p,age:-delay,delay,end:.104+.092*random(),rise:.013+.013*random(),
+     brightness,size,v:impulse,kind:'seagrass'})
+   total++
+   counts.seagrass=(counts.seagrass||0)+1
+ }
+ return {step,clear,pulses,intensity,counts,concentration,leafFlash,get total(){return total}}
 }

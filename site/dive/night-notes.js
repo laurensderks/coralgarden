@@ -1,6 +1,16 @@
 // Read only after choosing the comparison. Lighting, camera direction
 // and the inspector have no influence on the simulation clock.
 window.reefNightNotes={
+  '36':{
+    question:"How does the spacing between the two barbels change as the fish searches?",
+    text:"This species feeds on open sand at night. Watch for changes in height above the bottom and compare the path of each barbel. The timing of each sweep and the sediment disturbed are estimates.",
+    evidence:"Species account",url:"https://fishesofaustralia.net.au/Home/species/583"
+  },
+  '62':{
+    question:"Can you follow a complete step by watching the same fin lift, swing and settle?",
+    text:"Young epaulette sharks can walk slowly, walk fast or swim. This animal shows a slow walk after dusk. The pattern of fin contact comes from measurements of young sharks in tanks. The route and pauses are illustrative.",
+    evidence:"Species study",url:"https://pubmed.ncbi.nlm.nih.gov/35896482/"
+  },
   '01':{
     question:"How far can you see each tentacle reach beyond its cup?",
     text:"At dusk more of the tiny tentacles project beyond their cups. Individual polyps can still draw back when a fish passes. The change in reach is an estimate for this species.",

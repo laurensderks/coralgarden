@@ -113,7 +113,7 @@ window.addWater=function(scene,school,reef,renderer){
   const sky=new T.Mesh(new T.SphereGeometry(11,48,32),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,uniforms:{seaTime:clock,tide:flow,nightMix:darkness},
     vertexShader:`varying vec3 ray;
-      void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      void main(){ray=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);}`,
     fragmentShader:`varying vec3 ray;
     ${waves}
     ${lighting}
@@ -123,11 +123,15 @@ window.addWater=function(scene,school,reef,renderer){
     }`
   }))
   sky.renderOrder=-10
+  sky.frustumCulled=false
   scene.add(sky)
+  // Keep the exact same sand grid throughout the reef. A coarser outer
+  // apron keeps the seabed continuous on long tracking shots offshore.
   const floor=new T.PlaneGeometry(16,16,180,180),p=floor.attributes.position
+  const apron=x=>x+Math.sign(x)*2*Math.max(0,Math.abs(x)-6)**2
   for(let i=0;i<p.count;i++){
-    const x=p.getX(i),y=p.getY(i)
-    p.setZ(i,sandVertex(x,y))
+    const x=apron(p.getX(i)),y=apron(p.getY(i))
+    p.setXYZ(i,x,y,sandVertex(x,y))
   }
   floor.computeVertexNormals()
   const bottom=new T.Mesh(floor,new T.MeshPhongMaterial({color:0xafa882,specular:0x12202a,shininess:6}))
@@ -142,6 +146,10 @@ window.addWater=function(scene,school,reef,renderer){
         shader.uniforms.bodies={value:bodies.map(f=>f.p)}
         shader.uniforms.axes={value:bodies.map(f=>f.d)}
       }
+      if(contact&&reef.foragers){
+        shader.uniforms.bottomFish={value:reef.foragers.map(f=>f.position)}
+        shader.uniforms.bottomAxis={value:reef.foragers.map(f=>f.heading)}
+      }
       if(contact&&reef.cuttleShade){
         shader.uniforms.mantle={value:reef.cuttleShade.body}
         shader.uniforms.facing={value:reef.cuttleShade.axis}
@@ -155,7 +163,7 @@ window.addWater=function(scene,school,reef,renderer){
       shader.vertexShader='varying vec3 marineP;\n'+shader.vertexShader.replace('#include <project_vertex>',`
         marineP=(modelMatrix*vec4(transformed,1.)).xyz;
         #include <project_vertex>`)
-      shader.fragmentShader=(reef.ledge?'uniform vec3 passing,film,slugCentre,starCentre,spines;\n':'')+(contact?'uniform vec3 bodies[4],axes[4],mantle,facing;\n':'')+'varying vec3 marineP;\n'+waves+lighting+'\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      shader.fragmentShader=(reef.ledge?'uniform vec3 passing,film,slugCentre,starCentre,spines;\n':'')+(contact?'uniform vec3 bodies[4],axes[4],mantle,facing,bottomFish[2],bottomAxis[2];\n':'')+'varying vec3 marineP;\n'+waves+lighting+'\n'+shader.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
         float a=waveLight(marineP.xy-vec2(.53,-.24)*marineP.z);
         float b=waveLight(marineP.yx*.76-vec2(-.24,.53)*marineP.z);
@@ -186,6 +194,20 @@ window.addWater=function(scene,school,reef,renderer){
          vec2 rel=vec2(dot(projected,bearing),dot(projected,vec2(-bearing.y,bearing.x)));
          float falloff=length(rel/(vec2(.15,.063)+.23*gap));
          albedo*=1.-.66*(1.-smoothstep(.22,1.24,falloff))*exp(-gap*3.1);
+         `:''}
+         ${reef.foragers?`
+         for(int j=0;j<2;j++){
+           vec3 offset=marineP-bottomFish[j];
+           float gap=max(0.,-offset.z);
+           vec2 d=bottomAxis[j].xy;
+           vec2 q=offset.xy+vec2(.18,-.14)*gap;
+           float along=dot(d,q);
+           float across=dot(vec2(-d.y,d.x),q);
+           float width=j==0?.014:mix(.009,.023,smoothstep(-.101,.029,along));
+           float core=length(vec2(along,across)/(vec2(j==0?.095:.149,width)+gap*.29));
+           float fin=j==0?0.:1.-smoothstep(.4,1.31,length(vec2(along-.081,across)/vec2(.022,.031)));
+           albedo*=1.-.69*max(fin*.8,1.-smoothstep(.26,1.29,core))*exp(-gap*9.);
+         }
          `:''}
          float substrate=length((marineP.xy-vec2(-.986,-.408))/vec2(.09,.084));
          albedo*=.45+.55*smoothstep(.83,1.09,substrate);

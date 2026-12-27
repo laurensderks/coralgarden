@@ -1,0 +1,97 @@
+/* Keep the compact information button available even when the dive hides labels. */
+#about {cursor:pointer}
+#about svg {flex:none}
+#about.guideAbout {
+  font:600 .92rem system-ui,sans-serif; color:var(--mint); background:none; border:0;
+  display:flex; align-items:center; gap:7px; min-height:44px; padding:0 9px; margin-left:auto;
+}
+#about.guideAbout:hover span {text-decoration:underline;text-underline-offset:4px}
+@media(max-width:1180px) {
+  .actions #about,.actions #nightToggle {padding:0}
+  .actions #about span,.actions #nightToggle span {display:none}
+}
+@media(max-width:1010px) {
+  .actions #help span {display:none}
+  .actions #help {padding:0}
+}
+@media(max-width:880px) {
+  #world .identity .region {font-size:.57rem;letter-spacing:.11em}
+}
+@media(max-width:760px) {
+  #world header {padding-block:12px}
+  #world .identity svg {display:none}
+  #world .identity {gap:0}
+}
+@media(max-width:560px) {
+  #world .identity .region {display:none}
+  .actions #explore {padding:0}
+  .actions #explore i {display:inline-flex}
+  .actions #explore span {display:none}
+}
+@media(max-width:500px) {
+  #world .actions {gap:3px}
+  #world .actions .glass {min-width:40px}
+  #about.guideAbout {padding:0;min-width:36px;justify-content:center}
+  #about.guideAbout span {display:none}
+}
+@media(max-width:390px) {
+  #world header {padding-inline:10px}
+  #world .actions {gap:2px}
+}
+@media(max-width:424px) {
+  .guideDestination {display:none}
+  body>header:has(.guideAbout) {gap:7px}
+}
+@media(max-width:365px) {
+  .station #world .identity {max-width:none}
+}
+html:has(#aboutDialog[open]) {overflow:hidden}
+#aboutDialog {
+  --pad:clamp(19px,4.5vw,32px);
+  width:min(680px,94vw); max-width:none; max-height:92vh; max-height:92dvh;
+  margin:auto; padding:0; overflow:hidden; color:#e9fbf9; background:#062632;
+  border:1px solid #9fe5ef4a; border-radius:22px; box-shadow:0 18px 90px #0007;
+  font:normal 16px/1.5 "Segoe UI",system-ui,sans-serif;
+}
+#aboutDialog[open] {display:flex;flex-direction:column}
+#aboutDialog::backdrop {background:#00131ec4}
+#aboutDialog .aboutMast {
+  display:flex; flex:none; align-items:center; justify-content:space-between;
+  padding:0 13px 0 var(--pad); height:clamp(95px,14vh,128px);
+  background:linear-gradient(90deg,#072d3b 0% 43%,#072d3b00 63%),
+    url("portraits/50.jpg") right 54% / 57% auto no-repeat,#072d3b;
+  border-bottom:1px solid #9fe5ef24;
+}
+#aboutName span {display:block;color:#9fedda;text-transform:uppercase;letter-spacing:.18em;font-size:.69rem;font-weight:700}
+#aboutName h2 {font:normal clamp(1.62rem,5vw,2.4rem)/1.12 Georgia,serif;letter-spacing:-.03em;margin:5px 0 0}
+#aboutDialog button {
+  display:grid;place-items:center;align-self:flex-start;margin-top:12px;min-width:42px;min-height:42px;
+  background:#021923be;color:#e0f6f6;border:1px solid #b9ebef40;border-radius:50%;cursor:pointer;padding:0;
+}
+#aboutDialog button:hover {background:#0d4859}
+#aboutDialog .aboutText {min-height:0;overflow:auto;overscroll-behavior:contain;padding:21px var(--pad) 22px;scrollbar-color:#3a6973 transparent}
+#aboutDialog .aboutText:focus-visible {outline:2px solid #ffda92;outline-offset:-4px}
+#aboutDialog p {color:#d5e9ea;font:inherit;font-size:.94rem;margin:0}
+#aboutDialog p+p {margin-top:12px}
+#aboutDialog strong {color:#f2fbfb;font-weight:650}
+#aboutDialog h3 {font:normal 1.48rem/1.2 Georgia,serif;color:#a3f0da;letter-spacing:-.02em;margin:21px 0 8px}
+#aboutDialog em {font-style:italic;color:inherit;margin:0}
+#aboutDialog .aboutContact {display:inline-block;color:#9ef2db;font-size:.92rem;font-weight:600;line-height:1.5;margin-top:10px;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#72c5b28c}
+#aboutDialog .aboutContact:hover {text-decoration-color:currentColor}
+#aboutDialog .aboutPrivacy {margin-top:21px;border-top:1px solid #9fe5ef33;padding-top:15px}
+#aboutDialog .aboutPrivacy h3 {font:650 .91rem/1.4 "Segoe UI",system-ui,sans-serif;letter-spacing:0;margin:0 0 4px}
+#aboutDialog .aboutPrivacy p {color:#b8d5da;font-size:.86rem}
+@media(max-width:520px) {
+  #aboutDialog .aboutMast {background-size:auto,59% auto;background-image:linear-gradient(90deg,#072d3b 0% 42%,#072d3b99 59%,transparent 85%),url("portraits/50.jpg")}
+  #aboutDialog .aboutText {padding-block:17px 20px}
+  #aboutDialog h3 {font-size:1.32rem}
+  #aboutDialog .aboutMast button {margin-top:8px;min-width:38px;min-height:38px}
+}
+@media(max-width:365px) {
+  #aboutName h2 {font-size:1.43rem}
+  #aboutDialog .aboutMast {height:92px}
+}
+@media(max-height:510px) {
+  #aboutDialog .aboutMast {height:68px}
+  #aboutName h2 {font-size:1.48rem;margin-top:2px}
+}

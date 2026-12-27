@@ -11,7 +11,8 @@ window.plantGarden=function(T,scene,reef,school,sites,ledge){
   ['padina',-1.18,-.91,-.115,7129,11,7,4,4,.158],
   ['nasuta',-1.68,2.01,-.01,3367,19,7,5,2,.29],
   ['damicornis',-.262,2.585,-.013,2994,15,7,4,3,.228],
-  ['muricata',-1.146,2.659,-.062,3661,27,5,4,2,.268],
+  // Leave the lower forks clear of the grazing terrace to the west.
+  ['muricata',-.956,2.623,-.062,3661,27,5,4,2,.268],
   ['turbinaria',-2.125,2.454,-.061,3442,17,6,5,4,.16],
   ['cylindracea',-.041,2.217,-.122,5128,13,6,5,5,.154],
   // East channel. Low branching corals flank two open ribbons of sand.
@@ -19,7 +20,8 @@ window.plantGarden=function(T,scene,reef,school,sites,ledge){
   ['damicornis',2.89,.256,-.139,1422,16,5,4,3,.25],
   ['opuntia',3.09,.751,-.147,3463,14,6,5,5,.207],
   ['sargassum',3.154,2.546,-.081,2913,38,5,8,5,.254],
-  ['nasuta',4.453,2.732,-.058,6971,26,5,4,2,.316],
+  // The old western holdfast was inside the neighbouring buttress.
+  ['nasuta',4.729,2.788,-.058,6971,26,5,4,2,.316],
   ['padina',4.752,1.055,-.145,1602,13,6,5,5,.186],
   ['muricata',4.71,.245,-.152,9495,17,5,4,3,.25],
   ['nasuta',4.69,-.235,-.141,2598,17,5,4,3,.267],
@@ -48,7 +50,10 @@ window.plantGarden=function(T,scene,reef,school,sites,ledge){
  }
  for(const [type,x,y,z,seed,height,density,nodes,count,radius] of groups){
    const sp=species[type],id=sp.id||'57',rng=random(seed+73),base=ledge(x,y,z,radius*1.47,radius*1.14,seed,false,!sp.flex)
-   const cfg={...initial(type),detail:0,seed,height,density,nodes,count,bank:4,extension:78}
+   // Low Acropora arms need room for a real encrusting base on these
+   // uneven shelves. Use the same proportions at inspection distance.
+   const bedRise=type==='nasuta'?.125:type==='muricata'?.08:0
+   const cfg={...initial(type),detail:0,seed,height,density,nodes,count,bank:4,extension:78,bedRise}
    const patch=createPatch({...cfg,count:Math.min(count,2)})
    const anchors=[],mat=material(sp.flex),forms=patch.forms,plants=[]
    const patchIndex=patches.length
@@ -59,12 +64,15 @@ window.plantGarden=function(T,scene,reef,school,sites,ledge){
      mesh.name=sp.name+' · '+(j+1)
      mesh.userData={reefId:id,bed:patchIndex,anchors:[]}
      for(let k=0;k<mesh.count;k++){
-       const i=k*forms.length+j,az=(i*2.39996+.33),r=count===2?.69:count===3?.62:i?Math.sqrt(i/(count-1))*.83:0
-       const a=count<=3?Math.PI*2*i/count+.19:az
+       const i=k*forms.length+j,az=(i*2.39996+.33),r=count===2&&bedRise?.56:count===2?.69:count===3?.62:i?Math.sqrt(i/(count-1))*.83:0
+       // The paired shelves have broad shoulders above the surrounding
+       // rubble. Keep the western staghorn clear of the notch at the edge.
+       const angle=count===2&&bedRise?(type==='muricata'&&i?-.10:.34):.19
+       const a=count<=3?Math.PI*2*i/count+angle:az
        const p=new V(x+radius*r*Math.cos(a),y+.86*radius*r*Math.sin(a),1)
        const hit=new T.Raycaster(p,new V(0,0,-1)).intersectObject(base,false)[0]
        if(!hit)throw Error('Missing growth surface '+type)
-       p.copy(hit.point);p.z-=.004
+       p.copy(hit.point);p.z-=bedRise?.006:.004
        const h=height*.01*(i?rng(.69,.99):1)
        const q=new T.Quaternion().setFromAxisAngle(up,rng(0,6.283)).multiply(tip)
        const m=new T.Matrix4().compose(p,q,new V(h*rng(.84,1.12),h,h*rng(.87,1.08)))

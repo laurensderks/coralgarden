@@ -579,23 +579,72 @@ function buildCoral(v,seed,random){
   }
   for(const [p,d,idx] of sockets)polyp(p,d,.0068*w,idx)
  }
+ let holdfast
  if(pink)cauliflower()
  else{
-  for(const s of shape)acropora(s)
-  // Low, spreading encrusting foot, partially buried in the reef.
-  const N=28
-  let prev
-  for(const [radius,up] of [[.18,0],[.169,.026],[.111,.072],[.051,.089]]){
-   const loop=[]
-   for(let j=0;j<N;j++){
-    const a=j*tau/N,p=radial(a).multiplyScalar(radius*(1+.14*cos(6*a)+.11*sin(9*a)))
-    loop.push(vertex(p.setY(up*(1+.12*sin(4*a))),shade(base,g(.72,1.06))))
+  const rise=v.bedRise||0
+  for(const s of shape){
+   // The attachment and the branches share a single local frame. Fit
+   // the basal skeleton below the arms before normalising colony height.
+   if(rise){
+    // A fork shares its starting point with the previous limb.
+    s.c=s.c.clone()
+    for(const p of [s.c.v0,s.c.v1,s.c.v2])p.y+=rise
    }
+   acropora(s)
+  }
+  // Low, spreading encrusting foot, partially buried in the reef.
+  const N=rise?(q?144:72):28
+  let prev
+  const start=positions.length/3
+  function growRing(loop){
    if(!prev)close(loop,V(0,0,0),base)
    else bridge(loop,prev)
    prev=loop
   }
-  close(prev,V(0,.092,0),base,true)
+  if(rise){
+   // The living crust spreads farther over the rock than it does up
+   // a branch. Distort the contact line and fuse shallow cups into the
+   // surface. Their positions are fixed across both viewing distances.
+   const rough=random(seed+651),rows=q?32:16,phase=rough(0,tau)
+   const pits=Array.from({length:55},(_,i)=>[i*turn+rough(-.13,.13),rough(.22,.86),rough(.009,.016)])
+   const nearby=Array.from({length:N},(_,i)=>pits.filter(([a])=>cos(a-i*tau/N)>.962))
+   for(let k=0;k<=rows;k++){
+    const t=k/rows,loop=[]
+    for(let j=0;j<N;j++){
+     const a=j*tau/N,u=a+.09*t*sin(a*5+phase)
+     const lobe=.13*cos(6*u)+.088*sin(9*u)+.037*cos(17*u+phase)
+     const rib=sin(14*u+phase+2*t)+.63*cos(22*u-3*t)
+     const fold=.5*sin(35*a+18*t+rib)+.37*cos(8*u-33*t+rib)
+     const top=(rise+.087)*(1+.088*sin(4*u))
+     const y=t*top*(1+.069*fold*(1-t))
+     let r=.079+.10*(1-t)**2+.014*sin(PI*t)-.026*t**9
+     r*=1+lobe+.046*rib+.026*fold
+     let lip=0,well=0
+     for(const [angle,level,size] of nearby[j]){
+      const d=Math.hypot((t-level)*top,2*.112*sin((a-angle)*.5))/size
+      if(d>1.55)continue
+      lip=max(lip,Math.exp(-9*(d-.66)**2))
+      well=max(well,Math.exp(-8*d*d))
+     }
+     r+=.007*lip-.0033*well
+     const tint=mix(base,branch,sat(.26+.42*t+.10*rib+.38*lip))
+     loop.push(vertex(radial(a).multiplyScalar(r).setY(y),shade(tint,(.88+.13*fold+.14*lip-.53*well)*rough(.86,1.11))))
+    }
+    growRing(loop)
+   }
+  }else{
+   for(const [radius,up] of [[.18,0],[.169,.026],[.111,.072],[.051,.089]]){
+    const loop=[]
+    for(let j=0;j<N;j++){
+     const a=j*tau/N,p=radial(a).multiplyScalar(radius*(1+.14*cos(6*a)+.11*sin(9*a)))
+     loop.push(vertex(p.setY(up*(1+.12*sin(4*a))),shade(base,g(.72,1.06))))
+    }
+    growRing(loop)
+   }
+  }
+  close(prev,V(0,.092+rise,0),base,true)
+  if(rise)holdfast={start,edge:start+N,end:positions.length/3}
  }
  const geom=new T.BufferGeometry()
  // Clamp the buried edge at ground level, and keep polyp length out of
@@ -613,6 +662,7 @@ function buildCoral(v,seed,random){
   positions[i]=(positions[i]-(i%3===1?bottom:0))/height
   response[i]/=height
  }
+ if(holdfast)geom.userData.holdfast=holdfast
  geom.setAttribute('position',new T.Float32BufferAttribute(positions,3))
  geom.setAttribute('color',new T.Float32BufferAttribute(colors,3))
  geom.setAttribute('response',new T.Float32BufferAttribute(response,3))
@@ -976,7 +1026,7 @@ function grow(v,seed){
 function createPatch(v,cache=new Map()){
  const spec=species[v.type],shapes=Math.min(v.count,v.bank)
  const forms=[],placements=[],bounds=new T.Box3()
- const key=[v.type,v.seed,v.density,v.maturity,v.nodes,v.width,v.detail,spec.flex?0:v.extension].join('-')
+ const key=[v.type,v.seed,v.density,v.maturity,v.nodes,v.width,v.detail,spec.flex?0:v.extension,v.bedRise||0].join('-')
  let bytes=0,tris=0
  for(let i=0;i<shapes;i++){
   const id=key+'-'+i

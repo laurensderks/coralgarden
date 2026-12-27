@@ -1,6 +1,6 @@
 /* The fish and cell populations are stepped at 60 Hz. None of the
    behavioural inputs come from the camera, torch or selected subject. */
-window.nightLife=function({T,scene,reef,school,garden,life,polyps,seed,optic,state,shark,swimmers}){
+window.nightLife=function({T,scene,reef,school,garden,life,polyps,seed,optic,state,shark,swimmers,meadow}){
  const {fx,depth,u,spill}=optic,V=T.Vector3,{clamp,smoothstep}=T.MathUtils,pi=Math.PI
  let key=seed^93771
  const rand=()=>((key=Math.imul(key,1664525)+1013904223>>>0)/4294967296)
@@ -194,34 +194,49 @@ window.nightLife=function({T,scene,reef,school,garden,life,polyps,seed,optic,sta
  // Soft emission kernels, depth tested at each point. Plankton are not
  // animated stars. A short impulse is advected and decays in its own water.
  function emitters(count){
-   const g=new T.BufferGeometry(),xyz=new T.BufferAttribute(new Float32Array(count*3),3),power=new T.BufferAttribute(new Float32Array(count*2),2)
+   const g=new T.BufferGeometry(),xyz=new T.BufferAttribute(new Float32Array(count*3),3),power=new T.BufferAttribute(new Float32Array(count*3),3)
    g.setAttribute('position',xyz);g.setAttribute('pulse',power)
    const points=new T.Points(g,new T.ShaderMaterial({uniforms:u,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-    vertexShader:`uniform vec2 px;attribute vec2 pulse;varying vec3 flash;
+    vertexShader:`uniform vec2 px;attribute vec3 pulse;varying vec4 flash;
      void main(){
        vec4 p=modelViewMatrix*vec4(position,1.);
        float size=abs(pulse.y)*projectionMatrix[1][1]/(-p.z*px.y);
+       // Keep a sub-pixel photocyte visible as a fine optical point.
+       // Cap near-field scatter, especially when passing between blades.
+       if(pulse.z>0.)size=clamp(size,6.5,28.);
+       if(pulse.z<0.)size=clamp(size,8.,43.);
        gl_PointSize=clamp(size,4.,140.);
-       flash=vec3(pulse.x,pulse.y,-p.z);gl_Position=projectionMatrix*p;
+       flash=vec4(pulse.x,pulse.y,-p.z,pulse.z);gl_Position=projectionMatrix*p;
      }`,
-    fragmentShader:depth+`varying vec3 flash;
+    fragmentShader:depth+`varying vec4 flash;
       void main(){
-       if(flash.z>sceneZ()+.00025)discard;
+       if(flash.z>sceneZ()+(flash.w>0.?.00037:.00025))discard;
        vec2 v=gl_PointCoord-.5;
        float r=dot(v,v),d=flash.z;
        if(r>.25)discard;
        float halo=exp(-r*22.);
        float bright=flash.y<0.?halo*.042:halo*.27+1.03*exp(-r*122.);
-       gl_FragColor=vec4(.115,.65,1.,flash.x*bright*exp(-.20*d*d)*smoothstep(.66,.95,dark));
+       vec3 hue=vec3(.115,.65,1.);
+       if(flash.w>0.){
+         hue=vec3(.175,1.,.635);
+         bright=halo*.24+1.12*exp(-r*95.);
+       }else if(flash.w<0.){
+         float core=exp(-r*124.);
+         hue=mix(vec3(.036,.37,1.),vec3(.40,.96,1.),clamp(core*.56+flash.x*.32,0.,1.));
+         bright=.32*halo+1.10*core;
+       }
+       gl_FragColor=vec4(hue,flash.x*bright*exp(-.20*d*d)*smoothstep(.66,.95,dark));
       }`}))
    points.frustumCulled=false;fx.add(points)
    let i=0
-   return {add(p,f,size){if(i<count){xyz.setXYZ(i,p.x,p.y,p.z);power.setXY(i++,f,size)}},
+   return {add(p,f,size,kind=0){if(i<count){xyz.setXYZ(i,p.x,p.y,p.z);power.setXYZ(i++,f,size,kind)}},
      finish(){g.setDrawRange(0,i);xyz.needsUpdate=power.needsUpdate=true;i=0}}
  }
- const flashes=emitters(950)
+ const flashes=emitters(4096)
  const plankton=planktonWater(T,school.current,seed)
  const {pulses}=plankton,sources=[]
+ const ripple=meadow&&nightMeadow(T,meadow,plankton,school.current,seed)
+ const hydroids=reefHydroids({T,scene,reef,school,garden,group,seed})
  function source(kind,width,sample){
    sources.push({kind,width,sample,p:new V(),axis:new V()})
  }
@@ -341,7 +356,10 @@ window.nightLife=function({T,scene,reef,school,garden,life,polyps,seed,optic,sta
    for(const f of group)sense(f,t)
    for(const f of group)swim(f,dt,t)
    separate()
-   plankton.step(dt,life.mode.night?state.density:0,sources)
+   const density=life.mode.night?state.density:0
+   plankton.step(dt,density,sources)
+   ripple?.(t,density)
+   hydroids.step(dt,t,life.mode.night)
    spawn(dt)
  }
  function prepare(camera,level,macro){
@@ -376,9 +394,12 @@ window.nightLife=function({T,scene,reef,school,garden,life,polyps,seed,optic,sta
        if(power>.001)flashes.add(p,power,-.022)
      }
    }
+   hydroids.prepare(camera,state.clock,macro,flashes)
    for(const a of pulses){
+     const grass=a.kind==='seagrass'
+     if(grass&&(macro||a.p.distanceToSquared(camera.position)>13))continue
      const power=plankton.intensity(a)
-     if(power>0)flashes.add(a.p,power,a.size)
+     if(power>0)flashes.add(a.p,power,a.size,grass?-1:0)
    }
    flashes.finish()
    let i=0
@@ -401,7 +422,7 @@ window.nightLife=function({T,scene,reef,school,garden,life,polyps,seed,optic,sta
  }
  return {step,prepare,group,clearFlashes(){plankton.clear(sources)},restart(){age=0;released=0;for(const b of seeds)b.p.copy(b.base)},
    pick(list){if(root.visible)for(const f of group)list.push(f.body)},
-   stats(){return {age,sharkFlashes:plankton.counts.shark||0,flashSources:{...plankton.counts},released,
+   stats(){return {age,hydroidBursts:hydroids.bursts,hydroidCount:hydroids.colonies.length,sharkFlashes:plankton.counts.shark||0,flashSources:{...plankton.counts},released,
      bundles:eggs.count,pulses:pulses.filter(a=>a.age>0).length,total:plankton.total,food:preyMesh.count,
      school:group.map(f=>({id:f.i,p:f.p.toArray(),dir:f.dir.toArray(),on:f.light,opens:f.opens,feeding:f.feeding,eaten:f.eaten}))}}}
 }

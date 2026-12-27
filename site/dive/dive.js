@@ -58,7 +58,7 @@ function initialise(){
    if(i<school.fish.length)return 'Puller '+number(i)
    const id=fishId(i)
    if(id==='59')return 'Fusilier '+number(garden.allFish[i].number-1)
-   return records.get(id).commonName+(+id>=40?'':' '+number(garden.allFish.slice(0,i).filter(f=>f.id===id).length))
+   return records.get(id).commonName+(id==='36'||+id>=40?'':' '+number(garden.allFish.slice(0,i).filter(f=>f.id===id).length))
  }
  garden.animals.forEach((m,j)=>m.userData.fishIndex=school.fish.length+j)
 
@@ -148,7 +148,7 @@ function initialise(){
  const additions=[]
  if(garden.sand){
    const api={THREE,scene,camera,reef,school,garden,ocean,renderer,notify,prepareSubject}
-   for(const build of [window.createGreenTurtle,window.createSeahorses,window.createRiders,window.createCuttlefish]){
+   for(const build of [window.createGreenTurtle,window.createSeahorses,window.createRiders,window.createCuttlefish,window.createNightForagers]){
      if(!build)continue
      for(const f of build(api)){
        const i=garden.allFish.push(f)-1
@@ -180,7 +180,7 @@ function initialise(){
  const skin=makeLivingSkin(scene,branches,cups,macro)
  const warm=makeMacroLight(renderer,branches,cups,reef,skin)
  const wakeSwimmers=additions.filter(f=>f.id==='48'||f.id==='50')
- const night=life&&window.makeNightDive?.({T,scene,reef,school,garden,life,polyps,seed,swimmers,branches,cups,skin,diver,camera,canvas,macro,shark:additions.find(f=>f.id==='48'),
+ const night=life&&window.makeNightDive?.({T,scene,reef,school,garden,life,polyps,seed,swimmers,meadow,branches,cups,skin,diver,camera,canvas,macro,shark:additions.find(f=>f.id==='48'),
    resetInput,hideCard,leaveMacro,labels,setLight,see,release,notify,startMacro,
    resume(){if(paused)$('pause').click()}})
  if(night)renderView.night=night.optic
@@ -218,16 +218,18 @@ function initialise(){
    pointer.set(2*(x-r.left)/r.width-1,1-2*(y-r.top)/r.height)
    ray.setFromCamera(pointer,camera)
    const candidates=clickable.concat(skin.group.children).filter(m=>m.visible)
+   for(const animal of additions)if(animal.spur?.visible)candidates.push(animal.spur)
    ledgeView?.pick(candidates)
    night?.pick(candidates)
    for(const animal of additions)animal.root.traverseVisible(m=>{
+     if(m.isMesh&&m.userData.reefId==='61'){candidates.push(m);return}
      if(!m.isMesh||m.userData.skipInspect)return
      m.userData.fishIndex=animal.root.userData.fishIndex
      candidates.push(m)
    })
    const contact=ray.intersectObjects(candidates,false)[0],hit=contact?.object
    pickedPart=hit?.userData.reefId==='58'?meadow.targetAt(contact.point.x,contact.point.y):hit?.userData.anchors?.[contact.instanceId]||hit
-   if(ledge?.states[hit?.userData.reefId])pickedPart=garden.sites[hit.userData.reefId]
+   if(hit?.userData.reefId==='61'||ledge?.states[hit?.userData.reefId])pickedPart=garden.sites[hit.userData.reefId]
    contactRaised=hit?.userData.joined&&hit.geometry.attributes.color.getY(contact.face.a)>.28
    branchPoint=hit?.userData.colony===0?contact.point:undefined
    if(hit?.userData.satellite)hit.userData.lensPoint=contact.point.clone()
@@ -535,9 +537,9 @@ function initialise(){
  for(const o of subjects){
    const id=o.id, i=garden.allFish.findIndex((f,k)=>fishId(k)===id)
    if(id!=='01'&&i<0&&!garden.sites[id])continue
-   if(id==='01'||id==='11'||id==='21'||id==='50'||id==='48'||id==='31'){
+   if(id==='01'||id==='11'||id==='21'||id==='50'||id==='48'||id==='31'||id==='36'||id==='61'){
      const h=document.createElement('h3')
-     h.textContent=id==='31'?'Rock terraces and the night ledge':id==='48'?'Shark, remora and east channel':id==='50'?'Turtle and seahorses':id==='21'?'03  ·  Where the sand comes from':id==='01'?'01  ·  Sheltered garden':'02  ·  Cleaning station'
+     h.textContent=id==='36'?'Foraging on the reef flat':id==='61'?'Living habitat':id==='31'?'Rock terraces and the night ledge':id==='48'?'Shark, remora and east channel':id==='50'?'Turtle and seahorses':id==='21'?'03  ·  Where the sand comes from':id==='01'?'01  ·  Sheltered garden':'02  ·  Cleaning station'
      $('encounters').append(h)
    }
    const b=document.createElement('button')
@@ -576,9 +578,10 @@ function initialise(){
    const clam=observing==='08'&&diver.mode==='observe'&&!macro.active
    const atLantern=diver.mode==='observe'&&!macro.active&&observing==='60'
    const atRock=diver.mode==='observe'&&!macro.active&&ledge?.states[observing]
-   const id=atRock||table||cauliflower||meadowView||clam?observing:diver.index>=0&&!macro.active?fishId(diver.index):null
+   const atSponge=!macro.active&&diver.mode==='observe'&&observing==='61'
+   const id=atSponge||atRock||table||cauliflower||meadowView||clam?observing:diver.index>=0&&!macro.active?fishId(diver.index):null
    const host=$('animalTools')
-   host.hidden=!atLantern&&!atRock&&bed==null&&!table&&!cauliflower&&!clam&&+id<40
+   host.hidden=!atLantern&&!atRock&&bed==null&&!table&&!cauliflower&&!clam&&id!=='36'&&+id<40
    $('findAnimals').hidden=macro.active||diver.mode==='follow'||diver.mode==='observe'
    if(host.hidden)return
    const animal=garden.allFish[diver.index]
@@ -588,6 +591,11 @@ function initialise(){
      btn.textContent=text;btn.onclick=()=>{run();canvas.focus()}
      host.append(btn)
      return btn
+   }
+   if(atSponge){
+     action('Thorny seahorse',()=>follow(garden.allFish.findIndex(a=>a.id==='52')))
+     action('Sponge notes',()=>{pickedPart=garden.sites['61'];inspect(-1,innerWidth/2,'61')})
+     return
    }
    if(atLantern){
      action('Wider view',()=>night.place('ledge'))
@@ -685,6 +693,12 @@ function initialise(){
      sync()
      return
    }
+   if(id==='36'||id==='62'){
+     const detail=id==='36'?['barbels','Barbels']:['feet','Walking fins']
+     for(const [key,text] of [['whole','Whole'],['face','Face'],detail])action(text,()=>setPart(key)).dataset.part=key
+     host.firstElementChild.setAttribute('aria-pressed','true')
+     return
+   }
    if(id==='48'||id==='56'){
      for(const [key,text] of [['whole','Whole'],['face',id==='56'?'Head disc':'Face']])action(text,()=>setPart(key)).dataset.part=key
      host.firstElementChild.setAttribute('aria-pressed','true')
@@ -695,6 +709,7 @@ function initialise(){
    const parts=table?[['whole','Whole'],['polyps','Polyps'],['below','Below']]:
      cauliflower?[['whole','Whole'],['polyps','Polyps'],['shelter','Shelter']]:
      [['whole','Whole'],['face','Face'],['grip','Tail grip']]
+   if(id==='52')parts.push(['sponge','Sponge'])
    for(const [key,text] of parts){
      if(key==='grip'&&id==='50')continue
      action(text,()=>setPart(key)).dataset.part=key
@@ -788,6 +803,9 @@ function initialise(){
      diver.observe(spot);labels();canvas.focus()
    }
  }
+ const aboutDialog=$('aboutDialog')
+ $('about')?.addEventListener('click',resetInput)
+ aboutDialog?.addEventListener('close',resetStats)
  $('settings').onclick=()=>showPanel(true)
  $('help').onclick=()=>showPanel(false)
  $('chooseGo').onclick=()=>{panel.close();follow(Number($('choose').value))}
@@ -964,7 +982,7 @@ function initialise(){
    const elapsed=previous?(now-previous):0
    const dt=Math.max(0,Math.min(.15,elapsed*.001))
    previous=now
-   if(document.hidden){requestAnimationFrame(draw);return}
+   if(document.hidden||aboutDialog?.open){requestAnimationFrame(draw);return}
    measure(now,elapsed)
    let simulated=0
    if(!paused&&!panel.open){

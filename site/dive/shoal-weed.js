@@ -68,6 +68,11 @@ window.plantShoalWeed=function(T,scene,reef,garden,school,bottom){
    const a=x+.12*Math.sin(4.7*y)+.062*Math.sin(x*7+y*5),b=y+.14*Math.sin(3*x)
    score[i]=.49*field(a*1.59,b*2.1)+.31*field(a*3.3,b*5.4)+.16*field(10*a,11*b)+.04*random()
    score[i]+=.66*(1-smoothstep(Math.hypot(x-3.83,y+.014),.11,.338))
+   // Leave feeding hollows in the meadow, separate from the ray's
+   // feeding sites and both larger animals’ resting places. Preserve the
+   // same total planted area and noise field outside the two hollows.
+   if(((x-2.32)/.542)**2+((y+.87)/.477)**2<1+.06*Math.sin(19*x+12*y))continue
+   if(((x+2.01)/.52)**2+((y+2.47)/.53)**2<1+.1*Math.sin(13*x-9*y))continue
    order.push(i)
  }
  order.sort((a,b)=>score[b]-score[a])
@@ -124,7 +129,7 @@ window.plantShoalWeed=function(T,scene,reef,garden,school,bottom){
      'vec4 shoot=instanceMatrix*vec4(transformed,1.);',
      'vec2 root=instanceMatrix[3].xy;',
      'float beat=seconds*1.74-root.x*5.7+root.y*4.2;',
-     'float variety=fract(sin(dot(root,vec2(87.344,314.04)))*8543.34);',
+     'float variety=.5+.5*sin(dot(root,vec2(87.344,314.04)));',
      'shoot.xy+=(shoot.xy-root)*(.57*variety-.24)*along;',
      'float ripple=sin(beat-along*2.2)+.33*sin(1.63*beat+root.x*12.7);',
      'float drag=flow*.32+.114*ripple+.048*sin(seconds*2.29+dot(root,vec2(24.,9.))-along);',
@@ -206,10 +211,28 @@ window.plantShoalWeed=function(T,scene,reef,garden,school,bottom){
  const targetAt=(x,y,size=.18)=>({userData:{reefId:'58',size,focus:V(x,y,reefSandHeight(x,y)+.063)}})
  garden.sites['58']=targetAt(3.83,-.014)
  const stats={sandCells:available,meadowCells:target,sandM2:available*dx*dx,meadowM2:target*dx*dx,coverage:target/available,tiles:meshes.length}
- return {stats,meshes,targetAt,update(camera,level,time,macro){
+ function advance(time){
    const dt=Math.max(0,time-seconds.value)
    flow.value+=(clamp(school.flowX*7,-1,1)-flow.value)*(1-Math.exp(-3.8*dt))
    seconds.value=time
+ }
+ // The tallest leaf, evaluated in world coordinates using the same curve,
+ // tip flex and phase as the GPU. Sampling stays independent of render LOD.
+ function blade(a,k,t,u,out){
+   const x=a[k+12],y=a[k+13],z=a[k+14],h=a[k+10]
+   const beat=t*1.74-x*5.7+y*4.2
+   const variety=.5+.5*Math.sin(87.344*x+314.04*y)
+   const arc=(1-Math.cos(.86*u))/.86*(1+(.57*variety-.24)*u)
+   const ripple=Math.sin(beat-u*2.2)+.33*Math.sin(1.63*beat+x*12.7)
+   const drag=flow.value*.32+.114*ripple+.048*Math.sin(t*2.29+x*24+y*9-u)
+   const reach=h*u*u
+   return out.set(
+     x+arc*(a[k]*Math.cos(.1)+a[k+4]*Math.sin(.1))+reach*(drag+.092*(variety-.5)),
+     y+arc*(a[k+1]*Math.cos(.1)+a[k+5]*Math.sin(.1))+reach*.078*Math.sin(beat*.79+x*3-u),
+     z+h*Math.sin(.86*u)/.86-.42*reach*drag*drag)
+ }
+ return {stats,meshes,targetAt,advance,blade,density,update(camera,level,time,macro){
+   advance(time)
    for(const m of meshes){
      const dist=m.boundingBox.distanceToPoint(camera.position)
      m.visible=!macro&&dist<4.9
