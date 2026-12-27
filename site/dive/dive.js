@@ -182,7 +182,8 @@ function initialise(){
  const updateHabitat=window.attachHabitatStudy?.(garden,camera,renderer,branches.mesh.material.map,prepareSubject)
  let rockVisible=garden.sites['08'].userData.pocket.visible
  const cups=makeCupDetail(reef,scene)
- const renderView=macroLens(renderer)
+ const renderSize=new T.Vector2()
+ const renderView=macroLens(renderer,renderSize)
  const skin=makeLivingSkin(scene,branches,cups,macro)
  const warm=makeMacroLight(renderer,branches,cups,reef,skin)
  const wakeSwimmers=additions.filter(f=>f.id==='48'||f.id==='50')
@@ -939,12 +940,18 @@ function initialise(){
    camera.fov=T.MathUtils.clamp(THREE.MathUtils.radToDeg(2*Math.atan(.39/camera.aspect)),30,71)
    camera.updateProjectionMatrix()
    const ratio=Math.min(devicePixelRatio,[1,1.25,1.75][level],Math.sqrt(3200000/(innerWidth*innerHeight)))
-   // On compact Retina screens a 1:1 CSS backing store scales by an
-   // integer. Avoid a filtered full-screen composite on every frame.
-   aligned=level===0&&!overBudget&&devicePixelRatio>=2&&Number.isInteger(devicePixelRatio)&&innerWidth*innerHeight<=1100000
+   // Keep the display surface stable on compact Retina screens. Resizing
+   // a live WebGL canvas on quality changes can blank the WebKit layer.
+   // Vary the reef targets instead, using the existing lens to present them.
+   const retina=devicePixelRatio>=2&&Number.isInteger(devicePixelRatio)&&innerWidth*innerHeight<=1100000
+   aligned=retina&&level===0&&!overBudget
+   const density=aligned?1:ratio*[.68,.91,1][level]
+   renderSize.set(Math.max(1,Math.floor(innerWidth*density)),Math.max(1,Math.floor(innerHeight*density)))
    $('world').classList.toggle('lightView',level===0)
    canvas.classList.toggle('aligned',aligned)
-   renderer.setDrawingBufferSize(innerWidth,innerHeight,aligned?1:ratio*[.68,.91,1][level])
+   const output=retina?1:density
+   if(canvas.width!==Math.floor(innerWidth*output)||canvas.height!==Math.floor(innerHeight*output))
+     renderer.setDrawingBufferSize(innerWidth,innerHeight,output)
    resetStats()
  }
  function measure(now,ms){
@@ -1108,7 +1115,7 @@ function initialise(){
    branches.update(camera)
    reef.updateColonies(camera,level,!$('card').hidden&&selectedId==='01'?pickedPart:diver.observationMesh)
    skin.update(level,camera,diver.mode==='follow'?diver.focusDistance:0)
-   cups.update(camera,canvas.height,level,'adaptive',macro.active?macro.distance-.0035:0)
+   cups.update(camera,renderSize.y,level,'adaptive',macro.active?macro.distance-.0035:0)
    polyps.update(time,garden.allFish,camera,undefined,school.food,school)
    const focalLength=innerHeight*.5*camera.projectionMatrix.elements[5]
    for(let i=0;i<swimmers.length;i++){
@@ -1168,7 +1175,7 @@ function initialise(){
      })
      const clam=garden.sites['08'].userData
      return {night:night?.stats(),clam:{embedded:clam.pocket.visible,withdrawal:clam.response.value},ledge:life?.snapshot(),subjects,meadow:meadow?.stats,bedDetail:garden.beds?.detailed,beds:garden.beds?.patches.map(b=>[b.type,b.count,b.triangles]),bed:diver.observationMesh?.userData.bed,fine:swimmers.concat(garden.meshes).filter(o=>o.userData.inspectionDetail&&o.geometry?.userData.master).map(o=>[o.userData.reefId,o.userData.fishIndex,o.geometry.userData.master]),frames,time,level,sand:garden.sand?.stats,assets,seed,visits:garden.station.visits,contacts:garden.station.attendant?.catches,life:garden.fish.map(f=>[f.id,f.state,f.catches,f.p.toArray()]),observing,selectedId,macro:macro.active,joined:skin.count,zoom:camera.zoom,cups:cups.stats,tips:branches.mesh.visible,polyps:polyps.mesh.visible,position:camera.position.toArray(),yaw:camera.rotation.z,
-       mode:diver.mode,index:diver.index,selected,paused,draws:renderer.info.render.calls,performanceLog,resolution:[canvas.width,canvas.height],focusDistance:diver.focusDistance,
+       mode:diver.mode,index:diver.index,selected,paused,draws:renderer.info.render.calls,performanceLog,resolution:renderSize.toArray(),focusDistance:diver.focusDistance,
        fusiliers:fusiliers&&{...fusiliers.stats(),overview:diver.schoolView,drawn:shoal.meshes.map(m=>m.count),fish:fusiliers.fish.map(f=>{
          const p=f.position.clone().project(camera)
          return {index:f.index,position:f.position.toArray(),heading:f.heading.toArray(),state:f.state,catches:f.catches,screen:[innerWidth*(1+p.x)*.5,innerHeight*(1-p.y)*.5,p.z]}

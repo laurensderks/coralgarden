@@ -1,7 +1,7 @@
 /* Linear-light exposure with a depth-tested second pass for biological
    emission. Forward scatter attenuates the torch twice along its path. */
 window.nightOptics=function(T,reef,branches,cups,skin,state,garden){
- const stage=new T.Scene(),fx=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1),size=new T.Vector2()
+ const stage=new T.Scene(),fx=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1)
  const u={base:{value:null},zMap:{value:null},px:{value:new T.Vector2()},clipD:{value:new T.Vector2()},fovScale:{value:new T.Vector2()},principal:{value:new T.Vector2()},lamp:{value:0},gain:{value:0},dark:reef.ledge.dark,moon:{value:0},morning:{value:0},now:{value:0}}
  const depth=`uniform sampler2D zMap;
    uniform vec2 px,clipD,fovScale,principal;
@@ -158,14 +158,15 @@ window.nightOptics=function(T,reef,branches,cups,skin,state,garden){
      gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(0.,3.,11.)/255.,edge*101./255.);
    }`})))
  let rt,reflected
- function render(renderer,scene,camera,level){
-   renderer.getDrawingBufferSize(size)
+ function render(renderer,scene,camera,level,size){
    const samples=level===2?2:0
    if(!rt||rt.width!==size.x||rt.height!==size.y||rt.samples!==samples){
      disposeTarget()
      rt=new T.WebGLRenderTarget(size.x,size.y,{samples,colorSpace:T.SRGBColorSpace,depthTexture:new T.DepthTexture(size.x,size.y)})
-     u.base.value=rt.texture;u.zMap.value=rt.depthTexture;u.px.value.set(1/size.x,1/size.y)
+     u.base.value=rt.texture;u.zMap.value=rt.depthTexture
    }
+   // gl_FragCoord is in target pixels for the depth and coral passes.
+   u.px.value.set(1/size.x,1/size.y)
    u.clipD.value.set(camera.near,camera.far)
    const proj=camera.projectionMatrix.elements
    u.fovScale.value.set(1/proj[0],1/proj[5])
@@ -190,6 +191,8 @@ window.nightOptics=function(T,reef,branches,cups,skin,state,garden){
    }
    fluorescence.render(renderer,camera,rt)
    renderer.setRenderTarget(null);renderer.info.autoReset=false
+   // The final exposure and light organs use display pixels.
+   u.px.value.set(1/renderer.domElement.width,1/renderer.domElement.height)
    renderer.render(stage,ortho)
    renderer.autoClear=false
    try{renderer.render(fx,camera)}

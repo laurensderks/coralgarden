@@ -6,9 +6,10 @@ window.createDiver=function(camera,school,obstacles,notify){
   // The full dive includes a southern patch of open sand for the ray's
   // gliding turns. Keep the compact garden and station bounds elsewhere.
   const south=school.sand?-3.2:-1.55,east=school.sand?5.25:2.5,north=school.sand?3.3:2.45
-  // Look down across the main coral beds from the top of the swimming range.
-  const start=garden?new V(-.21,-2.65,1.12):school.sand?new V(-1.51,-1.38,.315):school.station?new V(1.31,-.956,.347):new V(0,-1.015,.278), up=new V(0,0,1)
-  const initialYaw=garden?.16:0, initialPitch=garden?-.352:school.sand?-.27:-.03
+  // Look just above the seagrass, between the Sargassum and the sponge.
+  // Home shares this pose with the first frame of the full garden.
+  const start=garden?new V(-.95,-1.925,-.092):school.sand?new V(-1.51,-1.38,.315):school.station?new V(1.31,-.956,.347):new V(0,-1.015,.278), up=new V(0,0,1)
+  const initialYaw=garden?.664:0, initialPitch=garden?.107:school.sand?-.27:-.03
   const position=camera.position, velocity=new V(), move=new V(), direction=new V()
   const gaze=new V(),destination=new V(),delta=new V(),old=new V(),normal=new V()
   const current=new V(),buoy=new V(),carry=new V()
@@ -297,8 +298,17 @@ window.createDiver=function(camera,school,obstacles,notify){
     for(const f of school.fish){
       const gap=f.length?.018+f.length*.46:.029+.05*f.scale
       if(p.distanceToSquared(f.position)<gap*gap){
-        normal.subVectors(p,f.position).normalize()
-        p.copy(f.position).addScaledVector(normal,gap)
+        normal.subVectors(p,f.position)
+        // The ray glides under the opening camera. Its long tail sets
+        // the horizontal clearance, but the disc and fin stroke are low.
+        if(f.id==='30'){
+          const height=.078
+          normal.z*=gap/height
+          if(normal.lengthSq()>=gap*gap)continue
+          normal.setLength(gap)
+          normal.z*=height/gap
+          p.copy(f.position).add(normal)
+        }else p.copy(f.position).addScaledVector(normal.normalize(),gap)
       }
     }
     const shellView=ctrl.mode==='observe'&&fixed?.mesh?.userData.reefId==='08'

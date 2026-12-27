@@ -1,9 +1,9 @@
 /* Depth-aware lens for Branch close-up. The near plane and focus distance
    follow the orbit. Light mode bypasses the depth effect. */
-window.macroLens=function(renderer){
+window.macroLens=function(renderer,size){
   const T=THREE
   let target=null
-  const size=new T.Vector2(),pass=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1)
+  const pass=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1)
   const uniforms={
     photo:{value:null},depthMap:{value:null},texel:{value:new T.Vector2()},
     subject:{value:0},focal:{value:.15},clip:{value:new T.Vector2()},projection:{value:1000}
@@ -137,9 +137,8 @@ window.macroLens=function(renderer){
   function draw(scene,camera,macro,level,diver){
     const sizeOfSubject=macro.active?0:(diver?.lensSpan||diver?.subjectSize||0)
     const night=draw.night
-    if(night?.active){release();return night.render(renderer,scene,camera,level)}
+    if(night?.active){release();return night.render(renderer,scene,camera,level,size)}
     night?.disposeTarget()
-    renderer.getDrawingBufferSize(size)
     // Keep the same output colour space when Auto drops a tier. Changing
     // from a render target to the canvas would recompile every reef shader.
     const samples=level===0?0:2
