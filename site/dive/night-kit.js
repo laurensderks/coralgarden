@@ -31,7 +31,11 @@ window.nightKit=function({api,state,sites,lamps,animals}){
    let location='Free camera'
    if(api.macro.active)location='Coral macro'
    else if(diver.mode==='observe'&&diver.observationMesh?.userData.reefId==='60')location='Passage · fish '+(diver.observationMesh.userData.individual+1)
+   else if(diver.mode==='observe'&&diver.observationMesh?.userData.reefId==='64'){
+     location='Hydroids · '+({colony:'colony',polyp:'feeding polyp',runners:'runners'})[diver.observationMesh.userData.part]
+   }
    else for(const [name,p,q] of Object.values(sites)){
+     if(!p||!q)continue
      const d=new T.Vector3(...q).sub(new T.Vector3(...p)).normalize()
      if(camera.position.distanceTo(new T.Vector3(...p))<.002&&camera.getWorldDirection(new T.Vector3()).dot(d)>.9999)location=name
    }

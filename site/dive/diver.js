@@ -44,7 +44,7 @@ window.createDiver=function(camera,school,obstacles,notify){
     mounted=false
     route.reset()
     if(fixed?.mesh?.userData.pocket)fixed.mesh.userData.pocket.visible=true
-    if(special){
+    if(special||fixed?.hydroid){
       camera.near=oldNear;camera.updateProjectionMatrix()
       special=false
     }
@@ -136,7 +136,7 @@ window.createDiver=function(camera,school,obstacles,notify){
     orbit=turtle?bearing+(part==='face'?.32:1.03):-1.92
     elevation=turtle?(part==='face'?.10:.36):.10
     range=f.length*(turtle?(part==='whole'?1.03:.29):part==='whole'?1.71:part==='face'?.52:.48)
-    if(f.id==='36'||f.id==='62'){
+    if(f.id==='36'||f.id==='62'||f.id==='63'){
       orbit=bearing+(part==='face'?.84:part==='barbels'?.47:1.46)
       elevation=part==='feet'?.98:part==='barbels'?.22:f.id==='62'?.48:.24
       range=f.length*({whole:.84,face:.32,feet:.55,barbels:.36}[part]||.88)
@@ -243,6 +243,13 @@ window.createDiver=function(camera,school,obstacles,notify){
     }
     if(id==='61'){range=.296;orbit=-1.74;elevation=.25}
     if(id==='58'){elevation=s>.4?1.13:.49;range=s*1.60;near=.067;far=2.2}
+    if(id==='64'){
+      // These subjects are smaller than the normal swimming clearance.
+      // Orbit the living tip itself, keeping its motion relative to the rock.
+      fixed.hydroid=true
+      range=s*1.66;near=s*.64;far=s*3.1
+      camera.near=.0003;camera.updateProjectionMatrix()
+    }
     if(m.userData.satellite){
       if(m.userData.lensPoint){
         fixed.position=m.userData.lensPoint.clone()
@@ -276,7 +283,7 @@ window.createDiver=function(camera,school,obstacles,notify){
   function scroll(horizontal,vertical){
     const gain=ctrl.reduced?.58:1
     sideTravel=clamp(sideTravel+horizontal*gain,-.24,.24)
-    dolly(vertical*gain*(special?range*4:1))
+    dolly(vertical*gain*(special||fixed?.hydroid?range*4:1))
   }
   // Conservative ellipsoid contact. Short substeps prevent a fast dolly crossing a ledge.
   const before=new V()
@@ -432,7 +439,7 @@ window.createDiver=function(camera,school,obstacles,notify){
   // inspection camera the clearance of a macro lens instead of a diver.
   function trackResident(f,dt,advance,paused){
     const turtle=f.id==='50'||f.id==='48'||f.id==='56'
-    const point=part==='whole'?f.position:f.getFocus?.(part)||f.position
+    const point=part==='whole'&&!f.cleaning?f.position:f.getFocus?.(part)||f.position
     if(advance)dolly(-advance*dt*range*1.35)
     if(!paused&&!ctrl.reduced){
       elapsed+=dt
@@ -440,16 +447,18 @@ window.createDiver=function(camera,school,obstacles,notify){
       if(!resume)manual=false
     }
     const fusilier=f.id==='59'
-    const forager=f.id==='36'||f.id==='62'
+    const forager=f.id==='36'||f.id==='62'||f.id==='63'
     if(!manual&&(forager||turtle||(f.id==='40'&&part!=='above'&&!ctrl.reduced)||(fusilier&&part==='whole'))){
       const bearing=Math.atan2(f.heading.y,f.heading.x)+(forager?(part==='face'?.84:part==='barbels'?.47:1.46):fusilier?1.42:f.id==='40'?1.28:f.id==='56'?1.44:f.id==='48'?1.29:part==='face'?.32:1.03)
-      orbit=wrap(orbit+clamp(wrap(bearing-orbit),-1.6,1.6)*(1-Math.exp(-dt*(f.id==='40'?4.5:2.1))))
+      const lead=part==='whole'&&f.id==='36'?.26*f.cleaning:0
+      orbit=wrap(orbit+clamp(wrap(bearing+lead-orbit),-1.6,1.6)*(1-Math.exp(-dt*(f.id==='40'?4.5:2.1))))
     }
     const turn=manual||ctrl.reduced?0:Math.sin(elapsed*.41)*(turtle?.19:.12)
     arc+=(turn-arc)*(1-Math.exp(-dt*2))
     carry.subVectors(point,gaze).clampLength(0,fusilier?dt*.94:f.length*dt*2)
     gaze.copy(point)
-    const dist=range/(2*Math.tan(camera.fov*Math.PI/360))*Math.max(1,(part==='sponge'?1.65:fusilier||turtle||forager?1.20:f.id==='40'?1.18:.70)/camera.aspect)
+    const allowance=part==='whole'&&!manual&&f.cleaning?(f.id==='63'?.64:.18)*f.cleaning:0
+    const dist=range*(1+allowance)/(2*Math.tan(camera.fov*Math.PI/360))*Math.max(1,(part==='sponge'?1.65:fusilier||turtle||forager?1.20:f.id==='40'?1.18:.70)/camera.aspect)
     const lift=manual||ctrl.reduced?0:.028*Math.sin(elapsed*.71)
     // Stay submerged. Tilt the sightline towards the surface along a
     // constant-radius arc, so a high angle doesn't squash the framing.
@@ -471,6 +480,22 @@ window.createDiver=function(camera,school,obstacles,notify){
   function track(dt,advance,strafe,lift,paused){
     const f=fixed||school.fish[ctrl.index]
     if(strafe||lift)look(strafe*dt*1.4,lift*dt)
+    if(fixed?.hydroid){
+      if(advance)dolly(-advance*dt*range*1.35)
+      gaze.copy(fixed.position)
+      const fit=Math.max(1,.27/(Math.min(1,camera.aspect)*Math.tan(camera.fov*Math.PI/360)))
+      viewpoint(orbit,elevation,1)
+      direction.subVectors(destination,gaze)
+      const n=fixed.mesh.userData.normal
+      // Keep the lens on the water side even at a steep cave face.
+      const dot=direction.dot(n)
+      if(dot<.12)direction.addScaledVector(n,.12-dot).normalize()
+      position.copy(gaze).addScaledVector(direction,range*fit)
+      ctrl.focusDistance=range*fit
+      yaw=Math.atan2(-direction.x,-direction.y)
+      pitch=-Math.asin(clamp(direction.z,-1,1))
+      return
+    }
     if(special)return trackResident(f,dt,advance,paused)
     if(advance)dolly(-advance*dt*.16)
     // Share part of the subject's displacement immediately. The rest reaches

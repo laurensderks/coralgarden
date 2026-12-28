@@ -121,6 +121,10 @@ nav{width:100%;justify-content:space-around;padding:5px;gap:0}nav button{flex-di
 #encounters small{color:#8abdc3;margin-left:auto;font-size:.72rem}
 #encounters h3{font-size:.7rem;text-transform:uppercase;color:#9acacb;letter-spacing:.14em;border-top:1px solid var(--stroke);padding-top:12px}
 #behaviour{color:#b1ecdb;font-size:.86rem;margin-top:12px}
+.hydroidViews{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px}
+.hydroidViews button{flex:1 0 auto;min-height:35px;font-size:.81rem;border-radius:10px;padding:6px 8px;border:1px solid var(--stroke)}
+.hydroidViews button[aria-pressed=true]{color:var(--ink);background:var(--mint)}
+#world:has(#questionBox:not([hidden])) #animalTools button[data-hydroid-notes]{display:none}
 #subject button[hidden]{display:none}
 #who{line-height:1.15}
 @media(max-width:880px){.actions a span,#help span{display:none}.actions .glass{padding:0}#explore{padding:0 10px}}

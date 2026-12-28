@@ -6,6 +6,22 @@ window.reefRecords.push({id:'60',commonName:'Twofin flashlightfish',scientificNa
  references:[{title:'Fishes of Australia · northern GBR',url:'https://fishesofaustralia.net.au/Home/species/3734'},
  {title:'Hellinger et al. · feeding experiments and video',url:'https://doi.org/10.1371/journal.pone.0170489'},
  {title:'Jägers et al. · schooling and spacing',url:'https://www.nature.com/articles/s41598-021-85770-w'}]}})
+window.reefRecords.push({id:'64',commonName:'Colonial hydroids',scientificName:'Hydrozoa · modelled on Obelia',group:'Cnidarians',zone:'South rim and rocky ledges',scale:'Stems about 1–6 cm tall',inspector:{
+ compare:'01',
+ fact:'Each star is a feeding polyp. It waits with its tentacles spread. Tiny capsules called nematocysts fire threads that can sting or entangle prey. A tentacle bends to bring the catch to the mouth. Even with its tentacles out, a polyp may let food pass while it digests.',
+ question:'Which tentacle touches the drifting larva first?',
+ lookFor:'Choose Feeding polyp and follow a golden crustacean larva, called a nauplius. Watch the mouth open. Try Add plankton just after a meal, then Reverse flow. The model slows the drift and shortens feeding and digestion.',
+ discovery:{label:'Read the anatomy',answer:'The feeding polyp, or hydranth, sits in a clear cup called a hydrotheca. The raised tip carrying its mouth is the hypostome. Its movement here draws on observations of another hydroid, Hydractinia. Larger cases in the branch forks hold reproductive tissue.',followUp:'Choose Runners. Trace an upright stem (hydrocaulus) down to the network of tubes (hydrorhiza) that anchors the colony. Food can travel through these tubes, called stolons. Which other stems could share this meal?'},
+ references:[
+   {title:'Video · watch Obelia polyps feeding under a microscope',url:'https://www.youtube.com/watch?v=ZQ-sF8nY5M4&t=35s'},
+   {title:'Miglietta et al. · prey capture and digestion in hydroids',url:'https://www.vliz.be/imisdocs/publications/232610.pdf#page=3'},
+   {title:'Acadia University · how Obelia tentacles catch prey',url:'https://plato.acadiau.ca/courses/biol/reekie/1113/beach/obelia.htm'},
+   {title:'Houvenaghel · mouth movements in Hydractinia',url:'https://www.vliz.be/imisdocs/publications/ocrd/129014.pdf#page=6'},
+   {title:'Museums Victoria · colony photographs and anatomy',url:'https://collections.museumsvictoria.com.au/species/14019'},
+   {title:'Jan Watson · branching patterns and feeding cups',url:'https://nimpis.marinepests.gov.au/species/species/12'},
+   {title:'University of Puget Sound · how polyps share food',url:'https://www.pugetsound.edu/puget-sound-museum-natural-history/exhibits/marine-panel/sea-thread-hydroid'},
+   {title:'Heron Island · luminous hydroids on the reef',url:'https://isbc-2018.sciencesconf.org/183091.html'}
+ ]}})
 window.makeNightDive=function(api){
  const {T,reef,branches,cups,skin,camera,diver,canvas,life,notify,macro}=api,V=T.Vector3
  const state={clock:0,time:'Day',lamp:0,moon:.1,prey:false,density:1,event:'ordinary',speed:1}
@@ -18,6 +34,7 @@ window.makeNightDive=function(api){
    garden:['Branching garden',[-.105,-.74,.363],[-.115,.035,.297]],
    channel:['Outer channel',[.72,-1.52,.75],[1.82,-1.43,.469]],
    rim:['South rim',[1.27,-3.01,.232],[1.27,-2.55,-.03]],
+   hydroids:['Hydroid colony'],
    east:['Eastern meadow',[3.87,-.53,.085],[3.81,-.01,-.175]]
  }
  const dock=document.createElement('aside')
@@ -74,6 +91,10 @@ window.makeNightDive=function(api){
    $('patch').value=state.density
  }
  function place(id){
+   if(id==='hydroids'){
+     api.resetInput();api.see('64');$('nightSite').value=id
+     return
+   }
    const [,p,q]=sites[id]
    api.release();api.resetInput();diver.place(new V(...p),new V(...q))
    $('nightSite').value=id;canvas.focus()

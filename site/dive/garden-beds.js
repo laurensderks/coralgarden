@@ -1,7 +1,7 @@
 /* Real nursery geometries, in metres. Keep each bed grouped for culling.
    The original observation models remain at their own study stations. */
 window.plantGarden=function(T,scene,reef,school,sites,ledge){
- const {initial,createPatch,species,random}=window.gardenNursery
+ const {initial,createPatch,species,random,fanMotion,fanSurface}=window.gardenNursery
  const V=T.Vector3,up=new V(0,0,1),tip=new T.Quaternion().setFromAxisAngle(new V(1,0,0),Math.PI/2)
  const patches=[],meshes=[],clock={value:0},flow={value:0}
  const groups=[
@@ -29,6 +29,49 @@ window.plantGarden=function(T,scene,reef,school,sites,ledge){
   ['damicornis',3.155,-1.451,-.039,8321,23,6,4,3,.297]
  ]
  const choices=new Map()
+ const studyAlga=type=>type==='padina'||type==='turbinaria'
+ function bladeMaterial(flex,type){
+   const fan=type==='padina'
+   const mat=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:23,specular:0x191c17})
+   mat.customProgramCacheKey=()=>type+'-1'
+   mat.onBeforeCompile=s=>{
+     Object.assign(s.uniforms,{seconds:clock,current:flow,flex:{value:flex}})
+     s.vertexShader=fanMotion+`
+       uniform float seconds,current,flex;
+       attribute vec3 response;
+       ${fan?'attribute vec4 fan;':''}
+       varying vec4 blade;
+     `+s.vertexShader.replace('#include <begin_vertex>',`
+       blade=${fan?'fan':'vec4(position,0.)'};
+       // The beds stand on +Z. Resolve flow against the rotated blade,
+       // then transform the deflection back into the instance's rest frame.
+       mat3 basis=mat3(normalize(instanceMatrix[0].xyz),normalize(instanceMatrix[1].xyz),normalize(instanceMatrix[2].xyz));
+       float phase=seconds*1.35+dot(instanceMatrix[3].xy,vec2(5.3,3.9));
+       ${fan?`
+         float facing=basis[0].x*cos(response.y)+basis[2].x*sin(response.y);
+         vec3 bend=fanBend(response,phase,current,facing);
+       `:'vec3 bend=stemBend(response.x,phase,current);'}
+       vec3 transformed=position+transpose(basis)*bend.xzy*(flex*current);
+     `)
+     s.fragmentShader=fanSurface+'\n'+s.fragmentShader
+       .replace('#include <color_fragment>',`
+         #include <color_fragment>
+         diffuseColor.rgb=${fan?'fanColour(diffuseColor.rgb)':'crownColour(diffuseColor.rgb,blade.xyz)'};
+       `)
+       .replace('#include <opaque_fragment>',`
+         // Thin blades transmit warm light. Keep the underside and rolled
+         // edge legible without transparent sorting through nested fans.
+         vec3 N=inverseTransformDirection(normal,viewMatrix);
+         float glint=pow(1.-abs(dot(normalize(vViewPosition),normal)),3.);
+         float through=max(0.,-N.z);
+         float thin=${fan?'smoothstep(.2,6.,blade.y)':'.19'};
+         outgoingLight+=thin*(through*.30+.054+glint*.092)*diffuseColor.rgb*vec3(1.24,.94,.70);
+         outgoingLight/=1.+.42*max(vec3(0.),outgoingLight-.29);
+         #include <opaque_fragment>
+       `)
+   }
+   return mat
+ }
  function material(flex){
    const mat=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:11,specular:0x142122})
    mat.customProgramCacheKey=()=>flex?'algae-1':'coral-1'
@@ -55,7 +98,7 @@ window.plantGarden=function(T,scene,reef,school,sites,ledge){
    const bedRise=type==='nasuta'?.125:type==='muricata'?.08:0
    const cfg={...initial(type),detail:0,seed,height,density,nodes,count,bank:4,extension:78,bedRise}
    const patch=createPatch({...cfg,count:Math.min(count,2)})
-   const anchors=[],mat=material(sp.flex),forms=patch.forms,plants=[]
+   const anchors=[],mat=studyAlga(type)?bladeMaterial(sp.flex,type):material(sp.flex),forms=patch.forms,plants=[]
    const patchIndex=patches.length
    let triangles=0
    for(const [j,f] of forms.entries()){
@@ -72,7 +115,7 @@ window.plantGarden=function(T,scene,reef,school,sites,ledge){
        const p=new V(x+radius*r*Math.cos(a),y+.86*radius*r*Math.sin(a),1)
        const hit=new T.Raycaster(p,new V(0,0,-1)).intersectObject(base,false)[0]
        if(!hit)throw Error('Missing growth surface '+type)
-       p.copy(hit.point);p.z-=bedRise?.006:.004
+       p.copy(hit.point);p.z-=bedRise?.006:type==='padina'?.0065:.004
        const h=height*.01*(i?rng(.69,.99):1)
        const q=new T.Quaternion().setFromAxisAngle(up,rng(0,6.283)).multiply(tip)
        const m=new T.Matrix4().compose(p,q,new V(h*rng(.84,1.12),h,h*rng(.87,1.08)))
@@ -93,7 +136,7 @@ window.plantGarden=function(T,scene,reef,school,sites,ledge){
    if(!sites[id])sites[id]=target
    reef.obstacles.push([x,y,z+height*.003,radius*1.06,radius*.86,height*.0052])
  }
- // Keep just one inspection bed at nursery standard detail. Build its two
+ // Keep just one inspection bed at a time. Build its two
  // seed variants separately and discard their buffers when the camera moves on.
  let active,generation=0
  function observe(index){
@@ -110,11 +153,19 @@ window.plantGarden=function(T,scene,reef,school,sites,ledge){
      if(current!==generation)return
      const mesh=next.plants[j]
      const {cfg}=next
-     const patch=createPatch({...cfg,count:1,seed:cfg.seed+32491*j,detail:1})
+     const patch=createPatch({...cfg,count:1,seed:cfg.seed+32491*j,detail:studyAlga(cfg.type)?2:1})
      mesh.geometry=patch.forms[0].geo
      if(j+1<next.plants.length)requestAnimationFrame(()=>load(j+1))
    }
    requestAnimationFrame(()=>load(0))
  }
- return {patches,meshes,choices,observe,get detailed(){return active?.plants.filter((m,i)=>m.geometry!==active.forms[i].geo).length||0},update(t){clock.value=t;flow.value=T.MathUtils.clamp(school.flowX*7,-1,1)}}
+ // During free swimming, upgrade before a plant fills the view. A wider
+ // exit distance prevents constant rebuilds while hovering beside a bed.
+ const algae=patches.filter(b=>studyAlga(b.type))
+ function approach(camera){
+   const near=algae.find(b=>b.anchors.some(({userData:m})=>
+     camera.position.distanceToSquared(m.focus)<(m.size*(active===b?3.35:2.48))**2))
+   observe(near?.target.userData.bed)
+ }
+ return {patches,meshes,choices,observe,approach,get detailed(){return active?.plants.filter((m,i)=>m.geometry!==active.forms[i].geo).length||0},update(t){clock.value=t;flow.value=T.MathUtils.clamp(school.flowX*7,-1,1)}}
 }

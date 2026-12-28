@@ -235,7 +235,7 @@ function appendPolyps(geom,sites,detail,pink,extension){
 
 return {orientPolyp,appendPolyps}
 })();
-const {buildCoral}=(()=>{
+const {buildCoral,shadeColony}=(()=>{
 // Reef nursery • Procedural colonies. All lengths here are relative to the
 // requested height. Keep the scaffold independent of surface tessellation.
 const {PI,sin,cos,abs,max,min,round,ceil,floor,sqrt}=Math
@@ -698,9 +698,9 @@ function buildCoral(v,seed,random){
 // Approximate the diffuse light lost to neighbouring branches. Depth is
 // sampled along independent directions into a small temporary depth buffer.
 // Store the result in vertex pigment so that GLB exports keep this relief.
-function shadeColony(geom){
+function shadeColony(geom,blades=false){
  const pos=geom.attributes.position.array,normal=geom.attributes.normal.array,col=geom.attributes.color.array
- const W=256,depth=new Float32Array(W*W),N=pos.length/3
+ const W=blades?112:256,depth=new Float32Array(W*W),N=pos.length/3
  const ids=new Int32Array(N),heights=new Float32Array(N),total=new Float32Array(N),weight=new Float32Array(N)
  const center=geom.boundingBox.getCenter(V()),scale=(W-3)/geom.boundingBox.getSize(V()).length()
  const cx=center.x,cy=center.y,cz=center.z
@@ -714,10 +714,20 @@ function shadeColony(geom){
    depth[px]=max(depth[px],z);ids[i]=px;heights[i]=z
   }
   for(let i=0,k=0;i<N;i++,k+=3){
-   const f=max(.11,normal[k]*sun.x+normal[k+1]*sun.y+normal[k+2]*sun.z)
+   const face=normal[k]*sun.x+normal[k+1]*sun.y+normal[k+2]*sun.z
+   const f=max(.11,blades?abs(face):face)
    const at=ids[i],z=heights[i],near=depth[at]-z
    const shadow=max(depth[at+1],depth[at-1],depth[at+W],depth[at-W])-z
    total[i]+=f*(.73*sat((near-.006)*21)+.27*sat((shadow-.019)*13));weight[i]+=f
+  }
+ }
+ if(blades){
+  // Smooth visibility across each sheet without blurring across a split.
+  const idx=geom.index.array
+  for(let i=0;i<N;i++)heights[i]=total[i]/weight[i]
+  for(let i=0;i<idx.length;i+=3){
+   const a=idx[i],b=idx[i+1],c=idx[i+2],s=heights[a]+heights[b]+heights[c]
+   total[a]+=s;total[b]+=s;total[c]+=s;weight[a]+=3;weight[b]+=3;weight[c]+=3
   }
  }
  for(let i=0,k=0;i<N;i++,k+=3){
@@ -726,9 +736,9 @@ function shadeColony(geom){
  }
 }
 
-return {buildCoral}
+return {buildCoral,shadeColony}
 })();
-const {random,createPatch}=(()=>{
+const {random,createPatch,fanSurface,fanMotion}=(()=>{
 const {sin,cos,PI,sqrt,pow}=Math, tau=2*PI, turn=2.39996323
 const vec=(...v)=>new T.Vector3(...v), Y=vec(0,1,0)
 const radial=(a,h=0)=>vec(cos(a),h,sin(a))
@@ -926,73 +936,219 @@ function grow(v,seed){
    chain(radial(a).multiplyScalar(r(.01,round?.096:.21)).setY(.004),a,n,r(.66,1.13))
   }
  }
+ // A blade is one continuous flared sheet. Share the vertices below
+ // each tear, part the two sides above it, and curl the actual rim back.
+ const fanData=[]
  function fans(){
-  const base=col('#74391c'),edge=col('#ffdf97'),band=col('#c68140')
-  fixedBase(.095,base)
+  const umber=col('#55351e'),shell=col('#ebdfc3'),ochre=col('#be8742')
+  const rows=[12,32,52][q],rolls=[3,6,10][q]
+  const cols=Math.ceil([18,42,76][q]/n)
+  const sat=x=>Math.min(1,Math.max(0,x))
+  const ease=x=>sat(x)**2*(3-2*sat(x))
+  // Irregular, low mass of fibres with short attachments to the rock.
+  tube([vec(0,0,0),vec(0,.032,0),vec(0,.072,0),vec(0,.088,0)],
+       [.074,.083,.048,.019],umber,12+6*q,true,.18)
+  for(let k=0;k<13;k++){
+   const d=radial(offset+turn*k),b=radial(offset+turn*k+.24)
+   tube([step(vec(0,.064,0),b,.03),step(vec(0,.024,0),d,.064),step(vec(0,0,0),b,.115+.021*cos(k*8))],
+        [.012,.011,.002],shade(umber,.82+.21*sin(k)),4+q,true,.13)
+  }
+  for(let k=0;k<p.length/3;k++)fanData.push(0,0,-1,0)
   for(let i=0;i<density;i++){
-   const a=phase(i),o=radial(a).multiplyScalar(.046).setY(.028),tilt=r(.12,1.06)
-   const dir=radial(a).multiplyScalar(sin(tilt)).setY(cos(tilt))
-   const across=radial(a+PI/2),normal=across.clone().cross(dir)
-   const L=r(.6,1.025),width=r(.53,.9)*w,twist=r(-.35,.35),wave=r(0,tau)
-   const sectors=[3,6,10][q],steps=[14,28,48][q],split=[0,...Array.from({length:n-1},()=>r(.11,.43)*age),0]
-   const pigment=mix(band,col('#a55f33'),r(0,.68))
-   for(let l=0;l<n;l++){
-    let prev
-    for(let h=0;h<=steps+2;h++){
-     const y=Math.min(1,h/steps),lip=Math.max(0,h-steps),ring=[]
-     for(let j=0;j<=sectors;j++){
-      const f=j/sectors,u=2*((l+f)/n)-1
-      const cut=split[l]*pow(1-f,4)+split[l+1]*pow(f,4)
-      const phi=width*(u+(.10*age/n)*sin((f-.5)*PI)*pow(y,9))
-      const R=L*(.034+.948*y-y**6*cut+.035*y*sin(7*u+wave)-.015*lip*lip+.014*y*sin(17*u))
-      const sag=.27*y*y+twist*u*y+.07*sin(10*u+wave+y*3)*y*y
-      const pt=step(step(step(o,dir,R*cos(phi)),across,R*sin(phi)),normal,L*(sag-.026*lip))
-      const banding=.5+.5*sin((R/L)*31+u*.8+.35*sin(u*6))
-      const tone=mix(mix(base,pigment,.32+.64*y),edge,lip?.84:.14*banding+pow(banding,4)*(.19+.4*age))
-      ring.push(at(pt,shade(tone,.9+.10*cos(40*phi)),vec(.28*y*y,Math.abs(cos(a)),wave)))
+   const a=phase(i),tier=(i+.5)/density
+   const tilt=.39+.79*tier+r(-.067,.067),twist=r(-.155,.155)
+   const L=r(i?.81:.985,1.015)*(1-.13*tier),origin=radial(a).multiplyScalar(.025+.033*tier).setY(.055)
+   const width=Math.min(2.62,w*r(1.02,1.33)/(.42+.61*sin(tilt)))
+   const wave=r(0,tau),sway=r(0,tau),base=r(.5,5.3)
+   const mineral=r(.10,.96)*(.49+.61*age),bands=r(8.0,12.6)
+   const pigment=mix(ochre,col('#937241'),r(.03,1))
+   const young=mix(pigment,col('#d6ab5e'),r(.1,.62))
+   const edges=[-1],splits=[0]
+   for(let j=1;j<n;j++){
+    edges.push(2*(j+r(-.32,.32))/n-1)
+    // Many shallow scallops, a few tears running much further down.
+    splits.push(age*(r()<.44?r(.17,.58):r(.012,.099)))
+   }
+   edges.push(1);splits.push(0)
+   let prev
+   for(let h=0;h<=rows+rolls;h++){
+    const t=Math.min(h/rows,1),lip=Math.max(0,(h-rows)/rolls),ring=[]
+    let seam
+    for(let l=0;l<n;l++){
+     const side=[]
+     for(let j=0;j<=cols;j++){
+      const f=j/cols,u=edges[l]+(edges[l+1]-edges[l])*f
+      if(!j&&l&&t<=1-splits[l]){
+       side.push(seam)
+       continue
+      }
+      const part=cut=>cut*ease((t+cut-1)/Math.max(cut,.001))
+      const left=part(splits[l]),right=part(splits[l+1])
+      const gap=left*(1-f)**3-right*f**3
+      const spread=u+.102*gap+.029*sin(3*u+wave+2*t)
+      const angle=a+width*spread+.15*t*sin(sway+2.4*t)+.039*u*sin(t*6+wave)
+      const fold=sin(5.2*u+wave+1.55*t)+.42*cos(10.4*u+sway-1.6*t)
+      const ripple=.013*sin(16*u+wave)+.007*cos(27*u+sway)+.003*sin(51*u+2*sway)
+      const raw=tilt+.31*(t-.42)+.13*u*u+twist*u+.075*fold*(.42+.58*t)
+                 +t**4*(ripple+.148*gap)
+      const lean=raw>1.31?1.31+.19*Math.tanh((raw-1.31)/.19):raw
+      // Growth rings follow the blade, with small variations at the free edge.
+      const scallop=.033*sin(5*u+sway)+.018*cos(9*u-wave)+.54*ripple
+      const notch=.021*(1-Math.cos(PI*2*f))*(.45+age)
+      const radius=.032+t*(.909+.055*cos(2.5*u+wave))+
+                   t**5*(scallop+notch-.067*u**6)-.13*Math.abs(gap)
+      const phaseR=bands*(radius+.009*sin(3*u+wave+3*t)+.022*cos(5*t+sway))+.13*sin(17*radius+wave)
+      const fine=.5+.5*cos(tau*phaseR)
+      // Cross-section of an involute lip. Its diameter is about a millimetre
+      // on a 10 cm plant. Tighten the last half turn towards the centre.
+      const curl=lip*4.54,rr=.0057*(1-.26*lip)*(.94+.18*cos(8*u+sway))
+      const out=rr*sin(curl),back=rr*(1-cos(curl))+.0011*t*t*fine
+      const phi=lean+.28
+      const horizontal=L*(.78*radius*sin(lean)+out*sin(phi)-back*cos(phi))
+      const vertical=L*(radius*cos(lean)+out*cos(phi)+back*sin(phi))
+      const pt=step(origin,radial(angle),horizontal)
+      pt.y+=vertical
+      const chalk=sat(mineral+.14*sin(3*u+sway+2*t)+.09*cos(7*u-4*t+wave))
+      const light=(.32+.65*ease(t*1.26)+.054*fold)*(.90+.12*cos(wave))
+      // Leave an approximate pigment and mineral pattern in vertex colours
+      // for GLB readers that have no access to the live surface shader.
+      const c=mix(mix(umber,young,ease(t+.08)),shell,
+          chalk*(.058+.20*fine**2)+lip*.34)
+      const id=at(pt,shade(c,light),vec(t*t*(.91-.27*tier),a,wave))
+      fanData.push(base+width*spread*.52,phaseR,chalk,lip)
+      side.push(id)
      }
-     if(prev)link(prev,ring,false)
-     prev=ring
+     seam=side[cols]
+     if(prev)link(prev[l],side,false)
+     ring.push(side)
     }
+    prev=ring
    }
   }
  }
-
  function turbinaria(){
-  const base=col('#694324'),olive=col('#9e952c'),straw=col('#dfb74d')
-  fixedBase(.075,base)
-  for(let i=0;i<density;i++){
-   const a=phase(i),H=r(.62,1),lean=r(.16,.48)
-   const path=[vec(0,.03,0)],rr=[.019],cc=[base]
-   for(let j=1;j<=n;j++){
-    const t=j/n,h=H*(.12+.88*t)
-    path.push(radial(a+.17*sin(5*t)).multiplyScalar(h*lean).setY(h))
-    rr.push(.018-.011*t);cc.push(mix(base,olive,t))
-   }
-   tube(path,rr,cc)
-   for(let j=1;j<=n;j++){
-    const t=j/n,root=path[j]
-    for(let k=0;k<2;k++){
-     const angle=a+j*turn+PI*k+r(-.24,.24)
-     const d=radial(angle,.63+t+r(-.21,.21)).normalize()
-     const [u,b]=axes(d),L=r(.126,.18)*(.66+.43*age)*(1-.24*t**5),R=L*.41*w
-     const c=mix(col('#775520'),olive,r(.1,.55)+t*.41)
-     const steps=q===0?9:q===1?18:30
-     let prev
-     for(const [l,scale,clr] of [[0,.13,base],[.38,.31,c],[.85,.97,c],[1,1,straw],[.91,.8,olive],[.76,.04,base]]){
-      const ring=[]
-      for(let m=0;m<steps;m++){
-       const theta=tau*m/steps
-       const point=step(root,d,L*l)
-       const rad=scale*R*(1+.21*cos(3*theta)+.04*sin(5*theta))
-       const tooth=(m%2===1&&l===1)?(.042+age*.13):0
-       const point2=step(step(step(point,u,rad*cos(theta)),b,rad*sin(theta)),d,L*tooth)
-       ring.push(at(point2,shade(clr,.91+.09*sin(theta*5))))
-      }
-      if(prev)link(prev,ring)
-      prev=ring
-     }
+  const base=col('#624226'),stalk=col('#7d642b'),amber=col('#ad7936')
+  const olive=col('#79762e'),straw=col('#ddc782')
+  const facets=[5,8,10][q]
+  // A low knot and forking runners, on the same scale as the basal axes.
+  tube([vec(0,0,0),vec(0,.025,0),vec(0,.06,0)],[.042,.046,.019],base,facets+3,true,.19)
+  for(let i=0;i<8;i++){
+   const a=offset+i*turn,d=radial(a),elbow=step(vec(0,.012,0),d,.055)
+   tube([vec(0,.043,0),elbow,step(vec(0,.002,0),radial(a+.17),.097+.026*sin(a*7))],
+        [.015,.009,.004],base,facets,true,.08)
+   tube([elbow,step(vec(0,.002,0),radial(a-.26),.089)],[.007,.002],stalk,facets)
+  }
+  function blade(root,angle,t,L){
+   // The narrow stalk grades into a solid, three-sided trumpet. The
+   // blade faces obliquely up and its centre is a shallow depression.
+   const d=radial(angle,.27+.56*t+r(-.17,.29)).normalize()
+   const lateral=radial(angle+PI/2),up=lateral.clone().cross(d)
+   const tip=d.clone().lerp(Y,r(.12,.43)).normalize(),high=lateral.clone().cross(tip)
+   const R=L*w*r(.43,.57),spin=r(0,tau),skew=r(.73,1.04),bend=r(-.09,.09)
+   const side=mix(col('#634320'),mix(olive,amber,r(.0,.81)),.39+.59*t)
+   const face=mix(side,olive,r(.04,.54)),edge=mix(face,straw,r(.28,.67))
+   const teeth=Math.floor(r(12,18)),segments=[1,2,4][q]
+   const spikes=Array.from({length:teeth},()=>[r(.062,.23)*(.55+.57*age),r(-.26,.26),r(.16,.81)])
+   const axis=(theta,vertical)=>step(lateral.clone().multiplyScalar(cos(theta)),vertical,sin(theta)*skew)
+   const load=vec(root.y,0,0)
+   const centre=s=>step(step(step(root,d,L*s*(1-.29*s)),tip,L*.29*s*s),lateral,bend*L*s*s)
+   const rim=theta=>1+.147*cos(3*theta+spin)+.041*cos(6*theta+2*spin)+.031*sin(5*theta-spin)+.019*sin(8*theta)
+   const undulation=theta=>.076*sin(3*theta+spin+.6)+.031*cos(5*theta-spin)+.018*sin(9*theta)
+   const profile=[
+    // axial distance, radius, radial and axial extent of teeth, pigment
+    [0,.115,0,0,base],[.245,.154,0,0,shade(side,.67)],
+    [.44,.27,0,0,side],[.65,.50,0,0,side],[.82,.715,.03,.02,face],
+    [.916,.872,.14,.18,face],[.955,.959,.51,.51,mix(face,edge,.47)],
+    [.985,1,1,1,edge],[1,.978,.83,.91,mix(edge,straw,.19)],
+    [.982,.89,.15,.22,face],[.967,.72,0,0,face],
+    [.987,.59,0,0,mix(face,edge,.31)],[.966,.49,0,0,shade(face,.78)],
+    [.936,.292,0,0,shade(face,.72)],[.921,.106,0,0,shade(face,.67)]
+   ]
+   let prev
+   for(let k=0;k<profile.length;k++){
+    if(!q&&![0,2,4,7,10,13].includes(k))continue
+    if(q===1&&[1,3,6,14].includes(k))continue
+    const [s,z,flare,point,c]=profile[k],ring=[]
+    const vertical=up.clone().lerp(high,s).normalize(),pivot=centre(s)
+    for(let j=0;j<teeth*segments;j++){
+     const m=Math.floor(j/segments),f=j/segments-m
+     const [size,offset,slope]=spikes[m],next=spikes[(m+1)%teeth]
+     const theta=tau*(m+f+offset*(1-f)+next[1]*f)/teeth
+     const tooth=q?(f<.5?size:next[0])*(1-2*Math.min(f,1-f))**2.4:(j%2?size:0)
+     const wing=1+(rim(theta)-1)*Math.min(1,z*2)
+     const rad=R*(z*wing+flare*tooth*(1.3-slope*.54))
+     const h=z*undulation(theta)+point*tooth*(.51+slope)
+     const pt=step(step(pivot,axis(theta,vertical),rad),tip,R*h)
+     const flute=.082*cos(3*theta+spin)+.031*sin(11*theta+4*s+spin)
+     ring.push(at(pt,shade(c,1+flute+tooth*point),load))
     }
+    if(prev)link(prev,ring)
+    prev=ring
+   }
+   const mid=at(centre(.919),shade(face,.66),load)
+   for(let j=0;j<prev.length;j++)index.push(prev[j],prev[(j+1)%prev.length],mid)
+   // A second, discontinuous crown of smaller inward-facing spines.
+   // Each emerges from the raised ridge inside the outer serrations.
+   if(q){
+    const count=Math.floor(r(6,11))
+    for(let j=0;j<count;j++){
+     const theta=spin+tau*(j+r(-.23,.23))/count,rad=axis(theta,high)
+     const foot=step(step(centre(.953),rad,.594*R*rim(theta)),tip,.59*R*undulation(theta))
+     const length=R*r(.171,.353)*(.67+.41*age),width=R*r(.072,.121)
+     const dir=step(tip,rad,r(-.49,.24))
+     const sides=q===1?4:8
+     let last
+     for(const s of q===1?[0,.44]:[0,.31,.60]){
+      const ring=[]
+      for(let k=0;k<sides;k++){
+       const pt=step(step(foot,dir,s*length),axis(k*tau/sides,high),width*(1-s)**1.54)
+       ring.push(at(pt,mix(face,edge,s*1.3),load))
+      }
+      if(last)link(last,ring)
+      last=ring
+     }
+     const peak=at(step(foot,dir,length),mix(edge,straw,.67),load)
+     for(let k=0;k<sides;k++)index.push(last[k],last[(k+1)%sides],peak)
+    }
+   }
+  }
+  const stems=[],crowns=[],count=n*2+2
+  for(let i=0;i<density;i++){
+   const a=phase(i),H=r(.66,1),lean=r(.18,.42),sway=r(0,tau)
+   const path=[],rr=[],cc=[]
+   for(let j=0;j<=count;j++){
+    const t=j/count,h=j?H*(.115+.885*(1-(1-t)**1.26)):.028
+    path.push(radial(a+.18*sin(5*t+sway)).multiplyScalar(.009+h*lean).setY(h))
+    rr.push(.014-.008*t);cc.push(mix(base,stalk,t))
+   }
+   tube(path,rr,cc,facets,true,.05)
+   stems.push({a,path})
+  }
+  // Before growing a trumpet, steer its mouth away from the course of
+  // neighbouring stems and previously occupied space in the same whorl.
+  for(const [i,{a,path}] of stems.entries()){
+   for(let j=1;j<=count;j++){
+    // A different random stream per blade preserves the entire arrangement
+    // across detail changes, even when the inner spines are culled.
+    r=random(seed+7919*i+13007*j)
+    const t=j/count,angle=a+j*turn+r(-.31,.31)
+    const L=r(.133,.175)*(.79+.26*age)*(.81+.24*sin(PI*t)-.27*t**8)
+    const root=path[j]
+    let best=Infinity,bearing=angle,site
+    for(const delta of [0,.48,-.48,.98,-.98,1.68,-1.68,PI]){
+     const aim=step(root,radial(angle+delta,.49+.56*t).normalize(),L)
+     let cost=.025*Math.abs(delta)
+     const limit=L*w*.53+.012
+     for(const stem of stems)for(const p of stem.path){
+      if(Math.abs(p.y-aim.y)>limit)continue
+      cost+=Math.max(0,1-p.distanceToSquared(aim)/(limit*limit))
+     }
+     for(const c of crowns)cost+=.42*Math.max(0,1-c.distanceToSquared(aim)/(2.55*limit*limit))
+     if(cost<best){best=cost;bearing=angle+delta;site=aim}
+     if(!best)break
+    }
+    crowns.push(site)
+    blade(root,bearing,t,L)
    }
   }
  }
@@ -1011,15 +1167,19 @@ function grow(v,seed){
   if(i%3===1)p[i]=Math.max(0,p[i]-minY)
   p[i]/=maxY
   rgb[i]=Math.min(1,rgb[i])
-  if(!sp.flex)motion[i]/=maxY
+  // Crowns use one displacement per blade. The stem follows its own height.
+  if(v.type==='turbinaria'&&i%3===0)motion[i]=Math.max(0,(motion[i]||p[i+1])-minY)/maxY
+  else if(!sp.flex)motion[i]/=maxY
   else if((v.type==='cylindracea'||v.type==='opuntia')&&i%3!==2)motion[i]=(motion[i]-minY)/maxY
  }
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(p,3))
  g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
  g.setAttribute('response',new T.Float32BufferAttribute(motion,3))
+ if(fanData.length)g.setAttribute('fan',new T.Float32BufferAttribute(fanData,4))
  g.setIndex(index)
  g.computeVertexNormals();g.computeBoundingBox()
+ if(q&&(v.type==='padina'||v.type==='turbinaria'))shadeColony(g,true)
  return g
 }
 
@@ -1057,7 +1217,88 @@ function createPatch(v,cache=new Map()){
  return {forms,placements,bounds,triangles:tris,bytes:bytes+64*placements.length}
 }
 
-return {random,createPatch}
+// Shared by the dive and the nursery. Angle and growth distance travel with
+// the blade, so bending the fan never slides the hair lines over its surface.
+const fanSurface=`
+varying vec4 blade;
+float fanHash(vec2 p){
+ vec3 h=fract(p.xyx*vec3(.1031,.1030,.0973));
+ h+=dot(h,h.yzx+33.33);
+ return fract((h.x+h.y)*h.z);
+}
+float fanNoise(vec2 p){
+ vec2 i=floor(p),f=fract(p);
+ f=f*f*(3.-2.*f);
+ return mix(mix(fanHash(i),fanHash(i+vec2(1,0)),f.x),
+            mix(fanHash(i+vec2(0,1)),fanHash(i+1.),f.x),f.y);
+}
+vec3 fanColour(vec3 pigment){
+ if(blade.z<0.)return pigment;
+ vec2 p=blade.xy*vec2(9.,1.);
+ vec2 px=fwidth(p);
+ float grainScale=1.-smoothstep(.035,.135,max(px.x,px.y));
+ float fineScale=1.-smoothstep(.009,.052,max(px.x,px.y));
+ float cloud=fanNoise(p*1.17),island=fanNoise(p*4.78);
+ float grain=fanNoise(p*16.3);
+ float fleck=fanNoise(p*48.);
+ float vein=fanNoise(p*vec2(25.,2.6)+.74*cloud);
+ float sand=mix(grain,fleck,fineScale);
+ float arc=p.y+.080*(cloud-.5)+.037*(island-.5)+.048*(sand-.5)*grainScale;
+ float d=fract(arc+.5)-.5;
+ float aa=clamp(px.y*.55,.001,.5);
+ float resolved=1.-smoothstep(.24,.85,px.y);
+ float fringe=(.014+.065*grain+.034*fleck);
+ float hair=(1.-smoothstep(fringe*.25,fringe+aa,abs(d)))*resolved;
+ float groove=1.-smoothstep(.009,.061+aa,abs(d+.115));
+ float zone=.5+.5*cos(6.2831853*(arc-.105));
+ float bloom=clamp(blade.z+.57*(cloud-.5)+.37*(island-.5)+.17*(grain-.5),0.,1.);
+ float rim=smoothstep(.0,.24,blade.w);
+ float dust=bloom*(.052+.34*zone*zone*resolved)+(.095+.52*bloom)*hair;
+ dust+=grainScale*(.30*smoothstep(.78,.98,sand)+.24*hair*(sand-.44));
+ vec3 pearl=vec3(.79,.80,.76)*(.29+.71*smoothstep(.25,6.,p.y));
+ vec3 honey=pigment*(.83+.24*cloud+.13*island);
+ honey*=1.+resolved*(.105*(zone-.5)-.29*groove);
+ vec3 surface=mix(honey,pearl,clamp(dust,.0,.88));
+ surface=mix(surface,vec3(.82,.74,.55),rim*(.31+.44*bloom));
+ surface*=1.+(1.-rim)*grainScale*(.19*(vein-.5)+.47*(sand-.5))+.14*(island-.5);
+ return surface;
+}
+vec3 crownColour(vec3 pigment,vec3 restPos){
+ // Fine, broken mottling on the leathery cuticle. Filter the smallest
+ // flecks away before they turn into swimming alias patterns.
+ vec2 p=restPos.xy+restPos.z*vec2(.712,-.825);
+ vec2 q=restPos.yz+restPos.x*vec2(-.623,.736);
+ float px=length(fwidth(restPos));
+ float clear=1.-smoothstep(.001,.007,px);
+ float coat=fanNoise(21.*p+fanNoise(26.*q)*.56);
+ float pores=.53*fanNoise(173.*p)+.47*fanNoise(191.*q);
+ float fine=.53*fanNoise(510.*p)+.47*fanNoise(480.*q);
+ float spot=smoothstep(.68,.89,pores+.14*(coat-.5));
+ float freckle=smoothstep(.81,.98,fine);
+ vec3 skin=pigment*mix(vec3(.62,.58,.44),vec3(1.17,1.20,1.02),coat);
+ skin*=1.+clear*(.43*(pores-.5)-.55*spot+.34*(fine-.5));
+ skin+=vec3(.21,.18,.11)*freckle*clear*(1.-smoothstep(.0007,.0024,px));
+ return skin;
+}`
+
+// The roll follows the blade as a unit. Local orientation controls the
+// projected area in the flow, including the rotation of each instance.
+const fanMotion=`
+vec3 fanBend(vec3 load,float phase,float flow,float facing){
+ float t=sqrt(max(0.,load.x));
+ float lag=phase-1.38*t+.28*sin(load.z);
+ float surge=sin(lag)+.31*sin(1.61*lag+.41);
+ float deflect=flow*load.x*(.37+.63*abs(facing));
+ float flutter=.059*load.x*sin(lag*2.32+load.z);
+ return deflect*vec3(surge+flutter,-.16*surge*surge*flow,.29*sin(lag*.86+.4*load.z));
+}
+vec3 stemBend(float height,float phase,float flow){
+ float h=max(0.,height-.052);
+ float push=sin(phase-1.25*h)+.26*sin(phase*1.72-1.61*h);
+ return h*h*vec3(push,-.065*flow*push*push,.28*sin(phase*.81-h));
+}`
+
+return {random,createPatch,fanSurface,fanMotion}
 })();
-return {species,initial,createPatch,random}
+return {species,initial,createPatch,random,fanSurface,fanMotion}
 })(window.THREE);

@@ -301,6 +301,8 @@ window.reefRecords.push(...[
   }
 ])
 
+{
+const cleaningPhoto={title:'Philippe Bourjon · Cleaning a yellowstripe goatfish at Réunion',url:'https://commons.wikimedia.org/wiki/File:Labroides_bicolor_en_train_de_d%C3%A9parasiter_Mulloidichthys_flavolineatus.jpg'}
 // The host has an identity of its own even while the seahorse is away.
 window.reefRecords.push(
  {id:'61',commonName:'Branching sponge',scientificName:'Porifera',group:'Sponge',zone:'Reef slope beside seagrass',scale:'About 21 cm across in this model',inspector:{
@@ -314,13 +316,14 @@ window.reefRecords.push(
    {title:'Fishes of Australia · Thorny seahorse habitat',url:'https://fishesofaustralia.net.au/Home/species/2696'}]}},
  {id:'36',commonName:'Yellowstripe goatfish',scientificName:'Mulloidichthys flavolineatus',group:'Fish',zone:'Sand flat',scale:'22 cm in this model',inspector:{
   question:'Which part of the fish reaches the sand first?',
-  lookFor:'Look below the chin. Follow the two slender barbels as the fish lowers its head. Compare their position at midday and at night.',
-  fact:'A yellow stripe runs past the eye and a dark mark sits below the first dorsal fin. This goatfish searches open sand at night for small animals. Taste buds on goatfish barbels help detect buried food.',
+  lookFor:'Follow the two slender barbels under the chin. Compare their position during a daytime visit from a bicolour cleaner wrasse and a night search over sand.',
+  fact:'By day the goatfish may pause while a cleaner wrasse inspects it for parasites. At night it searches open sand for small animals. Taste buds on the barbels help it detect buried food.',
   compare:'28',discovery:{label:'Check your ideas',answer:'The goatfish can taste its way across sand with its barbels. A sand-sifting goby takes sand into its mouth and sorts it.',followUp:'Compare three searches. Is a puff of sand enough evidence that a fish caught something?'},
   references:[
    {title:'Fishes of Australia · Identification and night feeding',url:'https://fishesofaustralia.net.au/Home/species/583'},
    {title:'Reef Life Survey · Yellowstripe goatfish photographs',url:'https://reeflife.org/species/mulloidichthys-flavolineatus/'},
-   {title:'Leigh Marine Laboratory review · Senses in related goatfishes',url:'https://doi.org/10.1080/00288330.2013.803985'}]}},
+   {title:'Leigh Marine Laboratory review · Senses in related goatfishes',url:'https://doi.org/10.1080/00288330.2013.803985'},
+   cleaningPhoto]}},
  {id:'62',commonName:'Epaulette shark',scientificName:'Hemiscyllium ocellatum',group:'Fish',zone:'Shallow reef flat',scale:'30 cm juvenile in this model',inspector:{
   question:'When one front fin lifts, what happens to the fin diagonally opposite it?',
   lookFor:'Locate the real eye near the snout and the much larger dark spot above each front fin. Watch the pairs of fins from above and from the side.',
@@ -329,5 +332,19 @@ window.reefRecords.push(
   references:[
    {title:'Fishes of Australia · Habitat and markings',url:'https://fishesofaustralia.net.au/home/species/1973'},
    {title:'Reef Life Survey · Epaulette shark photographs',url:'https://reeflife.org/species/hemiscyllium-ocellatum/'},
-   {title:'Porter and colleagues · Walking and swimming in young epaulette sharks',url:'https://pubmed.ncbi.nlm.nih.gov/35896482/'}]}}
+   {title:'Porter and colleagues · Walking and swimming in young epaulette sharks',url:'https://pubmed.ncbi.nlm.nih.gov/35896482/'}]}},
+ {id:'63',commonName:'Bicolour cleaner wrasse',scientificName:'Labroides bicolor',group:'Fish',zone:'Sand flat',scale:'10 cm in this model',inspector:{
+  question:'What does the larger fish do when the wrasse comes close?',
+  lookFor:'Follow the yellow tail in daylight. Compare the fins on a turn and a glide. Where does the wrasse put its snout when it meets a goatfish?',
+  fact:'This wrasse lives on the Great Barrier Reef and can roam between cleaning visits. Philippe Bourjon photographed this cleaning symbiosis between a wrasse and a yellowstripe goatfish at Réunion in the Indian Ocean. The fin movements are estimates based on studies of other fish.',
+  compare:'36',discovery:{label:'Check your ideas',answer:'The goatfish pauses. When the wrasse eats a parasite, it gets a meal and the goatfish loses a pest. Both benefit. Scientists call this mutualism. The wrasse can also take some of the protective mucus on the fish’s skin.',followUp:'Can you tell what the wrasse ate just by watching a peck? What other evidence would help?'},
+  references:[
+   {title:'Fishes of Australia · Range, appearance and diet',url:'https://fishesofaustralia.net.au/home/species/2296'},
+   cleaningPhoto,
+   {title:'Oates and colleagues · How far cleaners roam',url:'https://doi.org/10.1111/j.1439-0310.2010.01742.x'},
+   {title:'Oates and colleagues · Parasites and mucus in cleaner diets',url:'https://pubmed.ncbi.nlm.nih.gov/22747814/'},
+   {title:'DORIS · Adult and juvenile cleaning behaviour',url:'https://doris.ffessm.fr/Especes/Labroides-bicolor-Nettoyeur-a-queue-jaune-3102'},
+   {title:'Westneat and Walker · Pectoral fin strokes in the bird wrasse',url:'https://pubmed.ncbi.nlm.nih.gov/9319793/'},
+   {title:'Standen and Lauder · Dorsal and anal fins in turning bluegill',url:'https://pubmed.ncbi.nlm.nih.gov/16000544/'}]}}
 )
+}

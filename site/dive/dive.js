@@ -252,6 +252,12 @@ function initialise(){
    $('world').classList.remove('inspecting')
    selected=-1
  }
+ function hydroidViews(data,button){
+   for(const [key,label] of [['colony','Colony'],['polyp','Feeding polyp'],['runners','Runners']]){
+     const btn=button(label,()=>see('64',data.views[key]))
+     btn.setAttribute('aria-pressed',String(diver.observationMesh===data.views[key]))
+   }
+ }
  function inspect(index,x=innerWidth/2,id="01"){
    $('questionBox').hidden=true
    selected=index
@@ -272,6 +278,21 @@ function initialise(){
      const info=document.createElement('div')
      info.id='behaviour'
      if(fish)info.textContent=garden.allFish[index].state
+     else if(selectedId==='64'){
+       const patch=pickedPart?.userData.reefId==='64'?pickedPart:garden.sites['64']
+       const current=diver.observationMesh?.userData
+       const part=current?.views===patch.userData.views?current.part:'colony'
+       info.textContent=({polyp:'Follow a golden larva from the first touch to the mouth at the centre.',runners:'Runners · Follow the fine amber tubes across the limestone.',colony:'Colony · Small feeding cups line the side branches.'})[part]
+       const views=document.createElement('div')
+       views.className='hydroidViews'
+       hydroidViews(patch.userData,(label,open)=>{
+         const button=document.createElement('button')
+         button.textContent=label;button.onclick=open
+         views.append(button)
+         return button
+       })
+       info.append(views)
+     }
      else if(ledge?.states[selectedId])info.textContent=ledge.states[selectedId].status
      image.replaceWith(info)
    }
@@ -407,7 +428,17 @@ function initialise(){
    diver.observe(mesh)
    labels();canvas.focus()
  }
+ function bladeClose(id,bed=garden.beds.choices.get(id).userData.bed){
+   const fan=id==='20'
+   pickedPart=garden.beds.patches[bed].anchors[1]
+   see(id,pickedPart)
+   // Look across the rolled fan or into the two rings of spines.
+   diver.look(fan?-.63:-.41,fan?-.13:.12)
+   diver.dolly(-pickedPart.userData.size*(fan?.32:.19))
+ }
  function observingPick(){
+   if(selectedId==='64'&&observing==='64'&&diver.mode==='observe')
+     return !pickedPart||diver.observationMesh.userData.views===pickedPart.userData.views
    return diver.mode==='observe'&&observing===selectedId&&(!['01','60'].includes(selectedId)||diver.observationMesh===pickedPart)
  }
  $('track').onclick=()=>{
@@ -538,6 +569,8 @@ function initialise(){
    document.querySelector('#encounters [data-id="'+id+'"]')?.click()
  }
  const initialWatch=new URLSearchParams(location.search).get('watch')
+ let startBlade=new URLSearchParams(location.search).get('part')==='blade'
+ let startFeeding=initialWatch==='64'&&new URLSearchParams(location.search).get('part')==='polyp'
  $('lookFirst').checked=!!initialWatch
  const nearStation=!!garden.station.client
  const subjects=garden.sand?[...reefRecords.slice(30),...reefRecords.slice(20,30),...reefRecords.slice(10,20),...reefRecords.slice(0,10)]:nearStation?[...reefRecords.slice(10,20),...reefRecords.slice(0,10)]:reefRecords.slice(0,10)
@@ -560,8 +593,14 @@ function initialise(){
        follow(i,id==='59')
        if(watching&&id!=='40')diver.dolly(({'03':.18,'07':.105,'09':.145,'10':.15,'14':.105,'28':.059})[id]||0)
      }
+     else if(garden.beds&&startBlade&&id===initialWatch&&(id==='20'||id==='24')){
+       startBlade=false;bladeClose(id)
+     }
      else if(garden.beds?.choices.has(id)&&(id==='57'||new URLSearchParams(location.search).get('bed')===id)){
        pickedPart=garden.beds.choices.get(id);see(id,pickedPart)
+     }
+     else if(id==='64'&&startFeeding){
+       startFeeding=false;see(id,garden.sites[id].userData.views.polyp)
      }
      else if(id==='60'){setLight('Night');night.resume();see(id)}
      else if(id==='01')startMacro()
@@ -586,9 +625,11 @@ function initialise(){
    const atLantern=diver.mode==='observe'&&!macro.active&&observing==='60'
    const atRock=diver.mode==='observe'&&!macro.active&&ledge?.states[observing]
    const atSponge=!macro.active&&diver.mode==='observe'&&observing==='61'
-   const id=atSponge||atRock||table||cauliflower||meadowView||clam?observing:diver.index>=0&&!macro.active?fishId(diver.index):null
+   const atHydroid=!macro.active&&diver.mode==='observe'&&observing==='64'
+   const atBlades=!!garden.beds&&!macro.active&&diver.mode==='observe'&&(observing==='20'||observing==='24')
+   const id=atHydroid||atSponge||atRock||table||cauliflower||meadowView||clam?observing:diver.index>=0&&!macro.active?fishId(diver.index):null
    const host=$('animalTools')
-   host.hidden=!atLantern&&!atRock&&bed==null&&!table&&!cauliflower&&!clam&&id!=='36'&&+id<40
+   host.hidden=!atBlades&&!atLantern&&!atRock&&bed==null&&!table&&!cauliflower&&!clam&&id!=='36'&&+id<40
    $('findAnimals').hidden=macro.active||diver.mode==='follow'||diver.mode==='observe'
    if(host.hidden)return
    const animal=garden.allFish[diver.index]
@@ -598,6 +639,17 @@ function initialise(){
      btn.textContent=text;btn.onclick=()=>{run();canvas.focus()}
      host.append(btn)
      return btn
+   }
+   if(atHydroid){
+     hydroidViews(diver.observationMesh.userData,action)
+     const feeding=diver.observationMesh.userData.feeding
+     if(feeding)action('Add plankton',()=>{
+       feeding.release();night.resume()
+       notify('Zooplankton released upstream')
+     })
+     action('Reverse flow',reverseFlow)
+     action('Field notes',()=>{pickedPart=diver.observationMesh;inspect(-1,innerWidth/2,'64')}).dataset.hydroidNotes=''
+     return
    }
    if(atSponge){
      action('Thorny seahorse',()=>follow(garden.allFish.findIndex(a=>a.id==='52')))
@@ -655,6 +707,15 @@ function initialise(){
      diver.detail(key)
      for(const b of host.querySelectorAll('[data-part]'))b.setAttribute('aria-pressed',String(b.dataset.part===key))
    }
+   if(atBlades){
+     const patch=garden.beds.patches[bed??garden.beds.choices.get(observing).userData.bed]
+     const close=bed!=null&&diver.observationMesh!==patch.target
+     action(close?'Whole bed':observing==='20'?'Fan close-up':'Crown close-up',()=>{
+       if(close){pickedPart=patch.target;see(patch.id,pickedPart)}
+       else bladeClose(patch.id,bed)
+     })
+     if(bed==null)return
+   }
    if(bed!=null){
      const list=garden.beds.patches
      const go=n=>{
@@ -700,9 +761,11 @@ function initialise(){
      sync()
      return
    }
-   if(id==='36'||id==='62'){
-     const detail=id==='36'?['barbels','Barbels']:['feet','Walking fins']
-     for(const [key,text] of [['whole','Whole'],['face','Face'],detail])action(text,()=>setPart(key)).dataset.part=key
+   if(id==='36'||id==='62'||id==='63'){
+     const views=[['whole','Whole'],['face','Face']]
+     if(id==='36')views.push(['barbels','Barbels'])
+     if(id==='62')views.push(['feet','Walking fins'])
+     for(const [key,text] of views)action(text,()=>setPart(key)).dataset.part=key
      host.firstElementChild.setAttribute('aria-pressed','true')
      return
    }
@@ -1101,6 +1164,13 @@ function initialise(){
      const label=subject+' · '+count+(count===1?' bite':' bites')+(fusiliers.feeding&&diver.schoolView?' · Feeding':'')
      if($('who').textContent!==label)$('who').textContent=label
    }
+   if(!macro.active&&diver.mode==='observe'&&observing==='64'){
+     const feeding=diver.observationMesh.userData.feeding
+     if(feeding){
+       const text='Hydroid · '+feeding.label+' · '+feeding.count+' eaten'
+       if($('who').textContent!==text)$('who').textContent=text
+     }
+   }
    if(garden.sand&&!macro.active&&diver.mode==='observe'&&observing==='sand'){
      const count=garden.sand.stats.sifts
      const label='Sand sifts  ·  '+count
@@ -1127,6 +1197,7 @@ function initialise(){
    const subject=inspecting?selectedId:diver.mode==='observe'?observing:diver.mode==='follow'?fishId(diver.index):null
    const specimen=inspecting&&pickedPart?.userData.reefId===subject?pickedPart:diver.observationMesh
    camera.updateMatrixWorld()
+   if(!macro.active&&(diver.mode==='swim'||diver.mode==='drift'))garden.beds?.approach(camera)
    reef.prepareForagers?.(camera,macro.active)
    stream?.advance(simulated,selected>=0?fishId(selected):subject,school.opening,ocean.sight.value,
        diver.reduced||macro.active||life?.mode.time!=='Day'||diver.mode==='observe'||diver.mode==='follow',dt)

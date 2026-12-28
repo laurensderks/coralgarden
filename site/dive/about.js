@@ -32,7 +32,7 @@
       <p>With Astra, his AI assistant, Laurens wrote code, built 3D models and animated marine life. He used Blender for modelling and animation and Unreal Engine to test scenes. Both are free for schools. Three.js renders the reef in your browser.</p>
 
       <h3>How closely does it match the reef?</h3>
-      <p>The models draw on <strong>212 documented photographic references</strong>. The field guide’s 48 student observations cite <strong>43 scientific studies and reports</strong>.</p>
+      <p>The models draw on <strong>224 documented photographic references</strong>. The field guide’s 50 student observations cite <strong>51 scientific studies and reports</strong>.</p>
       <p>The simulation combines Great Barrier Reef habitats. How often you see an animal and when it appears are estimates. Check what you see against the research in <em>Field notes and sources</em> and <em>Compare after dark</em>.</p>
       <p>Laurens has taken care to represent reef life faithfully. He does not teach science or biology and has no formal training in marine science. Any errors are unintentional.</p>
       <a class="aboutContact" href="https://au.linkedin.com/in/ictlaurens" target="_blank" rel="noopener noreferrer">Share constructive feedback with Laurens on LinkedIn <span aria-hidden="true">↗</span></a>

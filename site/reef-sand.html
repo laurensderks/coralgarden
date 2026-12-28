@@ -20,7 +20,7 @@
 <header>
 <div class="identity">
 <svg viewBox="0 0 44 44" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.65"><circle cx="22" cy="22" r="20.5"/><path d="M7 22q5-6 10-1t10 0 10 0M10 28q4-4 8-1t9 0 7-1M16 15a6 6 0 0 1 12 0"/></svg>
-<div><div class="region">Great Barrier Reef · 48 observations</div><h1>Into the Current</h1></div>
+<div><div class="region">Great Barrier Reef · 50 observations</div><h1>Into the Current</h1></div>
 </div>
 <div class="actions">
 <button id="nightToggle" class="glass" title="Night dive and observation tools" aria-controls="nightKit" aria-expanded="false" aria-label="Night dive"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20.8 14A9 9 0 0 1 10 3a9 9 0 1 0 10.8 11Z"/><path d="M17 3v6m-3-3h6"/></svg><span>Night dive</span></button>
@@ -83,7 +83,7 @@
 <button data-stop="33"><span>South rim</span>Spine waves</button>
 <button data-stop="06"><span>Coral garden</span>Living shelter</button>
 </div>
-<div class="gardenSearch"><label class="searchLabel" for="reefSearch">Search all 48 observations</label><a href="reef-guide.html">Field guide →</a></div>
+<div class="gardenSearch"><label class="searchLabel" for="reefSearch">Search all 50 observations</label><a href="reef-guide.html">Field guide →</a></div>
 <input type="search" id="reefSearch" placeholder="Name, habitat or food">
 <p id="noResults" role="status" hidden>Try a shorter name or another habitat.</p>
 <button id="sandView">Watch the sand <small>Look for feeding</small></button><button id="stationView">Watch the station <small>See both fish</small></button><label style="display:flex;align-items:center;gap:8px;margin:15px 0 8px;font-size:.95rem"><input type="checkbox" id="lookFirst" style="width:18px;height:18px;accent-color:#7ee2cb">Watch first with the Inspector closed</label><div id="encounters"></div>
@@ -98,6 +98,7 @@
 <dt>Night dive</dt><dd>Open the moon menu. Choose a time or watch dusk and dawn unfold. A full transition takes 45 seconds at normal speed. Use the camera to record the same place twice. Look closely before reading field notes. The torch and low-light view are observation aids and leave animal behaviour unchanged.</dd>
 <dt>Night ledge</dt><dd>Choose Both fish, then Night. Watch the cave entrance and try Hide prey. One catch counts only when a prey marker reaches a mouth. Time jumps change the light over the whole garden. Watch with the torch or low-light camera if you lose sight of the rock.</dd>
 <dt>Rock surfaces</dt><dd>Movement is sped up. Move biofilm shifts a green patch on the star’s rock. Pass shadow tests the urchin’s response. Routes and timings illustrate ideas to test.</dd>
+<dt>Colonial hydroids</dt><dd>Find hydroids in Explore or tap a branching stem on the rock. Choose Feeding polyp to follow a golden larva into the mouth. Add plankton releases more larvae upstream. Try Reverse flow and watch which tentacles catch them. The counter records swallowed prey. Choose Runners to trace the tubes between stems. Switch to Night with the torch off to watch for green flashes.</dd>
 <dt>Camouflage in the east channel</dt><dd>Choose Cuttlefish and follow it between sand and branching coral. Choose Skin, pause over coral and compare the outline with Flatten skin. Choose Above to see the route.</dd>
 <dt>Seagrass meadow</dt><dd>In Explore choose Shoal weed. Compare the leaf tips with their bases, then reverse the current. Try Meadow for a wider view.</dd>
 <dt>Yellowtail fusiliers</dt><dd>Choose Fusiliers to follow the school. Switch to a numbered fish, or select any member in the water. Plankton releases food. The bite count shows how many particles the school or the selected fish has caught since you entered. Reverse flow changes the current for the whole garden.</dd>
@@ -195,6 +196,8 @@
 <script defer src="dive/turtle.js"></script>
 <script defer src="dive/sponge52.js"></script>
 <script defer src="dive/seahorses.js"></script>
+<script defer src="dive/bicolour-wrasse.js"></script>
+<script defer src="dive/cleaning-visit.js"></script>
 <script defer src="dive/night-foragers.js"></script>
 <script defer src="dive/garden-records.js"></script>
 <script defer src="dive/nursery.js"></script>
@@ -211,6 +214,7 @@
 <script defer src="dive/flashlightfish.js"></script>
 <script defer src="dive/plankton.js"></script>
 <script defer src="dive/night-meadow.js"></script>
+<script defer src="dive/hydroid-feeding.js"></script>
 <script defer src="dive/hydroids.js"></script>
 <script defer src="dive/night-life.js"></script>
 <script defer src="dive/coral-fluorescence.js"></script>

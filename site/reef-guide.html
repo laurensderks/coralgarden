@@ -32,6 +32,7 @@ article div{padding:22px 24px}
 article p{margin:14px 0}
 article .question{color:#effafb}
 article .jump{font-weight:600;text-decoration:none}
+article .jump+.jump{display:block;margin-top:10px}
 article .jump:hover{text-decoration:underline}
 details{width:100%;margin:17px 0 0;border-top:1px solid var(--line);padding-top:12px;font-size:.94rem}
 summary{cursor:pointer;font-weight:600}
@@ -116,7 +117,7 @@ const lanternFilm=document.getElementById('lanternFilm')
 if(!matchMedia('(prefers-reduced-motion: reduce)').matches)lanternFilm.play().catch(()=>{})
 const cards=document.querySelector('#cards'),search=document.querySelector('#search'),filter=document.querySelector('#filter')
 const records=new Map(reefRecords.map(r=>[r.id,r]))
-const first=['60','34','35','33','48','36','62','01']
+const first=['60','64','34','35','33','48','36','62','01']
 const order=[...first,...Array.from(records.keys()).filter(id=>!first.includes(id)).sort()]
 function element(type,text,parent){const item=document.createElement(type);item.textContent=text;parent.append(item);return item}
 function category(group){
@@ -142,6 +143,10 @@ function show(){
    element('p',s.question,box).className='question'
    const link=element('a','Observe in the garden →',box)
    link.className='jump';link.href='reef-dive.html?watch='+id
+   if(id==='64'){
+     const feeding=element('a','Watch a polyp catch plankton →',box)
+     feeding.className='jump';feeding.href='reef-dive.html?watch=64&part=polyp'
+   }
    const notes=element('details','',box)
    element('summary','Field notes and sources',notes)
    element('p',[r.group,r.scale].filter(Boolean).join(' · '),notes)

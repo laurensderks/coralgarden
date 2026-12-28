@@ -425,8 +425,8 @@ window.nightLife=function({T,scene,reef,school,garden,life,polyps,seed,optic,sta
    }
  }
  return {step,prepare,group,clearFlashes(){plankton.clear(sources)},restart(){age=0;released=0;for(const b of seeds)b.p.copy(b.base)},
-   pick(list){if(root.visible)for(const f of group)list.push(f.body)},
-   stats(){return {age,hydroidBursts:hydroids.bursts,hydroidCount:hydroids.colonies.length,sharkFlashes:plankton.counts.shark||0,flashSources:{...plankton.counts},released,
+   pick(list){hydroids.pick(list);if(root.visible)for(const f of group)list.push(f.body)},
+   stats(){return {age,hydroidFeeding:{...hydroids.feeding.trials},hydroidBursts:hydroids.bursts,hydroidCount:hydroids.colonies.length,sharkFlashes:plankton.counts.shark||0,flashSources:{...plankton.counts},released,
      bundles:eggs.count,pulses:pulses.filter(a=>a.age>0).length,total:plankton.total,food:preyMesh.count,
      school:group.map(f=>({id:f.i,p:f.p.toArray(),dir:f.dir.toArray(),on:f.light,opens:f.opens,feeding:f.feeding,eaten:f.eaten}))}}}
 }

@@ -1,6 +1,11 @@
 // Read only after choosing the comparison. Lighting, camera direction
 // and the inspector have no influence on the simulation clock.
 window.reefNightNotes={
+  '64':{
+    question:"Where does a flash begin, and how far along the branch does it travel?",
+    text:"Turn the torch off and follow a green flash along a stem. In luminous Obelia, light comes from cells inside the connecting tissue. The feeding crowns stay dark. A survey at Heron Island recorded luminous hydroids. Their species was unspecified, so the shape, density and timing here are illustrative.",
+    evidence:"Morin and Reynolds · where the light comes from",url:"https://doi.org/10.2307/1540457"
+  },
   '36':{
     question:"How does the spacing between the two barbels change as the fish searches?",
     text:"This species feeds on open sand at night. Watch for changes in height above the bottom and compare the path of each barbel. The timing of each sweep and the sediment disturbed are estimates.",
@@ -10,6 +15,11 @@ window.reefNightNotes={
     question:"Can you follow a complete step by watching the same fin lift, swing and settle?",
     text:"Young epaulette sharks can walk slowly, walk fast or swim. This animal shows a slow walk after dusk. The pattern of fin contact comes from measurements of young sharks in tanks. The route and pauses are illustrative.",
     evidence:"Species study",url:"https://pubmed.ncbi.nlm.nih.gov/35896482/"
+  },
+  '63':{
+    question:"When do visits stop as the light fades?",
+    text:"In this model the wrasse moves to cover at dusk and stops cleaning until daylight. Researchers observed night rest in the related common cleanerfish. The timing and shelter here are estimates for the bicolour cleaner wrasse.",
+    evidence:"Sleep study of a related cleanerfish",url:"https://link.springer.com/article/10.1186/s40851-025-00258-z"
   },
   '01':{
     question:"How far can you see each tentacle reach beyond its cup?",
