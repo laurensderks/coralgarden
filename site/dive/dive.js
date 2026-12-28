@@ -495,16 +495,32 @@ function initialise(){
    const track=new Audio()
    track.preload='none'
    track.loop=true
-   let enabled=false,request=0,context,gain,decoded,loop
+   let enabled=sound.getAttribute('aria-pressed')==='true',request=0,context,gain,decoded,loop
+   // A browser can leave resume() pending until a real interaction.
+   // Listen only while waiting, and let the mute and pause controls win.
+   const gestures=['pointerdown','pointerup','keydown','click']
+   function retrySound(event){
+     if(!event.isTrusted||sound.contains(event.target)||$('pause').contains(event.target))return
+     syncSound()
+   }
+   function waitForGesture(wait){
+     for(const type of gestures){
+       if(wait)document.addEventListener(type,retrySound,true)
+       else document.removeEventListener(type,retrySound,true)
+     }
+   }
    async function playAmbience(id){
      if(!context){
        context=new AudioContext()
        gain=context.createGain()
-       gain.gain.value=track.volume
+       gain.gain.value=Number(volume.value)/100
        gain.connect(context.destination)
      }
+     if(context.state!=='running')waitForGesture(true)
      await context.resume()
-     if(id!==request||loop)return
+     if(id!==request)return
+     waitForGesture(false)
+     if(loop)return
      decoded??=loadAmbience().then(data=>context.decodeAudioData(data))
      const buffer=await decoded
      if(id!==request)return
@@ -516,6 +532,7 @@ function initialise(){
    }
    async function syncSound(){
      const id=++request
+     waitForGesture(false)
      sound.setAttribute('aria-pressed',String(enabled))
      sound.title=enabled?'Mute reef soundtrack':'Play reef soundtrack'
      icon(sound.querySelector('i'),enabled?'sound':'muted')
@@ -530,8 +547,12 @@ function initialise(){
          if(!track.src)track.src=soundtrack.value==='blue-current'?'dive/blue-current.mp3':'dive/reef-drift.mp3'
          await track.play()
        }
-     }catch{
+     }catch(error){
        if(id!==request)return
+       if(error.name==='NotAllowedError'){
+         waitForGesture(true)
+         return
+       }
        enabled=false
        decoded=null
        syncSound()
@@ -546,13 +567,14 @@ function initialise(){
      syncSound()
    }
    volume.oninput=()=>{
-     track.volume=Number(volume.value)/100
-     if(gain)gain.gain.setTargetAtTime(track.volume,context.currentTime,.015)
+     const level=Number(volume.value)/100
+     track.volume=level
+     if(gain)gain.gain.setTargetAtTime(level,context.currentTime,.015)
    }
    volume.oninput()
    sound.onclick=()=>{
      enabled=!enabled
-     if(enabled&&!Number(volume.value)){volume.value=65;volume.oninput()}
+     if(enabled&&!Number(volume.value)){volume.value=volume.defaultValue;volume.oninput()}
      syncSound()
      if(enabled&&paused)notify('Resume reef life to hear the soundtrack')
    }
@@ -1253,6 +1275,7 @@ function initialise(){
      }
      $('waiting').hidden=true
      window.reefArrival?.finish()
+     syncPlayback?.()
    }
    requestAnimationFrame(draw)
  }

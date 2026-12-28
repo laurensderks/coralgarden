@@ -95,23 +95,30 @@
    }
  }
  function reefLayer(colour,n,s){
-   const lines=[]
+   const sides=[[],[]]
    for(let i=0;i<n;i++){
      const x=rand()**1.6*460
-     branch(lines,i%2?x:1440-x,319,(31+rand()*64)*s*(1-.68*x/460),rand()-.5,4)
+     branch(sides[i%2?0:1],i%2?x:1440-x,319,(31+rand()*64)*s*(1-.68*x/460),rand()-.5,4)
    }
-   return `<g fill="none" stroke="${colour}" stroke-linecap="round">${lines.map((d,w)=>`<path stroke-width="${w}" d="${d}"/>`).join('')}</g>`
+   return sides.map(lines=>`<g fill="none" stroke="${colour}" stroke-linecap="round">${lines.map((d,w)=>`<path stroke-width="${w}" d="${d}"/>`).join('')}</g>`)
+ }
+ // Keep the original drawing coordinates. Each half scales from its
+ // own bottom corner, leaving open water between them on wide screens.
+ function reefEdges(){
+   const back=reefLayer('#0c52605e',28,1.13)
+   const mid=reefLayer('#052f40',21,.98)
+   const front=reefLayer('#021f2d',34,.75)
+   const floor=['M0 209Q125 221 164 252T327 281L523 315H0Z','M1440 195Q1321 213 1232 266T917 315H1440Z']
+   return floor.map((base,i)=>`
+     <svg aria-hidden="true" class="garden-edge ${i?'right':'left'}" viewBox="${720*i} 0 720 315" preserveAspectRatio="${i?'xMax':'xMin'}YMax meet">
+       ${back[i]}${mid[i]}<path fill="#021f2d" d="${base}"/>${front[i]}
+     </svg>`).join('')
  }
  root.insertAdjacentHTML('afterbegin',`
  <svg aria-hidden="true" class="water" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" fill="#c3fff7">
   ${repeat(150,()=>`<circle cx="${rand()*1440}" cy="${rand()*900}" r="${.6+rand()**4*2}" opacity="${.1+rand()*.4}"/>`)}
  </svg>
- <svg aria-hidden="true" class="garden-edge" viewBox="0 0 1440 315" preserveAspectRatio="none">
-  ${reefLayer('#0c52605e',28,1.13)}
-  ${reefLayer('#052f40',21,.98)}
-  <path fill="#021f2d" d="M0 209Q125 221 164 252T327 281L523 315H0 M1440 195Q1321 213 1232 266T917 315H1440"/>
-  ${reefLayer('#021f2d',34,.75)}
- </svg>`)
+ ${reefEdges()}`)
 
  // Side profiles face right. The flexible tail, pectoral fin and the foreshortened
  // head are separate layers, so a turn shows the front of the fish.

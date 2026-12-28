@@ -26,7 +26,7 @@
 <button id="nightToggle" class="glass" title="Night dive and observation tools" aria-controls="nightKit" aria-expanded="false" aria-label="Night dive"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20.8 14A9 9 0 0 1 10 3a9 9 0 1 0 10.8 11Z"/><path d="M17 3v6m-3-3h6"/></svg><span>Night dive</span></button>
 <button id="explore" class="glass" title="Find reef life"><i data-icon="lens"></i><span>Explore</span></button>
 <a class="glass" href="reef-guide.html" title="Film and field guide"><i data-icon="guide"></i><span>Field guide</span></a>
-<button class="glass" id="sound" aria-label="Reef soundtrack" aria-pressed="false" title="Play reef soundtrack"><i data-icon="muted"></i></button>
+<button class="glass" id="sound" aria-label="Reef soundtrack" aria-pressed="true" title="Mute reef soundtrack"><i data-icon="sound"></i></button>
 <button class="glass" id="settings" aria-label="Dive settings" title="Dive settings"><i data-icon="sliders"></i></button>
 <button class="glass" id="help" aria-label="Camera controls" title="Camera controls"><i data-icon="help"></i><span>Controls</span></button>
 </div>
@@ -137,8 +137,8 @@
 <option value="blue-current">Blue Current · Ocean sounds · 4:00</option>
 </select>
 <label for="reefVolume">Volume</label>
-<input type="range" id="reefVolume" min="0" max="100" value="65">
-<p>Use the speaker at the top of the screen to hear the garden. Your selection repeats until you turn it off.</p>
+<input type="range" id="reefVolume" min="0" max="100" value="50">
+<p>Garden ambience starts at 50% volume. If the reef is quiet, tap the water to start the sound. Use the speaker to mute or resume it.</p>
 <label for="quality">Picture quality</label>
 <select id="quality"><option value="auto">Auto</option><option value="0">Light</option><option value="1">Balanced</option><option value="2">High</option></select>
 <label class="check"><input type="checkbox" id="reduce"> Reduce camera motion</label>

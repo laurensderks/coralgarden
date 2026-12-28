@@ -172,7 +172,7 @@ nav{width:100%;justify-content:space-around;padding:5px;gap:0}nav button{flex-di
 
 /* First paint. The two fish and the reef scenery need no model or texture downloads. */
 #arrival{
- position:fixed;inset:0;z-index:20;overflow:hidden;display:grid;place-items:center;
+ position:fixed;inset:0;z-index:20;overflow:hidden;display:grid;grid-template-columns:100%;place-items:center;
  background:
  radial-gradient(ellipse 42% 30% at 48% -7%,#9ff8e8aa,transparent 98%),
  radial-gradient(ellipse 72% 67% at 50% 33%,#0d8294a3,transparent 91%),
@@ -186,7 +186,8 @@ nav{width:100%;justify-content:space-around;padding:5px;gap:0}nav button{flex-di
  mask-image:linear-gradient(#000 0%,transparent 83%)}
 #arrival::after{background:radial-gradient(ellipse 75% 95% at 50% 34%,transparent 40%,#00152391 100%)}
 #arrival .water,#arrival .garden-edge{position:absolute;inset:0;height:100%;width:100%;pointer-events:none;z-index:-1}
-#arrival .garden-edge{height:auto;top:auto;max-height:42%;width:min(100%,2000px);margin:auto}
+#arrival .garden-edge{top:auto;right:auto;width:clamp(50%,48svh,66%);height:42%}
+#arrival .garden-edge.right{left:auto;right:0}
 #arrival .intro{width:100%;display:flex;flex-direction:column;align-items:center}
 #arrival .location{font:650 clamp(.62rem,1.55vw,.77rem)/1.25 "Segoe UI",system-ui,sans-serif;letter-spacing:.28em;text-transform:uppercase;color:#b1fbe6;display:flex;align-items:center;gap:1.3em}
 #arrival .location:before,#arrival .location:after{content:"";height:1px;width:clamp(26px,5vw,58px);background:#9cffe764}
@@ -208,7 +209,6 @@ nav{width:100%;justify-content:space-around;padding:5px;gap:0}nav button{flex-di
 @media (max-width:560px) and (orientation:portrait){
  #arrival .race{width:104vw;margin:3svh 0}
  #arrival .dive-title{font-size:min(11vw,7.5svh)}
- #arrival .garden-edge{width:166%;left:-33%;right:auto}
 }
 @media (max-height:460px){
  #arrival .race{width:min(94vw,113svh);margin:0}
