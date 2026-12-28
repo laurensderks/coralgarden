@@ -1,5 +1,5 @@
-/* Replace an entire shoot and its old cup instances together. A small cache
-   keeps repeat visits fast. The Blender colony remains available throughout. */
+/* Replace each shoot and its old cup instances together. Keep completed
+   shoots on the same colony for the rest of the dive. */
 window.makeLivingSkin=function(scene,branches,cups,macro){
   const T=THREE,stem=branches.mesh,geometry=stem.geometry
   const material=stem.material.clone()
@@ -14,8 +14,7 @@ window.makeLivingSkin=function(scene,branches,cups,macro){
   group.position.copy(stem.position);group.scale.copy(stem.scale);group.quaternion.copy(stem.quaternion)
   const local=new T.Vector3()
   function apply(){
-    const ready=new Set()
-    if(active)for(const id of targets)if(available.has(id))ready.add(id)
+    const ready=new Set(available.keys())
     if(ready.size===fused.size&&[...ready].every(id=>fused.has(id)))return
     fused=ready
     for(const [id,mesh] of available)mesh.visible=fused.has(id)
@@ -46,11 +45,6 @@ window.makeLivingSkin=function(scene,branches,cups,macro){
     mesh.visible=false;mesh.receiveShadow=true
     group.add(mesh);available.set(data.id,mesh)
     apply()
-    for(const [id,m] of available){
-      if(available.size<=12)break
-      if(targets.includes(id))continue
-      group.remove(m);m.geometry.dispose();available.delete(id)
-    }
   }
   function queue(){
     if(busy||disabled||!worker)return
@@ -78,6 +72,7 @@ window.makeLivingSkin=function(scene,branches,cups,macro){
   const edge=geometry.boundingSphere.radius*stem.matrixWorld.getMaxScaleOnAxis()
   let watching=false
   function update(level,camera,subject){
+    group.visible=stem.visible
     if(disabled)return
     if(!layout&&!macro.active&&camera.position.distanceTo(centre)>edge+.78)return
     const watch=!!(camera&&!macro.active&&stem.visible&&camera.position.distanceTo(centre)<edge+(watching?.19:.15))

@@ -149,9 +149,9 @@ window.createCuttlefish=function({THREE:T,garden,scene,camera,reef,school,ocean,
    seconds.value=time
    phase=(phase+dt*(.84-.62*rest+speed*1.49+Math.abs(school.flowX)*.5))%4
    const dist=camera.position.distanceTo(f.position)
-   const wanted=following||dist<.72?(quality>0?2:1):dist<1.66?1:0
+   const wanted=following||dist<.72?2:dist<1.66?1:0
    if(!macro)request(wanted)
-   const tier=levels[wanted]?wanted:levels[1]?1:levels[0]?0:2
+   const tier=levels[2]?2:levels[1]?1:0
    root.visible=!macro&&dist<5.2
    f.detail=['far','medium','full'][tier]
    f.state=rest>.73?'Resting low over sand':cover>.52?'Over branching coral':cover<.04?'Over sand':'Crossing the coral edge'

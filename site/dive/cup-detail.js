@@ -185,8 +185,9 @@ window.makeCupDetail=function(reef,scene){
         // Keep the same seats, orientation and pigment. At one or two
         // pixels a recessed centre and lip suffice for the whole cup.
         const small=d>(old>=1?1.9:2.3)?1:0
-        const id=i>=nativeCount?(d>6?2:d>1.6?small:-1)
+        const requested=i>=nativeCount?(d>6?2:d>1.6?small:-1)
           :(quality>0||d>26)&&d>(old===3?9:11)?3:d>(old>=2?3.4:4.1)?2:d>(old>=0?.54:.68)?small:-1
+        const id=Math.max(requested,old)
         prior[i]=id
         if(id<0)continue
         const b=adaptive[id],o=b.count++,dest=b.instanceMatrix.array,tint=b.instanceColor.array

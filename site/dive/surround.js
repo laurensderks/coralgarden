@@ -447,26 +447,19 @@
     reef.updateColonies=(camera,level,subject)=>{
       camera.updateMatrixWorld();
       frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
-      const ranked=[];
       for(const item of plants){
-        const {m,sphere}=item;
-        const ratio=sphere.radius*camera.zoom/Math.max(.01,camera.position.distanceTo(sphere.center));
-        item.score=m===subject?100:frustum.intersectsSphere(sphere)?ratio:0;
-        if(m.userData.detail===2)item.score*=1.22;
-        else if(m.userData.detail)item.score*=1.09;
-        ranked.push(item);
-      }
-      ranked.sort((a,b)=>b.score-a.score);
-      for(let i=0;i<ranked.length;i++){
-        const {m,form,score}=ranked[i];
-        const fine=i<(level===2?2:1)&&score>(level===0 ? .55 : .31);
-        const k=fine?2:i<[2,4,6][level]&&score>.117?1:0;
-        if(k!==m.userData.detail){
-          const next=colonies[form](k);
-          if(!next)continue;
-          m.geometry=next;
-          m.userData.detail=k;
-        }
+        const {m,form,sphere}=item;
+        if(m.userData.detail===2)continue;
+        const distance=camera.position.distanceTo(sphere.center);
+        const ratio=sphere.radius*camera.zoom/Math.max(.01,distance);
+        // Remember the request even if the diver moves before the worker finishes.
+        if(m===subject||distance<Math.max(.34,sphere.radius*3.2)||frustum.intersectsSphere(sphere)&&ratio>.31)item.fine=true;
+        const k=item.fine?2:frustum.intersectsSphere(sphere)&&ratio>.117?1:0;
+        if(k<=m.userData.detail)continue;
+        const next=colonies[form](k);
+        if(!next)continue;
+        m.geometry=next;
+        m.userData.detail=k;
       }
     };
     const bodies=islands(reef.rocks[1].geometry), chips=islands(reef.rocks[3].geometry);

@@ -564,10 +564,9 @@ window.createSeahorses=function({THREE:T,scene,camera,reef,school,ocean,notify,g
       root.visible=visible
       if(!visible)return
       if(!lod[0])load(false)
-      const nearby=dist/Math.max(1,camera.zoom)<length*(f.detail==='full'?10:7)
-      const high=following||dist<length*(tiny?3.5:5.3)||!!lod[1]&&nearby
-      if(high&&!lod[1])load(true)
-      const k=high&&lod[1]?1:lod[0]?0:1
+      const hostNear=!tiny&&camera.position.distanceToSquared(garden.sites['61'].userData.focus)<.36**2
+      if(following||hostNear||dist/Math.max(1,camera.zoom)<Math.max(.16,length*5.3))load(true)
+      const k=lod[1]?1:0
       f.detail=lod[k]?(k?'full':'low'):'loading'
       for(let j=0;j<2;j++)if(lod[j]){
         lod[j].group.visible=k===j

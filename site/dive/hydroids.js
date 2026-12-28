@@ -329,11 +329,11 @@ window.reefHydroids=function({T,scene,reef,school,garden,group,seed}){
  settle('Limestone 11',[-.25,-.5,1],11,null,.023,[-.32,-1,.56])
  settle('Limestone 9',[.48,-.75,.45],10,null,.021,[.5,-1,.41])
  if(patches.length)garden.sites['64']=patches[0].views.colony
- const maxHeads=Math.max(1,...patches.map(p=>p.shoots.reduce((n,c)=>n+c.heads.length,0)))
- // Only the nearest patch needs microscopic detail.
+ const maxHeads=colonies.reduce((n,c)=>n+c.heads.length,0)
+ // Several previously visited patches can share the same view.
  for(const g of variants)instanced.push(batch(g,material,maxHeads))
- for(const g of magnified)instanced.push(batch(g,tissue,64))
- const cups=batch(cup(8),shell,maxHeads),glass=batch(cup(28),shell,192)
+ for(const g of magnified)instanced.push(batch(g,tissue,maxHeads))
+ const cups=batch(cup(8),shell,maxHeads),glass=batch(cup(28),shell,maxHeads)
  instanced.push(cups,glass)
  const visible=new T.Frustum(),projection=new T.Matrix4(),bounds=new T.Sphere(V(),.0017)
  function world(c,p,q){
@@ -363,7 +363,8 @@ window.reefHydroids=function({T,scene,reef,school,garden,group,seed}){
      rotation.setFromUnitVectors(z,direction(c,b)).multiply(spin.setFromAxisAngle(z,b.spin))
      matrix.compose(point,rotation,size.setScalar(.001*b.scale))
      const macro=instanced[3+b.type]
-     const tentacles=macro.count<64&&point.distanceToSquared(camera.position)<.013**2?macro:instanced[b.type]
+     if(point.distanceToSquared(camera.position)<.013**2)b.magnified=true
+     const tentacles=b.magnified?macro:instanced[b.type]
      if(!feeding.drawCrown(b,matrix))tentacles.setMatrixAt(tentacles.count++,matrix)
      const wall=tentacles===macro?glass:cups
      wall.setMatrixAt(wall.count++,matrix)
@@ -425,20 +426,21 @@ window.reefHydroids=function({T,scene,reef,school,garden,group,seed}){
    for(const p of patches){
      const d=camera.position.distanceTo(p.views.colony.userData.focus)
      p.base.visible=!macro&&d<.61
+     if(!macro&&d<.207)p.fine=true
      if(!macro&&d<distance){closest=p;distance=d}
    }
    feeding.prepare(closest,camera)
    for(const o of instanced)o.count=0
-   if(closest){
+   if(!macro){
      clock.value=t
-     school.current(closest.root,flow.value)
+     if(closest)school.current(closest.root,flow.value)
      visible.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
    }
    for(const c of colonies){
      const mesh=c.mesh,d=camera.position.distanceTo(mesh.position)
      mesh.visible=!macro&&d<2.6
      if(!mesh.visible)continue
-     const fine=c.patch===closest
+     const fine=c.patch.fine
      mesh.geometry.setDrawRange(0,fine?c.base:Infinity)
      if(fine)detail(c,camera)
      for(const {b,at,gain} of c.events){

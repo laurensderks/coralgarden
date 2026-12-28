@@ -241,7 +241,8 @@ window.drawFusiliers=function(T,scene,ocean,shoal){
     for(const m of meshes){m.count=0;m.boundingSphere.set(shoal.centre,0)}
     for(const f of shoal.fish){
       const distance=camera.position.distanceTo(f.position)
-      const fine=follow===f.index||distance<(.42+.17*level)
+      const fine=f.fine||follow===f.index||distance<(.42+.17*level)
+      f.fine=fine
       const mesh=meshes[+fine],i=mesh.count++
       mesh.boundingSphere.radius=Math.max(mesh.boundingSphere.radius,shoal.centre.distanceTo(f.position)+.6*f.length)
       lateral.crossVectors(up,f.heading).normalize().applyAxisAngle(f.heading,f.bank)

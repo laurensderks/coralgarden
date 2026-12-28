@@ -1,9 +1,30 @@
 /* Real nursery geometries, in metres. Keep each bed grouped for culling.
    The original observation models remain at their own study stations. */
-window.plantGarden=function(T,scene,reef,school,sites,ledge){
+// Build one seed at a time. Send only the render buffers back to the dive.
+function gardenDetail(cfg){
+ const g=window.gardenNursery.createPatch(cfg).forms[0].geo
+ const attrs={}
+ for(const [key,a] of Object.entries(g.attributes)){
+   let array=a.array
+   if(key==='color')array=Uint8Array.from(array,v=>Math.round(255*Math.min(1,Math.max(0,v))))
+   const compact=key==='normal'||key==='response'&&!window.gardenNursery.species[cfg.type].flex
+   if(compact)array=Int16Array.from(array,v=>Math.round(32767*v))
+   attrs[key]={array,size:a.itemSize,normalized:key==='color'||compact||a.normalized}
+ }
+ return {attrs,index:g.index.array}
+}
+if(typeof window==='undefined'){
+ self.window=self
+ importScripts('three.js','nursery.js')
+ self.onmessage=({data})=>{
+   const result=gardenDetail(data)
+   self.postMessage(result,[result.index.buffer,...Object.values(result.attrs).map(a=>a.array.buffer)])
+ }
+}
+window.plantGarden=function(T,scene,reef,school,sites,ledge,live=[],stationFlow){
  const {initial,createPatch,species,random,fanMotion,fanSurface}=window.gardenNursery
  const V=T.Vector3,up=new V(0,0,1),tip=new T.Quaternion().setFromAxisAngle(new V(1,0,0),Math.PI/2)
- const patches=[],meshes=[],clock={value:0},flow={value:0}
+ const patches=[],meshes=[],clock={value:0},flow={value:0},pores={value:null}
  const groups=[
   // Seed, height (cm), number of shoots, nodes, number of copies, footprint radius.
   ['sargassum',-.89,-1.10,-.096,2831,32,6,9,6,.26],
@@ -88,6 +109,29 @@ window.plantGarden=function(T,scene,reef,school,sites,ledge){
        '}else{transformed-=response*clamp(abs(current)*(.46+.43*h+.08*sin(a)),0.,.95);}'
      ].join('\n'))
      s.vertexShader=s.vertexShader.replace('#include <color_vertex>','#include <color_vertex>\nvColor.rgb*=.65+.4*clamp(position.y,0.,1.);')
+     if(!flex&&pores.value){
+       // Use the same pore texture as the main reef, in millimetres.
+       // Anchor it to the skeleton so a moving polyp never drags the surface.
+       s.uniforms.bedPores=pores
+       s.vertexShader='varying vec3 skeleton;\n'+s.vertexShader.replace('#include <project_vertex>',`
+         skeleton=1000.*(mat3(instanceMatrix)*position);
+         #include <project_vertex>
+       `)
+       s.fragmentShader='varying vec3 skeleton; uniform sampler2D bedPores;\n'+s.fragmentShader.replace('#include <normal_fragment_maps>',`
+         #include <normal_fragment_maps>
+         vec3 N=inverseTransformDirection(normal,viewMatrix);
+         vec3 q=(skeleton+.10*sin(skeleton.yzx*2.1))*.116;
+         vec3 grain=vec3(texture2D(bedPores,q.yz).g,texture2D(bedPores,q.zx).b,texture2D(bedPores,q.xy).r);
+         float relief=dot(grain,N*N)-.817;
+         float sharp=1.-smoothstep(.16,.86,length(fwidth(skeleton)));
+         vec3 dx=dFdx(skeleton),dy=dFdy(skeleton),u=cross(dy,N),v=cross(N,dx);
+         float det=dot(dx,u);
+         vec3 grad=sign(det)*(dFdx(relief)*u+dFdy(relief)*v);
+         vec3 surface=normalize(max(.0000001,abs(det))*N-.072*sharp*grad);
+         normal=normalize(mat3(viewMatrix)*surface);
+         diffuseColor.rgb*=clamp(1.+1.26*sharp*relief,.53,1.33);
+       `)
+     }
    }
    return mat
  }
@@ -122,7 +166,7 @@ window.plantGarden=function(T,scene,reef,school,sites,ledge){
        mesh.setMatrixAt(k,m)
        mesh.setColorAt(k,new T.Color(rng(.86,1.09),rng(.89,1.08),rng(.9,1.03)))
        const box=f.geo.boundingBox.clone().applyMatrix4(m),extent=box.getSize(new V())
-       const seat={userData:{reefId:id,bed:patchIndex,focus:box.getCenter(new V()),size:Math.max(h,extent.x,extent.y)*1.07}}
+       const seat={userData:{reefId:id,bed:patchIndex,bedCoral:!sp.flex,focus:box.getCenter(new V()),size:Math.max(h,extent.x,extent.y)*1.07}}
        mesh.userData.anchors.push(seat);anchors.push(seat)
      }
      mesh.computeBoundingSphere?.()
@@ -136,36 +180,65 @@ window.plantGarden=function(T,scene,reef,school,sites,ledge){
    if(!sites[id])sites[id]=target
    reef.obstacles.push([x,y,z+height*.003,radius*1.06,radius*.86,height*.0052])
  }
- // Keep just one inspection bed at a time. Build its two
- // seed variants separately and discard their buffers when the camera moves on.
- let active,generation=0
- function observe(index){
-   const next=patches[index]
-   if(next===active)return
-   if(active)active.plants.forEach((mesh,j)=>{
-     const base=active.forms[j].geo
-     if(mesh.geometry!==base){mesh.geometry.dispose();mesh.geometry=base}
-   })
-   active=next
-   const current=++generation
-   if(!active)return
-   const load=j=>{
-     if(current!==generation)return
-     const mesh=next.plants[j]
-     const {cfg}=next
-     const patch=createPatch({...cfg,count:1,seed:cfg.seed+32491*j,detail:studyAlga(cfg.type)?2:1})
-     mesh.geometry=patch.forms[0].geo
-     if(j+1<next.plants.length)requestAnimationFrame(()=>load(j+1))
+ // Every bed has two unique seed variants. Upgrade each mesh in place once,
+ // preserving its instance transforms, colours, picking anchors and motion.
+ const queue=new Map()
+ let active,priority,worker,busy=false,idle,local=!window.Worker||location.protocol==='file:'
+ function build(){
+   if(busy||!queue.size)return
+   busy=true
+   const mesh=queue.has(priority)?priority:queue.keys().next().value
+   const {bed,j}=queue.get(mesh)
+   const cfg={...bed.cfg,count:1,seed:bed.cfg.seed+32491*j,detail:2}
+   function install({attrs,index}){
+     const g=new T.BufferGeometry()
+     for(const [name,a] of Object.entries(attrs))g.setAttribute(name,new T.BufferAttribute(a.array,a.size,a.normalized))
+     g.setIndex(new T.BufferAttribute(index,1))
+     g.computeBoundingBox();g.computeBoundingSphere()
+     mesh.geometry.dispose()
+     bed.forms[j].geo=mesh.geometry=g
+     mesh.userData.inspectionDetail=true
+     queue.delete(mesh);busy=false
+     if(queue.size)requestAnimationFrame(build)
+     else if(worker)idle=setTimeout(()=>{worker.terminate();worker=null},8000)
    }
-   requestAnimationFrame(()=>load(0))
+   function fallback(){
+     worker?.terminate();worker=null;local=true
+     requestAnimationFrame(()=>install(gardenDetail(cfg)))
+   }
+   if(local)return fallback()
+   try{
+     clearTimeout(idle)
+     worker??=new Worker('dive/garden-beds.js')
+     worker.onmessage=e=>install(e.data)
+     worker.onerror=worker.onmessageerror=fallback
+     worker.postMessage(cfg)
+   }catch{fallback()}
  }
- // During free swimming, upgrade before a plant fills the view. A wider
- // exit distance prevents constant rebuilds while hovering beside a bed.
- const algae=patches.filter(b=>studyAlga(b.type))
- function approach(camera){
-   const near=algae.find(b=>b.anchors.some(({userData:m})=>
-     camera.position.distanceToSquared(m.focus)<(m.size*(active===b?3.35:2.48))**2))
-   observe(near?.target.userData.bed)
+ function observe(index,seat){
+   active=patches[index]
+   if(!active)return
+   function enqueue(mesh,j){
+     if(!mesh.userData.inspectionDetail&&!queue.has(mesh))queue.set(mesh,{bed:active,j})
+   }
+   const first=active.plants.findIndex(m=>m.userData.anchors.includes(seat))
+   if(first>=0)priority=active.plants[first]
+   active.plants.forEach(enqueue)
+   build()
+ }
+ function approach(camera,seat){
+   const index=seat?.userData.bed
+   if(index!=null)observe(index,seat)
+   let best=Infinity,nearest
+   for(const bed of patches){
+     let distance=Infinity
+     for(const {userData:m} of bed.anchors)
+       distance=Math.min(distance,camera.position.distanceToSquared(m.focus)/Math.max(.34,2.5*m.size)**2)
+     if(distance>1)continue
+     observe(bed.target.userData.bed)
+     if(distance<best){best=distance;nearest=bed}
+   }
+   active=patches[index]||nearest
  }
  // Track one exposed cup on each plant. Re-sample when the inspection
  // geometry replaces the distant mesh. Reproduce stemBend in world space.
@@ -201,5 +274,119 @@ window.plantGarden=function(T,scene,reef,school,sites,ledge){
    }
    return tips
  }
- return {patches,meshes,choices,observe,approach,crowns,get detailed(){return active?.plants.filter((m,i)=>m.geometry!==active.forms[i].geo).length||0},update(t){clock.value=t;flow.value=T.MathUtils.clamp(school.flowX*7,-1,1)}}
+ // A few small oxygen bubbles detach from sunlit blades. Use a separate
+ // random stream so their timing cannot affect feeding or plant growth.
+ const rng=random(3992),pick=list=>list[Math.floor(rng()*list.length)]
+ const sources=patches.filter(b=>species[b.type].group==='Seaweed').map(b=>({bed:b,plants:b.plants}))
+ for(const id of ['05','20','24','25']){
+   const plants=live.filter(a=>a.id===id).map(a=>a.m)
+   if(plants.length)sources.push({id,plants})
+ }
+ for(const s of sources)s.wait=rng(2,18)
+ const matrix=new T.Matrix4(),basis=new T.Matrix4(),bend=new V(),water=new V()
+ function releasePoint(source,t){
+   const mesh=pick(source.plants),{position:a,response}=mesh.geometry.attributes
+   const {bed,id}=source
+   // Sample the current geometry, including any newly loaded close-up.
+   let i=Math.floor(rng()*a.count)
+   const height=j=>bed?a.getY(j):a.getZ(j)
+   for(let n=0;n<16;n++){
+     const j=Math.floor(rng()*a.count)
+     if(height(j)>height(i))i=j
+   }
+   const p=new V().fromBufferAttribute(a,i)
+   if(!bed){
+     // Match the study seaweed's local displacement in nearby.js.
+     const {lo,span}=window.reefMeshes[id],drift=mesh.userData.drift.value
+     const w=T.MathUtils.clamp((p.z-lo[2])/span[2],0,1)
+     const flex=T.MathUtils.smoothstep(w,.025,.91)**2*(id==='20'||id==='24'?1:.48)
+     const phase=t*1.66+(p.x*2.7+p.y*2.4)/span[0]
+     const x=flex*(.34*(stationFlow.value+drift.x)+.009*Math.sin(phase-1.6*w))
+     const y=flex*(.34*drift.y+.009*.37*Math.cos(1.49*phase+w))
+     return p.addScaledVector(bend.set(x,y,-.41*(x*x+y*y)),span[2]).applyMatrix4(mesh.matrixWorld)
+   }
+   mesh.getMatrixAt(Math.floor(rng()*mesh.count),matrix)
+   const phase=t*1.35+matrix.elements[12]*5.3+matrix.elements[13]*3.9
+   const current=flow.value,flex=species[bed.type].flex*current
+   // Match the nursery shaders at the instant of separation. After that
+   // the surrounding water carries the bubble independently of the stem.
+   if(studyAlga(bed.type)){
+     basis.extractRotation(matrix)
+     if(bed.type==='padina'){
+       const load=response.getX(i),angle=response.getY(i),z=response.getZ(i)
+       const facing=basis.elements[0]*Math.cos(angle)+basis.elements[8]*Math.sin(angle)
+       const lag=phase-1.38*Math.sqrt(Math.max(0,load))+.28*Math.sin(z)
+       const surge=Math.sin(lag)+.31*Math.sin(1.61*lag+.41)
+       bend.set(surge+.059*load*Math.sin(lag*2.32+z),.29*Math.sin(lag*.86+.4*z),-.16*surge*surge*current)
+         .multiplyScalar(current*load*(.37+.63*Math.abs(facing)))
+     }else{
+       const h=Math.max(0,response.getX(i)-.052)
+       const push=Math.sin(phase-1.25*h)+.26*Math.sin(phase*1.72-1.61*h)
+       bend.set(push,.28*Math.sin(phase*.81-h),-.065*current*push*push).multiplyScalar(h*h)
+     }
+     p.addScaledVector(bend.applyMatrix4(basis.transpose()),flex)
+   }else{
+     const h=T.MathUtils.clamp(p.y,0,1),wave=Math.sin(phase-2.1*h)+.34*Math.sin(phase*1.61-h*3.2)
+     const scale=bend.setFromMatrixColumn(matrix,1).length()
+     bend.set(wave,.33*Math.sin(.84*phase-h),-.13*wave*wave*current)
+     p.addScaledVector(bend.applyMatrix4(basis.copy(matrix).setPosition(0,0,0).transpose()),flex*h*h/scale)
+   }
+   return p.applyMatrix4(matrix)
+ }
+ const limit=4,drifting=[],quad=new T.PlaneGeometry(2,2)
+ const fade=new T.InstancedBufferAttribute(new Float32Array(limit),1)
+ quad.setAttribute('fade',fade)
+ const bubbles=new T.InstancedMesh(quad,new T.ShaderMaterial({
+   transparent:true,depthWrite:false,
+   vertexShader:`attribute float fade;
+     varying vec2 xy; varying float alpha;
+     void main(){
+       vec4 p=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);
+       xy=position.xy;
+       p.xy+=xy*instanceMatrix[0].x;
+       alpha=fade*smoothstep(.018,.055,-p.z)*(1.-smoothstep(.53,1.4,-p.z));
+       gl_Position=projectionMatrix*p;
+     }`,
+   fragmentShader:`varying vec2 xy; varying float alpha;
+     void main(){
+       float d=length(xy),aa=max(.055,fwidth(d)*.5);
+       float rim=1.-smoothstep(.04,.15+aa,abs(d-.79));
+       float glint=1.-smoothstep(.06,.25+aa,length(xy-vec2(-.35,.46)));
+       float edge=1.-smoothstep(.96-aa,1.,d);
+       vec3 light=mix(vec3(.29,.63,.68),vec3(.94,1.,1.),clamp(.52+xy.y*.6+glint,0.,1.));
+       gl_FragColor=vec4(light,alpha*edge*(.045+.33*rim+.54*glint));
+     }`
+ }),limit)
+ bubbles.name='Seaweed oxygen bubbles'
+ bubbles.frustumCulled=false;bubbles.count=0;bubbles.visible=false
+ scene.add(bubbles)
+ function update(t,dt=0,day=true){
+   clock.value=t;flow.value=T.MathUtils.clamp(school.flowX*7,-1,1)
+   if(!dt)return
+   const light=day&&(school.dark||0)<.1
+   if(light)for(const source of sources){
+     source.wait-=dt
+     if(source.wait>0)continue
+     source.wait=rng(13,31)
+     if(drifting.length===limit){source.wait=rng(.65,1.8);continue}
+     const r=rng(.00058,.00112)
+     drifting.push({p:releasePoint(source,t),r,speed:.047+69*r,age:0,life:rng(1.8,3.2)})
+   }
+   for(let i=drifting.length-1;i>=0;i--){
+     const b=drifting[i]
+     if(!light)b.life=Math.min(b.life,b.age+.4)
+     b.age+=dt
+     if(b.age>=b.life){drifting.splice(i,1);continue}
+     b.p.addScaledVector(school.current(b.p,water),dt)
+     b.p.z+=dt*b.speed*(1-Math.exp(-b.age*14))
+   }
+   bubbles.count=drifting.length;bubbles.visible=!!bubbles.count
+   if(!bubbles.visible)return
+   drifting.forEach(({p,r,age,life},i)=>{
+     bubbles.setMatrixAt(i,matrix.makeScale(r,r,r).setPosition(p))
+     fade.setX(i,T.MathUtils.smoothstep(age,0,.14)*T.MathUtils.smoothstep(life-age,0,.62))
+   })
+   fade.needsUpdate=bubbles.instanceMatrix.needsUpdate=true
+ }
+ return {patches,meshes,choices,observe,approach,crowns,update,pores,get detailed(){return active?.plants.filter(m=>m.userData.inspectionDetail).length||0}}
 }

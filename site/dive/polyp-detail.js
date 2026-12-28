@@ -161,7 +161,7 @@
     // argument lets a shared detail controller explicitly select the tier.
     function update(time,fish,camera,enabled,particles=[],school) {
       const wasNear=mesh.visible;
-      const active=typeof enabled==='boolean' ? enabled : inRange(camera);
+      const active=typeof enabled==='boolean' ? enabled : wasNear||inRange(camera);
       mesh.visible=active;
       coarse.visible=!active;
       if(time===last && wasNear===active) return;

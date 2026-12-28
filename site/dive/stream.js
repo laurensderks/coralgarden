@@ -98,10 +98,9 @@ window.reefStream=(()=>{
        const dist=Math.max(.01,camera.position.distanceTo(sphere.center))
        const inView=frustum.intersectsSphere(sphere)
        const px=focal*d.size/dist
-       // Prefetch just ahead of a swimmer. A wide view keeps lightweight
-       // geometry even while another instance is under close observation.
+       // Keep an applied swimming mesh until the study mesh supersedes it.
        const threshold=(fish?105:260)*[1.45,1,.82][level]
-       const use=chosen||inView&&(px>threshold*(a.near?.73:1)||dist<.52)
+       const use=a.near||chosen||inView&&(px>threshold||dist<.52)
        a.near=use
        const g=use&&entry?entry.g:base[id]
        if(use&&entry)entry.used=tick

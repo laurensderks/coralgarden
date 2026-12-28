@@ -113,16 +113,16 @@ window.drawLedge=function(T,habitat,life,ocean,notify,prepareSubject){
      for(const s of creatures){
        const dist=camera.position.distanceTo(s.p),selected=id===s.id||wide&&s.item
        const size=s.target.userData.size,pixels=size/Math.max(.02,dist)*camera.projectionMatrix.elements[5]*innerHeight*.5
-       const want=selected&&!wide||pixels>355?2:selected||pixels>(level?102:172)?1:0
+       const want=selected&&!wide||dist<Math.max(.36,2.25*size)||pixels>355?2:selected||pixels>(level?102:172)?1:0
        s.root.visible=!macro&&(selected||dist<4.4)
        if(s.item){
          s.item.visible=s.available&&s.root.visible
          s.item.position.copy(s.food)
        }
        if(!s.root.visible)continue
-       if(!s.models[0])load(s,0)
-       load(s,want)
-       const tier=[want,1,0,2].find(i=>s.models[i])
+       if(!s.models[0]&&s.tier<0)load(s,0)
+       if(want>s.tier)load(s,want)
+       const tier=[2,1,0].find(i=>s.models[i])
        if(tier==null)continue
        if(tier!==s.tier&&s.tier>=0)s.models[s.tier].obj.visible=false
        s.tier=tier

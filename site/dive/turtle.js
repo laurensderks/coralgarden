@@ -495,8 +495,8 @@ function glance(dt){
  // Bring in the full-resolution pigment and relief only at study distance.
  // One map in flight at a time, shared by all body parts that reference it.
  // Decoding happens outside the animation loop. The swim maps are the fallback.
- const detail=new Map(),direction=V(),toTurtle=V()
- let refining=false,prepared=false,after=0
+ const detail=new Map()
+ let refining=false,prepared=false,requested=false,after=0
  function trackMap(material,key){
    const texture=material[key],match=/^swim-50-(\d+)$/.exec(texture?.name)
    if(!match)return
@@ -543,10 +543,8 @@ function glance(dt){
    root.visible=!!animal&&!macro
    pasture.visible=!macro
    film.visible=!!animal&&!macro&&f.nostrilClearance>-.40
-   if(prepared&&detail.size&&!refining&&!macro&&lastStep&&performance.now()>=after){
-     const near=camera.position.distanceToSquared(root.position)<(level===2?3.24:1.96)
-     if(following||near&&camera.getWorldDirection(direction).dot(toTurtle.subVectors(root.position,camera.position))>0)refine()
-   }
+   if(!macro&&(following||camera.position.distanceToSquared(root.position)<(level===2?3.24:1.96)))requested=true
+   if(requested&&prepared&&detail.size&&!refining&&lastStep&&performance.now()>=after)refine()
    if(!animal||!dt)return
    const steps=Math.max(1,Math.ceil(dt*30))
    let contact=false

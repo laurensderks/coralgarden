@@ -376,7 +376,7 @@ window.nightLife=function({T,scene,reef,school,garden,life,polyps,seed,optic,sta
    root.visible=shine.visible=!macro&&camera.position.distanceTo(centre)<3.8
    for(const f of group){
      const distance=f.p.distanceTo(camera.position)
-     f.body.geometry=distance<(level?.69:.38)?form:far
+     if(distance<.69)f.body.geometry=form
      f.lamp.position.copy(f.p);f.lamp.quaternion.copy(f.body.quaternion)
      f.lamp.visible=f.body.visible&&reef.ledge.dark.value>.4
      if(!root.visible)continue

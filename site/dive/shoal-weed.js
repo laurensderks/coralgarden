@@ -244,7 +244,11 @@ window.plantShoalWeed=function(T,scene,reef,garden,school,bottom){
    for(const m of meshes){
      const dist=m.boundingBox.distanceToPoint(camera.position)
      m.visible=!macro&&dist<4.9
-     if(m.visible)m.geometry=shapes[dist<.45?2:dist<(level ? 1.78 : .90)?1:0]
+     if(m.visible){
+       const tier=dist<.45?2:dist<(level ? 1.78 : .90)?1:0
+       m.userData.detail=Math.max(m.userData.detail||0,tier)
+       m.geometry=shapes[m.userData.detail]
+     }
    }
  }}
 }

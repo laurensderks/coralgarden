@@ -40,6 +40,13 @@ window.buildGarden=function(scene,reef,school,variant=0){
      const k=Math.min(a,b,c)
      parent[a]=parent[b]=parent[c]=k
    }
+   // Both crab exports keep the original vertices at the start. Give
+   // subdivided leg and claw vertices the joint of their connected part.
+   if(id==='13'){
+     const joint=Uint16Array.from(parent,(_,i)=>root(i))
+     g.setAttribute('rootPart',new T.BufferAttribute(joint,1))
+     return
+   }
    const groups=new Map(), anchors=new T.BufferAttribute(new Float32Array(pos.count*4),4)
    for(let i=0;i<pos.count;i++){
      const key=root(i)
@@ -91,7 +98,7 @@ window.buildGarden=function(scene,reef,school,variant=0){
      // The extra two components are needed only by the full polyp rigs.
      const illumination=bytes(data.l,Uint8Array)
      g.setAttribute('illum',new T.BufferAttribute(illumination,illumination.length/(pos.length/3),true))
-   }else if(['04','05','06'].includes(id))addAnchors(g,id)
+   }else if(['04','05','06','13'].includes(id))addAnchors(g,id)
    if(data.n)g.setAttribute('normal',new T.BufferAttribute(bytes(data.n,Int8Array),3,true))
    else g.computeVertexNormals()
    if(['02','07','09','10','14','18','19','26','27','28'].includes(id)){
@@ -144,6 +151,7 @@ window.buildGarden=function(scene,reef,school,variant=0){
    m.userData.response=fold
    m.userData.drift=drift
    m.userData.stem=p
+   if(id==='13')m.userData.anchorCrab=g=>addAnchors(g,id)
    let bend=''
    if(fish)bend=`
      // Leave the wrasse's five cleaning sites registered to the presented flank.
@@ -256,20 +264,21 @@ window.buildGarden=function(scene,reef,school,variant=0){
    `
    if(id==='13')bend=`
       // Alternating walking legs advance by the amount actually travelled.
-      bool leftLeg=gl_VertexID>=8948&&gl_VertexID<10332;
-      bool rightLeg=gl_VertexID>=11242&&gl_VertexID<12626;
+      int joint=int(rootPart.x);
+      bool leftLeg=joint>=8948&&joint<10332;
+      bool rightLeg=joint>=11242&&joint<12626;
       if(leftLeg||rightLeg){
-        float pair=floor(float(gl_VertexID-(leftLeg?8948:11242))/346.);
+        float pair=floor(float(joint-(leftLeg?8948:11242))/346.);
         float phase=(walk+pair+(leftLeg?1.:0.))*3.14159265;
         float grip=1.-smoothstep(.00045,.0056,position.z);
         transformed.z+=.00047*grip*pow(max(0.,sin(phase)),2.);
         transformed.x-=.00031*grip*sin(phase);
       }
       vec2 claw=vec2(position.y+.002,position.z-.00505);
-      float raised=gl_VertexID>=${models[id].claws||13536}?1.:0.;
+      float raised=joint>=${models[id].claws||13536}?1.:0.;
       float rot=-retreat*.53*raised*(position.x>0.?1.:.6);
       transformed.y=claw.x*cos(rot)-claw.y*sin(rot)-.002;
-      transformed.z=claw.y*cos(rot)+claw.x*sin(rot)+.00505;
+      transformed.z+=claw.y*(cos(rot)-1.)+claw.x*sin(rot);
    `
    mat.customProgramCacheKey=()=>id
    mat.onBeforeCompile=s=>{
@@ -628,7 +637,7 @@ window.buildGarden=function(scene,reef,school,variant=0){
      }
    }
  }
- const beds=sand&&window.plantGarden?.(T,scene,reef,school,sites,ledge)
+ const beds=sand&&window.plantGarden?.(T,scene,reef,school,sites,ledge,live,flow)
  if(sand){
    school.openGarden(homes['14'],allFish)
    // Pick actual exposed tips on the other colonies. Keep the mesh with

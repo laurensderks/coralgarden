@@ -233,7 +233,7 @@
       const px=projectedLengthInCssPixels;
       const upper=threshold[1]*(lod===2 ? .90 : lod<0 ? 1 : 1.10);
       const lower=threshold[0]*(lod===0 ? 1.10 : lod<0 ? 1 : .90);
-      const next=pinned||!Number.isFinite(px)||px>=upper?2:px>=lower?1:0;
+      const next=Math.max(lod,pinned||!Number.isFinite(px)||px>=upper?2:px>=lower?1:0);
       if(mesh.userData.inspectionDetail){lod=-1;return 2}
       if (next!==lod) {mesh.geometry=shared.lods[next]; lod=next;}
       return lod;

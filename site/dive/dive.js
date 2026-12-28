@@ -179,6 +179,7 @@ function initialise(){
  const macro=createMacroCamera(camera,reef,swimmers.concat(garden.animals))
  const branches=makeBranchDetail(reef,scene)
  reef.finishCoralSkin(branches.mesh.material.map)
+ if(garden.beds)garden.beds.pores.value=branches.mesh.material.map
  const updateHabitat=window.attachHabitatStudy?.(garden,camera,renderer,branches.mesh.material.map,prepareSubject)
  let rockVisible=garden.sites['08'].userData.pocket.visible
  const cups=makeCupDetail(reef,scene)
@@ -212,7 +213,12 @@ function initialise(){
    if(macro.active)macro.dolly(sign*.049)
    else if(nearSubject())diver.dolly(sign*diver.subjectSize*.19)
  }
- $('inspectTip').onclick=()=>macro.active?leaveMacro():nearSubject()?moveCloser(-1):startMacro()
+ $('inspectTip').onclick=()=>{
+   if(macro.active)return leaveMacro()
+   if(!$('card').hidden&&selected<0)return $('track').click()
+   if(nearSubject())moveCloser(-1)
+   else startMacro()
+ }
  $('showPolyp').onclick=()=>startMacro(null,!macro.polyps)
  $('zoomIn').onclick=()=>moveCloser(-1)
  $('zoomOut').onclick=()=>moveCloser(1)
@@ -238,7 +244,7 @@ function initialise(){
    pickedPart=hit?.userData.reefId==='58'?meadow.targetAt(contact.point.x,contact.point.y):hit?.userData.anchors?.[contact.instanceId]||hit
    if(hit?.userData.reefId==='61'||ledge?.states[hit?.userData.reefId])pickedPart=garden.sites[hit.userData.reefId]
    contactRaised=hit?.userData.joined&&hit.geometry.attributes.color.getY(contact.face.a)>.28
-   branchPoint=hit?.userData.colony===0?contact.point:undefined
+   branchPoint=hit?.userData.colony===0||pickedPart?.userData.bedCoral?contact.point:undefined
    if(hit?.userData.satellite)hit.userData.lensPoint=contact.point.clone()
    if(hit?.userData.reefId==='59')inspect(hit.userData.indices[contact.instanceId],x)
    else if(hit && hit.userData.fishIndex!==undefined)inspect(hit.userData.fishIndex,x)
@@ -274,6 +280,7 @@ function initialise(){
    '<img src="Into the Current/'+file+'.png" alt="Blender close-up of '+record.commonName+'"><p>'+s.fact+'</p><p class="question">'+s.question+'</p>'
    const image=$('details').querySelector('img')
    image.before($('track'))
+   if(!fish&&pickedPart?.userData.bedCoral&&selectedId==='01')image.remove()
    if(fish&&selectedId==='03'){
      const info=document.createElement('div')
      info.id='behaviour'
@@ -351,11 +358,11 @@ function initialise(){
    const sideStudy=({'50':['blender-test/turtle50/Explore the green turtle.html','Inspect the turtle in 3D'],'51':['blender-test/pygmy51/Explore the sea fan.html','Explore the sea fan'],'52':['https://fishesofaustralia.net.au/home/species/2696','Thorny seahorse · Fishes of Australia']})[selectedId]
    if(sideStudy){study.hidden=false;study.href=sideStudy[0]}
    study.textContent=(sideStudy?.[1]||'Inspect fine detail in 3D')+' ↗'
+   if(!fish&&pickedPart?.userData.bed!=null)study.textContent='Compare the study specimen in 3D ↗'
    card.hidden=false;card.scrollTop=0
    if(fish)$('choose').value=index
  }
  function labels(){
-   garden.beds?.observe(!macro.active&&diver.mode==='observe'?diver.observationMesh?.userData.bed:null)
    if(additions.length)showAnimalTools()
    $('world').classList.toggle('macro',macro.active)
    $('inspectTip').setAttribute('aria-pressed',String(macro.active))
@@ -426,11 +433,11 @@ function initialise(){
      else notify('No fish in view. Choose Home to find the school.')
    }
  }
- function see(id,mesh=garden.sites[id]){
+ function see(id,mesh=garden.sites[id],point){
    clearTimeout(noticeTimer);$('notice').textContent=''
    leaveMacro();hideCard()
    observing=id
-   diver.observe(mesh)
+   diver.observe(mesh,point)
    labels();canvas.focus()
  }
  function bladeClose(id,bed=garden.beds.choices.get(id).userData.bed){
@@ -442,15 +449,18 @@ function initialise(){
    diver.dolly(-pickedPart.userData.size*(fan?.32:.19))
  }
  function observingPick(){
+   if(pickedPart?.userData.bed!=null||diver.observationMesh?.userData.bed!=null)
+     return diver.mode==='observe'&&diver.observationMesh===pickedPart&&!branchPoint
    if(selectedId==='64'&&observing==='64'&&diver.mode==='observe')
      return !pickedPart||diver.observationMesh.userData.views===pickedPart.userData.views
-   return diver.mode==='observe'&&observing===selectedId&&(!['01','60'].includes(selectedId)||diver.observationMesh===pickedPart)
+   return diver.mode==='observe'&&observing===selectedId&&(!['01','12','60'].includes(selectedId)||!pickedPart||diver.observationMesh===pickedPart)
  }
  $('track').onclick=()=>{
    if(selected>=0)return selected===diver.index&&!diver.schoolView?release():follow(selected)
    if(selectedId==='01'&&pickedPart?.userData.bed==null&&!pickedPart?.userData.satellite)return macro.active?leaveMacro():startMacro(branchPoint)
    if(observingPick())return release()
-   see(selectedId,pickedPart?.userData.reefId===selectedId?pickedPart:garden.sites[selectedId])
+   see(selectedId,pickedPart?.userData.reefId===selectedId?pickedPart:garden.sites[selectedId],pickedPart?.userData.bedCoral?branchPoint:undefined)
+   branchPoint=undefined
  }
  function neighbour(step){
    const f=garden.allFish[diver.index]
@@ -460,7 +470,7 @@ function initialise(){
  }
  $('next').onclick=()=>neighbour(1)
  $('prev').onclick=()=>neighbour(-1)
- $('who').onclick=()=>{pickedPart=diver.observationMesh;return diver.mode==='observe'&&observing==='sand'?inspect(garden.allFish.indexOf(garden.sand.gobies[0])):diver.mode==='observe'&&observing==='station'?inspect(garden.allFish.indexOf(garden.station.attendant)):inspect(diver.index,innerWidth/2,observing)}
+ $('who').onclick=()=>{branchPoint=undefined;pickedPart=diver.observationMesh;return diver.mode==='observe'&&observing==='sand'?inspect(garden.allFish.indexOf(garden.sand.gobies[0])):diver.mode==='observe'&&observing==='station'?inspect(garden.allFish.indexOf(garden.station.attendant)):inspect(diver.index,innerWidth/2,observing)}
  $('release').onclick=$('swim').onclick=release
  $('closeCard').onclick=()=>{hideCard();canvas.focus()}
  $('drift').onclick=()=>{
@@ -1167,8 +1177,8 @@ function initialise(){
        o.quaternion.setFromRotationMatrix(basis)
        if(!night||!simulated)o.userData.swim(time,f.speed,f.turn,f.bite)
      })
-     garden.beds?.update(time)
      garden.update(time,simulated)
+     garden.beds?.update(time,simulated,!life||life.mode.time==='Day')
      if(selected>=0&&$('behaviour')){
        const animal=garden.allFish[selected]
        const status=animal.state||''
@@ -1243,12 +1253,12 @@ function initialise(){
    const subject=inspecting?selectedId:diver.mode==='observe'?observing:diver.mode==='follow'?fishId(diver.index):null
    const specimen=inspecting&&pickedPart?.userData.reefId===subject?pickedPart:diver.observationMesh
    camera.updateMatrixWorld()
-   if(!macro.active&&(diver.mode==='swim'||diver.mode==='drift'))garden.beds?.approach(camera)
+   if(!macro.active)garden.beds?.approach(camera,specimen)
+   else garden.beds?.observe(null)
    reef.prepareForagers?.(camera,macro.active)
    stream?.advance(simulated,selected>=0?fishId(selected):subject,school.opening,ocean.sight.value,
        diver.reduced||macro.active||life?.mode.time!=='Day'||diver.mode==='observe'||diver.mode==='follow',dt)
-   updateHabitat?.(macro.active||specimen?.userData.bed!=null?null:subject,level,
-      !macro.active&&(diver.mode==='swim'||diver.mode==='drift'),diver.tablePatch,specimen)
+   updateHabitat?.(macro.active||specimen?.userData.bed!=null?null:subject,level,specimen)
    if(nearStation)window.studyDetail?.(garden,camera,level,diver.mode==='observe'&&!macro.active?observing:null)
    updateCloseFish?.(macro.active?-1:selected>=0?selected:diver.index,level,!macro.active&&diver.mode==='observe'&&observing==='station')
    const focusIndex=selected>=0?selected:diver.index

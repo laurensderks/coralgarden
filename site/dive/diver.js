@@ -194,7 +194,7 @@ window.createDiver=function(camera,school,obstacles,notify){
       }
     }
   }
-  function observe(m){
+  function observe(m,point){
     swim();ctrl.mode='observe'
     const s=m.userData.size,id=m.userData.reefId
     if(m.userData.bed!=null||+id>=11||['04','05','06','08','station','sand'].includes(id))ctrl.subjectSize=s
@@ -227,6 +227,16 @@ window.createDiver=function(camera,school,obstacles,notify){
     if(m.userData.bed!=null){
       range=s*(id==='01'||id==='21'?2.36:2.03);elevation=.65;near=s*.18;far=s*3.6
       if([3,4,5,7].includes(m.userData.bed)){orbit=1.57;elevation=1.04}
+      // Keep the selected fork in the centre and approach from the side
+      // the diver clicked. A preset bed overview can hide it behind a neighbour.
+      if(point&&m.userData.bedCoral){
+        fixed.position=point
+        gaze.copy(point)
+        delta.subVectors(position,point)
+        orbit=Math.atan2(delta.y,delta.x)
+        elevation=Math.atan2(delta.z,Math.hypot(delta.x,delta.y))
+        range=clamp(delta.length()*.59,near,s*.86)
+      }
     }
     if(m.userData.tilt!=null){
       elevation=m.userData.tilt;orbit=m.userData.angle
