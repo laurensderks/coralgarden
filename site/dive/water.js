@@ -163,12 +163,13 @@ window.addWater=function(scene,school,reef,renderer){
       shader.uniforms.tide=flow
       if(reef.ledge){
         const {shade,film,states}=reef.ledge
+        shader.uniforms.slugFrame={value:states[31].root.matrixWorld}
         Object.assign(shader.uniforms,{passing:shade,film,slugCentre:{value:states[31].p},starCentre:{value:states[32].p},spines:{value:states[33].p}})
       }
       shader.vertexShader='varying vec3 marineP;\n'+shader.vertexShader.replace('#include <project_vertex>',`
         marineP=(modelMatrix*vec4(transformed,1.)).xyz;
         #include <project_vertex>`)
-      shader.fragmentShader=(reef.ledge?'uniform vec3 passing,film,slugCentre,starCentre,spines;\n':'')+(contact?'uniform vec3 bodies[4],axes[4],mantle,facing,bottomFish[2],bottomAxis[2];\n':'')+'varying vec3 marineP;\n'+waves+lighting+'\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      shader.fragmentShader=(reef.ledge?'uniform mat4 slugFrame; uniform vec3 passing,film,slugCentre,starCentre,spines;\n':'')+(contact?'uniform vec3 bodies[4],axes[4],mantle,facing,bottomFish[2],bottomAxis[2];\n':'')+'varying vec3 marineP;\n'+waves+lighting+'\n'+shader.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
         float a=waveLight(marineP.xy-vec2(.53,-.24)*marineP.z);
         float b=waveLight(marineP.yx*.76-vec2(-.24,.53)*marineP.z);
@@ -183,7 +184,29 @@ window.addWater=function(scene,school,reef,renderer){
           float turf=1.-smoothstep(.10,.17+fleck*.31,length(marineP.xy-vec2(1.27,-2.58)));
           albedo=mix(albedo,vec3(.093,.152,.032),.72*turf);
           albedo*=1.-.77*passing.z*(1.-smoothstep(.098,.24,distance(marineP.xy,passing.xy)));
-          albedo*=.33+.67*smoothstep(.012,.036,distance(marineP,slugCentre));
+          // Coarse grains and fragments of coralline algae on the west shelf.
+          vec3 shelf=marineP-vec3(-1.64,2.733,.07);
+          if(dot(shelf,shelf)<.0576){
+            vec3 q=shelf*vec3(1.,1.,1.24);
+            vec2 grains=vec2(q.x+.63*q.z,q.y-.54*q.z);
+            float speck=fract(52.982*fract(dot(floor(grains*5900.),vec2(.0671,.00584))));
+            float flecks=fract(52.982*fract(dot(floor(grains*1470.),vec2(.0671,.00584))));
+            float band=sin(q.x*1389.+1.5*flecks+2.*sin(q.z*487.))*sin(q.y*1489.-q.z*910.+flecks);
+            float pit=sin(q.y*4207.+band+4.*flecks)*cos(q.x*4093.+q.z*3030.+speck);
+            float mask=(1.-smoothstep(.15,.235,length(shelf)))*(1.-smoothstep(.0003,.002,length(fwidth(q))));
+            albedo*=1.+mask*(.51*(speck-.5)+.42*(flecks-.5)+.12*band+.14*pit);
+            albedo+=vec3(.047,.029,.014)*mask*smoothstep(.65,1.12,band+.43*pit);
+          }
+          // Keep contact shade on both slopes when the foot drapes over the crest.
+          vec3 toFoot=marineP-slugCentre;
+          if(dot(toFoot,toFoot)<.0025){
+            mat2 footAxis=mat2(slugFrame);
+            vec2 foot=toFoot.xy*footAxis;
+            vec2 shadeEdge=(toFoot.xy+vec2(.0036,-.0023))*footAxis;
+            float contact=1.-smoothstep(.84,1.135,length(foot/vec2(.033,.0161)));
+            float soft=1.-smoothstep(.72,1.26,length(shadeEdge/vec2(.033,.017)));
+            albedo*=1.-(.57*contact+.33*soft)*(1.-smoothstep(.022,.032,abs(toFoot.z)));
+          }
           albedo*=.38+.62*smoothstep(.026,.088,distance(marineP,spines));
           vec2 r=marineP.xy-starCentre.xy;
           float rayDist=length(r);
@@ -229,11 +252,23 @@ window.addWater=function(scene,school,reef,renderer){
            albedo*=1.-.67*shade;
          }
         `:''}
+        ${mat===bottom.material?`
+          // Non-repeating grains at two scales hold up in the short meadow.
+          vec3 sandHash=fract(floor(marineP.xyx*vec3(4360.,4217.,1937.))*vec3(.1031,.1030,.0973));
+          sandHash+=dot(sandHash,sandHash.yzx+33.33);
+          float grain=fract((sandHash.x+sandHash.y)*sandHash.z);
+          float coarse=fract((sandHash.z+sandHash.x)*sandHash.y);
+          float sandPattern=sin(167.*marineP.x+2.3*sin(105.*marineP.y))*cos(114.*marineP.y-48.*marineP.x);
+          float nearSand=1.-smoothstep(.0003,.0019,length(fwidth(marineP)));
+          albedo*=1.+nearSand*(.34*(coarse-.5)+.12*sandPattern+.19*(grain-.5));
+          albedo+=nearSand*vec3(.13,.105,.064)*smoothstep(.975,.997,coarse);
+        `:`
         #if defined(REEF_LIMESTONE) || defined(REEF_BRANCH)
           float grain=.5;
         #else
           float grain=fract(52.982*fract(dot(floor(marineP.xy*820.),vec2(.0671,.00584))));
         #endif
+        `}
         diffuseColor.rgb=albedo*(.79+.27*grain+.72*a+.64*a*b+.23*b)*vec3(.85,1.,1.18);`)
       waterColumn(shader,'marineP-cameraPosition')
     }

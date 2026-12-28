@@ -241,7 +241,7 @@ function initialise(){
      candidates.push(m)
    })
    const contact=ray.intersectObjects(candidates,false)[0],hit=contact?.object
-   pickedPart=hit?.userData.reefId==='58'?meadow.targetAt(contact.point.x,contact.point.y):hit?.userData.anchors?.[contact.instanceId]||hit
+   pickedPart=hit?.userData.reefId==='58'?(hit.userData.paddle?meadow.paddleAt:meadow.targetAt)(contact.point.x,contact.point.y):hit?.userData.anchors?.[contact.instanceId]||hit
    if(hit?.userData.reefId==='61'||ledge?.states[hit?.userData.reefId])pickedPart=garden.sites[hit.userData.reefId]
    contactRaised=hit?.userData.joined&&hit.geometry.attributes.color.getY(contact.face.a)>.28
    branchPoint=hit?.userData.colony===0||pickedPart?.userData.bedCoral?contact.point:undefined
@@ -391,7 +391,7 @@ function initialise(){
      $('choose').value=diver.index
    }
    if(fixed){
-     $('who').textContent=observing==='60'?'Twofin flashlightfish · '+(diver.observationMesh.userData.individual+1):observing==='sand'?'Feeding on sand':observing==='station'?'Cleaning station':records.get(observing).commonName
+     $('who').textContent=observing==='58'&&diver.observationMesh.userData.part==='paddle'?'Paddle weed · Halophila ovalis':observing==='60'?'Twofin flashlightfish · '+(diver.observationMesh.userData.individual+1):observing==='sand'?'Feeding on sand':observing==='station'?'Cleaning station':records.get(observing).commonName
      $('tip').hidden=true
    }
    $('tip').textContent=diver.mode==='drift'?'Drifting with the water · Choose Swim to stop':$('showPad').checked?'Drag to look · Tap a fish or coral to inspect':'Drag to look · Two-finger scroll or WASD to swim · Click to inspect'
@@ -606,8 +606,11 @@ function initialise(){
    document.querySelector('#encounters [data-id="'+id+'"]')?.click()
  }
  const initialWatch=new URLSearchParams(location.search).get('watch')
+ let grassView=initialWatch==='58'&&new URLSearchParams(location.search).get('part')
+ let wrasseView=initialWatch==='19'&&new URLSearchParams(location.search).get('part')==='swim'
  let startBlade=new URLSearchParams(location.search).get('part')==='blade'
  let startFeeding=initialWatch==='64'&&new URLSearchParams(location.search).get('part')==='polyp'
+ let slugView=initialWatch==='31'&&new URLSearchParams(location.search).get('part')
  $('lookFirst').checked=!!initialWatch
  const nearStation=!!garden.station.client
  const subjects=garden.sand?[...reefRecords.slice(30),...reefRecords.slice(20,30),...reefRecords.slice(10,20),...reefRecords.slice(0,10)]:nearStation?[...reefRecords.slice(10,20),...reefRecords.slice(0,10)]:reefRecords.slice(0,10)
@@ -625,16 +628,24 @@ function initialise(){
    b.onclick=()=>{
      panel.close();resetInput();pickedPart=branchPoint=null
      const watching=$('lookFirst').checked
-     if(watching&&nearStation&&(id==='18'||id==='19'))$('stationView').click()
+     if(watching&&nearStation&&(id==='18'||id==='19'&&!wrasseView))$('stationView').click()
      else if(i>=0){
        follow(i,id==='59')
        if(watching&&id!=='40')diver.dolly(({'03':.18,'07':.105,'09':.145,'10':.15,'14':.105,'28':.059})[id]||0)
+     }
+     else if(id==='58'&&meadow&&(grassView==='bubble'||grassView==='paddle')){
+       const root=garden.sites[id].userData.focus
+       see(id,grassView==='bubble'?meadow.followBubble(root):meadow.paddleStand)
+       grassView=null
      }
      else if(garden.beds&&startBlade&&id===initialWatch&&(id==='20'||id==='24')){
        startBlade=false;bladeClose(id)
      }
      else if(garden.beds?.choices.has(id)&&(id==='57'||new URLSearchParams(location.search).get('bed')===id)){
        pickedPart=garden.beds.choices.get(id);see(id,pickedPart)
+     }
+     else if(id==='31'&&ledge&&(slugView==='horns'||slugView==='crawl')){
+       see(id,ledge.states[31][slugView]);slugView=null
      }
      else if(id==='64'&&startFeeding){
        startFeeding=false;see(id,garden.sites[id].userData.views.polyp)
@@ -644,6 +655,18 @@ function initialise(){
      else see(id)
      if($('lookFirst').checked){
        $('question').textContent=(life&&life.mode.time!=='Day'&&window.reefNightNotes?.[id]?.question)||window.reefObservations?.[id]?.observe||o.inspector.question
+       if(id==='19'&&wrasseView){
+         wrasseView=false
+         $('question').textContent='Watch the fins just behind the gills. How do they change when the wrasse slows for a cleaning visit?'
+       }
+       if(id==='31'&&diver.observationMesh?.userData.part==='horns')
+         $('question').textContent='Watch the two yellow horns. Do they dip equally far? Which one rises first?'
+       if(id==='58'&&diver.observationMesh?.userData.part==='paddle')
+         $('question').textContent='Find two oval leaves that share a base. Can you trace the fine veins from the centre to the edge?'
+       if(id==='58'&&diver.observationMesh?.userData.part==='bubble')
+         $('question').textContent='Watch the bubble grow on the blade. Which way does the current carry it once it breaks free?'
+       if(id==='31'&&diver.observationMesh?.userData.part==='crawl')
+         $('question').textContent='Follow the grey foot over the rock. Where is the tail when the head starts down the other side?'
        $('questionBox').hidden=false
        $('notesNow').onclick=()=>inspect(i,innerWidth/2,id)
        $('dismissQuestion').onclick=()=>{$('questionBox').hidden=true}
@@ -658,6 +681,7 @@ function initialise(){
    const bed=diver.mode==='observe'&&!macro.active?diver.observationMesh?.userData.bed:undefined
    const cauliflower=bed==null&&!macro.active&&diver.mode==='observe'&&observing==='12'
    const meadowView=observing==='58'&&diver.mode==='observe'&&!macro.active
+   const stationView=observing==='station'&&diver.mode==='observe'&&!macro.active
    const clam=observing==='08'&&diver.mode==='observe'&&!macro.active
    const atLantern=diver.mode==='observe'&&!macro.active&&observing==='60'
    const atRock=diver.mode==='observe'&&!macro.active&&ledge?.states[observing]
@@ -668,7 +692,7 @@ function initialise(){
    const host=$('animalTools')
    const plankton=['03','07','14'].includes(id)
    const grazing=['09','10','26','27'].includes(id)
-   host.hidden=!plankton&&!grazing&&!atBlades&&!atLantern&&!atRock&&bed==null&&!table&&!cauliflower&&!clam&&id!=='36'&&+id<40
+   host.hidden=!stationView&&!plankton&&!grazing&&!atBlades&&!atLantern&&!atRock&&bed==null&&!table&&!cauliflower&&!clam&&id!=='36'&&id!=='19'&&+id<40
    $('findAnimals').hidden=macro.active||diver.mode==='follow'||diver.mode==='observe'
    if(host.hidden)return
    const animal=garden.allFish[diver.index]
@@ -678,6 +702,13 @@ function initialise(){
      btn.textContent=text;btn.onclick=()=>{run();canvas.focus()}
      host.append(btn)
      return btn
+   }
+   if(stationView){
+     action('Follow wrasse',()=>{
+       $('questionBox').hidden=true
+       follow(garden.allFish.indexOf(garden.station.client))
+     })
+     return
    }
    if(plankton||grazing){
      action(plankton?'Add plankton':'Next feeding patch',()=>{
@@ -733,7 +764,12 @@ function initialise(){
    }
    if(atRock){
      const live=run=>{if(paused)$('pause').click();run()}
-     if(id==='31')action('Ridges',()=>see(id,{userData:{...atRock.target.userData,tilt:1.21,size:.068}}))
+     if(id==='31'){
+       const horns=diver.observationMesh===atRock.horns,crawl=diver.observationMesh===atRock.crawl
+       action(crawl?'Whole slug':'Crawl',()=>see(id,crawl?atRock.target:atRock.crawl))
+       action('Ridges',()=>see(id,{userData:{...atRock.target.userData,tilt:1.21,size:.068}}))
+       action(horns?'Whole slug':'Horns',()=>see(id,horns?atRock.target:atRock.horns))
+     }
      if(id==='32')action('Move biofilm',()=>live(()=>{life.moveFilm();notify('Track an arm against the green patch. Motion is sped up.')}))
      if(id==='33')action('Pass shadow',()=>live(()=>life.shadow()))
      if(+id>=34){
@@ -785,6 +821,15 @@ function initialise(){
      if(observing!=='57')action('Study specimen',()=>{pickedPart=null;if(observing==='01')startMacro();else see(observing)})
      return
    }
+   if(id==='19'){
+     for(const [key,text] of [['whole','Whole fish'],['face','Face'],['above','Fins from above']]){
+       const button=action(text,()=>setPart(key))
+       button.dataset.part=key
+       button.setAttribute('aria-pressed',String(key==='whole'))
+     }
+     action('Station',()=>$('stationView').click())
+     return
+   }
    if(id==='59'){
      const switchTo=part=>{diver.detail(part);labels()}
      action('School',()=>switchTo('school')).setAttribute('aria-pressed',String(diver.schoolView))
@@ -798,9 +843,19 @@ function initialise(){
      return
    }
    if(id==='58'){
-     const point=diver.observationMesh.userData.focus
-     action('Blades',()=>see('58',meadow.targetAt(point.x,point.y,.15)))
+     const view=diver.observationMesh.userData
+     const point=view.origin||view.focus
+     const home=garden.sites['58'].userData.focus
+     const local=point.distanceToSquared(home)<.066
+     action('Blades',()=>see('58',local?garden.sites['58']:meadow.targetAt(point.x,point.y,.15)))
+     action('Paddle weed',()=>see('58',local?meadow.paddleStand:meadow.paddleAt(point.x,point.y)))
+       .setAttribute('aria-pressed',String(view.part==='paddle'))
      action('Meadow',()=>see('58',meadow.targetAt(point.x,point.y,.84)))
+     action('Follow bubble',()=>{
+       if(life&&life.mode.time!=='Day')setLight('Day')
+       if(paused)$('pause').click()
+       see('58',meadow.followBubble(point))
+     }).setAttribute('aria-pressed',String(view.part==='bubble'))
      action('Reverse flow',reverseFlow)
      action('Cuttlefish',()=>follow(garden.allFish.findIndex(a=>a.id==='40')))
      return
@@ -1156,6 +1211,7 @@ function initialise(){
          school.fish.forEach((f,i)=>swimmers[i].userData.swim(time+1/60,f.speed,f.turn,f.bite))
          night.step(1/60)
        }
+       meadow?.step(time+1/60,1/60,!life||life.mode.time==='Day')
        time+=1/60
        simulated+=1/60
        accumulator-=1/60

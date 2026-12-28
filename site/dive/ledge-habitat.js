@@ -32,11 +32,25 @@ window.buildLedgeHabitat=function(T,scene,reef,sites){
    const nick=id==='31'?.42*Math.exp(-Math.pow(Math.atan2(Math.sin(a+.2),Math.cos(a+.2))/.25,2)):0
    return 1+.047*Math.sin(7*a+Number(id))+.035*Math.sin(11*a+1.4)+.018*Math.sin(19*a)-nick
  }
+ // An oblique limestone crest on the opening route, with lower shoulders
+ // along the rest of the circuit. Coordinates and relief are in metres.
+ function limestoneRelief(x,y){
+   const across=y+.044
+   const u=(x+.028+.11*across+1.5*across*across)/.0158
+   const top=.024*Math.exp(-.5*(u*u+(across/.030)**2))
+   const shoulders=.012*Math.exp(-(((x-.051-.33*y)/.027)**2+((y+.045)/.046)**2))
+                 +.014*Math.exp(-(((x+.48*y-.052)/.051)**2+((y-.056)/.023)**2))
+                 +.009*Math.exp(-(((x+.095)/.033)**2+((y-.028)/.041)**2))
+   const rough=.00126*Math.sin(95*x+37*y)*Math.cos(124*y-27*x)
+               +.00055*Math.cos(194*y+83*x)*Math.sin(187*x-47*y)
+               +.00021*Math.cos(327*x+263*y)*Math.sin(311*y-103*x)
+   return top+shoulders+rough
+ }
  function surface(id,x,y){
    const [, ,z,w,h]=geometry[id]
    const r=Math.hypot(x/w,y/h)/radius(id,Math.atan2(y/h,x/w))
    if(r>1)return -1
-   return z+(id==='32'?grit(x,y):id==='31'?.00055*Math.sin(52*x)*Math.cos(63*y):.0019*Math.sin(35*x-35*y))-.042*smoothstep(r,.77,1)
+   return z+(id==='32'?grit(x,y):id==='31'?limestoneRelief(x,y)*(1-smoothstep(r,.58,.78)):.0019*Math.sin(35*x-35*y))-.042*smoothstep(r,.77,1)
  }
  function install(g,name,x,y,z,w,h,depth){
    const mesh=new T.Mesh(g,reef.rocks[0].material)
@@ -57,7 +71,7 @@ window.buildLedgeHabitat=function(T,scene,reef,sites){
  }
  function terrace(id){
    const [x,y,z,w,h]=geometry[id],mid=(z-.31)/2,depth=z-mid
-   const g=new T.BufferGeometry(),p=[],ix=[],N=106,M=29
+   const g=new T.BufferGeometry(),p=[],ix=[],N=id==='31'?244:106,M=id==='31'?92:29
    for(let i=0;i<=M+6;i++)for(let j=0;j<N;j++){
      const a=j*Math.PI*2/N,r=radius(id,a)*Math.min(1,i/M)
      const u=r*w*Math.cos(a),v=r*h*Math.sin(a),b=Math.max(0,i-M)/6
@@ -68,7 +82,8 @@ window.buildLedgeHabitat=function(T,scene,reef,sites){
      if(i)ix.push(k-N,k,l,l,l-N,k-N)
    }
    g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(ix)
-   patina(g,(x,y,z)=>.48+.48*smoothstep(z,0,depth))
+   patina(g,(x,y,z)=>.48+.48*smoothstep(z,0,depth)+(id==='31'?
+     .077*Math.sin(262*x+51*y)*Math.cos(344*y-66*x)+.1*Math.sin(94*x+177*y+126*z):0))
    install(g,'Grazing shelf '+id,x,y,mid,w,h,depth)
  }
  // Separate roof, buttresses, rear wall and apron keep the exit genuinely open.

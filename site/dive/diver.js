@@ -14,7 +14,7 @@ window.createDiver=function(camera,school,obstacles,notify){
   const gaze=new V(),destination=new V(),delta=new V(),old=new V(),normal=new V()
   const current=new V(),buoy=new V(),carry=new V()
   const route=createFollowPath(camera,school.fish,obstacles,school.geometry),goal=new V()
-  const lensLag=new V(),subjectStep=new V()
+  const lensLag=new V(),subjectStep=new V(),wrasseFocus=new V()
   let riseSpeed=0
   let elapsed=0,sweep=0,sense=1,arc=0,heave=0,surge=0,clearance=0,resume=0
   const keys=new Set()
@@ -68,7 +68,7 @@ window.createDiver=function(camera,school,obstacles,notify){
     ctrl.mode='follow';ctrl.index=index
     const f=school.fish[index]
     gaze.copy(f.position)
-    if(f.id==='36'||Number(f.id)>=50||f.id==='48'||f.id==='40'){
+    if(f.id==='19'||f.id==='36'||Number(f.id)>=50||f.id==='48'||f.id==='40'){
       special=true
       detail(overview&&f.id==='59'?'school':'whole')
       return
@@ -77,9 +77,9 @@ window.createDiver=function(camera,school,obstacles,notify){
     orbit=Math.atan2(position.y-gaze.y,position.x-gaze.x)
     // Look over neighbours during a close pass or cleaning interaction.
     const group=['07','14','18'].includes(f.id)
-    elevation=+f.id>=28?f.id==='30'?.615:.58:['26','27'].includes(f.id)?.62:f.id==='19'?.46:group?.48:.26
+    elevation=+f.id>=28?f.id==='30'?.615:.58:['26','27'].includes(f.id)?.62:group?.48:.26
     // Leave enough room for the glidergoby's snout as it tips down to sift.
-    range=f.length?f.length*(f.id==='19'?2.34:f.id==='28'?2.51:2.15):clamp(f.scale*.252,.172,.29)
+    range=f.length?f.length*(f.id==='28'?2.51:2.15):clamp(f.scale*.252,.172,.29)
     near=f.length?Math.max(.037,f.length*.91):.117;far=Math.max(.71,range*2)
     // Approach on the current side of the animal. Once underway the diver
     // keeps their momentum, even when a fish suddenly doubles back.
@@ -136,6 +136,11 @@ window.createDiver=function(camera,school,obstacles,notify){
     orbit=turtle?bearing+(part==='face'?.32:1.03):-1.92
     elevation=turtle?(part==='face'?.10:.36):.10
     range=f.length*(turtle?(part==='whole'?1.03:.29):part==='whole'?1.71:part==='face'?.52:.48)
+    if(f.id==='19'){
+      orbit=part==='above'?-Math.PI/2:bearing-(part==='face'?1.12:1.43)
+      elevation=part==='above'?1.25:part==='face'?.135:.205
+      range=f.length*(part==='face'?.425:part==='above'?1.42:.874)
+    }
     if(f.id==='36'||f.id==='62'||f.id==='63'){
       orbit=bearing+(part==='face'?.84:part==='barbels'?.47:1.46)
       elevation=part==='feet'?.98:part==='barbels'?.22:f.id==='62'?.48:.24
@@ -243,6 +248,10 @@ window.createDiver=function(camera,school,obstacles,notify){
       // Adjust the working distance on resize as well as on selection.
       // Enter the cave along its clear approach, below the overhang.
       fixed.ledge=true
+      if(id==='31'&&m.userData.part){
+        fixed.headAngle=m.userData.angle
+        fixed.crawl=m.userData.part==='crawl'
+      }
       fixed.chamber=id==='34'||id==='35'
       if(position.distanceTo(gaze)>.92){
         if(fixed.chamber)position.set(1.8,1.36,.76)
@@ -252,7 +261,12 @@ window.createDiver=function(camera,school,obstacles,notify){
       far=range*2.4;near=s*.54
     }
     if(id==='61'){range=.296;orbit=-1.74;elevation=.25}
-    if(id==='58'){elevation=s>.4?1.13:.49;range=s*1.60;near=.067;far=2.2}
+    if(id==='58'){
+      fixed.bubble=m.userData.part==='bubble'
+      if(m.userData.part==='paddle')orbit=-Math.PI
+      elevation=fixed.bubble?.53:m.userData.part==='paddle'?.73:s>.4?1.13:.49
+      range=s*1.60;near=.067;far=2.2
+    }
     if(id==='64'){
       // These subjects are smaller than the normal swimming clearance.
       // Orbit the living tip itself, keeping its motion relative to the rock.
@@ -334,7 +348,7 @@ window.createDiver=function(camera,school,obstacles,notify){
     // Allow the diver to swim back from the current position.
     p.x=clamp(p.x,Math.min(-2.5,before.x),Math.max(east,before.x))
     p.y=clamp(p.y,Math.min(south,before.y),Math.max(north,before.y))
-    p.z=clamp(p.z,shellView?reefSandHeight(p.x,p.y)+.015:Math.min(-.18,before.z),Math.max(1.12,before.z))
+    p.z=clamp(p.z,shellView?reefSandHeight(p.x,p.y)+.015:Math.min(-.18,before.z),Math.max(fixed?.bubble?1.805:1.12,before.z))
     return p
   }
   function slide(to){
@@ -449,7 +463,9 @@ window.createDiver=function(camera,school,obstacles,notify){
   // inspection camera the clearance of a macro lens instead of a diver.
   function trackResident(f,dt,advance,paused){
     const turtle=f.id==='50'||f.id==='48'||f.id==='56'
-    const point=part==='whole'&&!f.cleaning?f.position:f.getFocus?.(part)||f.position
+    const wrasse=f.id==='19'
+    const point=wrasse&&part==='face'?wrasseFocus.copy(f.position).addScaledVector(f.heading,f.length*.324):
+      part==='whole'&&!f.cleaning?f.position:f.getFocus?.(part)||f.position
     if(advance)dolly(-advance*dt*range*1.35)
     if(!paused&&!ctrl.reduced){
       elapsed+=dt
@@ -458,24 +474,36 @@ window.createDiver=function(camera,school,obstacles,notify){
     }
     const fusilier=f.id==='59'
     const forager=f.id==='36'||f.id==='62'||f.id==='63'
+    // Keep the overhead view aligned with the reef through a U-turn.
+    if(!manual&&wrasse&&part!=='above'){
+      const bearing=Math.atan2(f.heading.y,f.heading.x)-(part==='face'?1.12:1.43)
+      orbit=wrap(orbit+clamp(wrap(bearing-orbit),-1.45,1.45)*(1-Math.exp(-dt*2.24)))
+    }
     if(!manual&&(forager||turtle||(f.id==='40'&&part!=='above'&&!ctrl.reduced)||(fusilier&&part==='whole'))){
       const bearing=Math.atan2(f.heading.y,f.heading.x)+(forager?(part==='face'?.84:part==='barbels'?.47:1.46):fusilier?1.42:f.id==='40'?1.28:f.id==='56'?1.44:f.id==='48'?1.29:part==='face'?.32:1.03)
       const lead=part==='whole'&&f.id==='36'?.26*f.cleaning:0
       orbit=wrap(orbit+clamp(wrap(bearing+lead-orbit),-1.6,1.6)*(1-Math.exp(-dt*(f.id==='40'?4.5:2.1))))
     }
-    const turn=manual||ctrl.reduced?0:Math.sin(elapsed*.41)*(turtle?.19:.12)
+    const turn=manual||ctrl.reduced||wrasse&&part==='above'?0:Math.sin(elapsed*.41)*(turtle?.19:.12)
     arc+=(turn-arc)*(1-Math.exp(-dt*2))
     carry.subVectors(point,gaze).clampLength(0,fusilier?dt*.94:f.length*dt*2)
     gaze.copy(point)
-    const allowance=part==='whole'&&!manual&&f.cleaning?(f.id==='63'?.64:.18)*f.cleaning:0
-    const dist=range*(1+allowance)/(2*Math.tan(camera.fov*Math.PI/360))*Math.max(1,(part==='sponge'?1.65:fusilier||turtle||forager?1.20:f.id==='40'?1.18:.70)/camera.aspect)
+    // A sand dive puts the fish almost vertical. Give the jaw and tail room
+    // at both ends of the frame, then ease back in during the ascent.
+    const allowance=wrasse&&part==='whole'&&!manual?.435*Math.abs(f.heading.z):
+      part==='whole'&&!manual&&f.cleaning?(f.id==='63'?.64:.18)*f.cleaning:0
+    const dist=range*(1+allowance)/(2*Math.tan(camera.fov*Math.PI/360))*Math.max(1,(part==='sponge'?1.65:wrasse&&part==='whole'?1.35:fusilier||turtle||forager||wrasse?1.20:f.id==='40'?1.18:.70)/camera.aspect)
     const lift=manual||ctrl.reduced?0:.028*Math.sin(elapsed*.71)
     // Stay submerged. Tilt the sightline towards the surface along a
     // constant-radius arc, so a high angle doesn't squash the framing.
     const waterLine=f.surfaceZ??1.86
     const ceiling=fusilier?waterLine-.11:turtle?waterLine-(part==='whole'?.29:.075):Infinity
     const upper=Math.asin(clamp((ceiling-gaze.z)/dist,-1,1))
-    viewpoint(orbit+arc,Math.min(upper,clamp(elevation+lift,-.75,1.25)),dist)
+    // Follow a feeding wrasse over the low branches that surround the
+    // sand. Leave the diver's chosen angle alone during a manual orbit.
+    const reefLift=wrasse&&!manual&&part!=='above'?
+      .59*(1-THREE.MathUtils.smoothstep(gaze.z,-.12,.215)):0
+    viewpoint(orbit+arc,Math.min(upper,clamp(elevation+lift+reefLift,-.75,1.25)),dist)
     const floor=forager?reefSandHeight(destination.x,destination.y)+.018:-.21
     destination.z=Math.max(floor,destination.z)
     const blend=1-Math.exp(-dt*(ctrl.reduced?18:turtle?6:9))
@@ -542,11 +570,23 @@ window.createDiver=function(camera,school,obstacles,notify){
       heave=(sheltered?.012:.037)*Math.sin(.89*elapsed)
       surge=(sheltered?.011:.027)*Math.sin(.56*elapsed)
     }
+    // Keep both rhinophores in view through a turn while preserving any
+    // orbit offset selected by the diver.
+    if(fixed?.headAngle!=null){
+      const next=fixed.mesh.userData.angle
+      orbit=wrap(orbit+wrap(next-fixed.headAngle))
+      fixed.headAngle=next
+    }
     const host=fixed?.mesh?.userData.reefId==='61'
     const aspect=fixed?.mesh?.userData.pocket ? .49 : fixed ? .58 : .9
     const fit=host?Math.max(1,.48/(camera.aspect*Math.tan(camera.fov*Math.PI/360))):Math.max(1,aspect/camera.aspect)
-    const dist=range*(1+surge)*Math.min(host?1.26:1.9,fit)
-    const angle=orbit+arc,requested=clamp(elevation+heave,-.7,1.22)
+    // In portrait orientation frame the sockets, not the full body width.
+    // Retain enough clearance for the fully extended tips at maximum zoom.
+    const dist=fixed?.headAngle!=null&&!fixed.crawl
+      ?Math.max(.023,range*clamp(camera.aspect/.86,.53,1))
+      :range*(1+surge)*Math.min(host?1.26:1.9,fit)
+    const riseView=fixed?.bubble?1.17*THREE.MathUtils.smoothstep(gaze.z,.78,1.83):0
+    const angle=orbit+arc,requested=clamp(elevation+heave-riseView,-.7,1.22)
     const alt=fixed?.macro?Math.max(.44,requested):fixed?.table||fixed?.cauliflower?tableAltitude(angle,requested,dist):
       f.sightlines?gobyAltitude(f,angle,requested,dist):requested
     // Preflight the next half second of the arc to start lifting before a ledge.

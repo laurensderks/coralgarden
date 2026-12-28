@@ -3,6 +3,10 @@
 window.drawLedge=function(T,habitat,life,ocean,notify,prepareSubject){
  const {group,states,dark}=habitat
  const creatures=Object.values(states)
+ const hornPose={value:new T.Vector4()}
+ const bed=states[31].bed
+ const contact=new T.DataTexture(bed.data,bed.cols,bed.rows,T.RGBAFormat,T.FloatType)
+ let bedVersion=-1
  for(const s of creatures)if(s.food){
    const item=new T.Mesh(new T.SphereGeometry(s.id==='34'?.0035:.0046,10,7),
     new T.MeshStandardMaterial({color:0xffd28b,emissive:0xb76325}))
@@ -23,7 +27,7 @@ window.drawLedge=function(T,habitat,life,ocean,notify,prepareSubject){
      // build of Three from the glTF reader used by the offline gallery.
      const mat=obj.material=new T.MeshStandardMaterial().copy(obj.material)
      mat.side=T.DoubleSide
-     mat.roughness=s.id==='32'?.68:.44
+     mat.roughness=s.id==='32'?.68:s.id==='31'?.58:.44
      const ledgeFish=(s.id==='34'||s.id==='35')&&mat.transparent
      if(ledgeFish){
        // The opaque body is first in the index buffer. Depth is also used
@@ -88,15 +92,85 @@ window.drawLedge=function(T,habitat,life,ocean,notify,prepareSubject){
         'transformed.y=mix(b,max(b,transformed.y+b-a),smoothstep(-.0005,.002,position.y-a));',
         '#include <project_vertex>'
        ].join('\n'))
-       if(s.id==='31')shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',[
-        'vec3 q=(modelMatrix*vec4(transformed,1.)).xyz;',
-        'float h=.069+.00055*sin(52.*(q.x+1.64))*cos(63.*(q.y-2.733));',
-        'transformed.y+=h-modelMatrix[3].z;',
-        '#include <project_vertex>'
-       ].join('\n'))
+       if(s.id==='31'){
+        shader.uniforms.hornPose=hornPose
+        shader.uniforms.contactBed={value:contact}
+        shader.uniforms.bedScale={value:new T.Vector3(bed.cols,bed.rows,bed.dx)}
+        shader.vertexShader=`
+          uniform highp sampler2D contactBed;
+          uniform vec3 bedScale;
+          // Interpolate manually so float-linear filtering is optional.
+          vec4 section(vec2 where){
+            vec2 ij=where/bedScale.z+.5*(bedScale.xy-1.);
+            vec2 f=fract(ij),stepUV=1./bedScale.xy;
+            vec2 uv=(floor(ij)+.5)*stepUV;
+            return mix(mix(texture2D(contactBed,uv),texture2D(contactBed,uv+vec2(stepUV.x,0.)),f.x),
+                       mix(texture2D(contactBed,uv+vec2(0.,stepUV.y)),texture2D(contactBed,uv+stepUV),f.x),f.y);
+          }
+        `+shader.vertexShader
+        shader.fragmentShader='uniform vec4 hornPose;\n'+shader.fragmentShader
+        shader.vertexShader='varying vec2 hornLight;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+          #include <begin_vertex>
+          hornLight=(vec3(.53,-.37,1.)*mat3(modelMatrix)).xz;
+        `)
+        shader.fragmentShader='varying vec2 hornLight;\n'+shader.fragmentShader
+        // The black channels reflect very little light underwater. Let the
+        // blue tissue scatter more light at the edges, leaving soft gold caps.
+        shader.fragmentShader=shader.fragmentShader
+          .replace('#include <roughnessmap_fragment>',`
+            #include <roughnessmap_fragment>
+            float mantleBlue=smoothstep(.12,.61,diffuseColor.b);
+            float yellowTip=smoothstep(.36,.78,diffuseColor.r)*(1.-mantleBlue);
+            roughnessFactor=.62-.074*mantleBlue-.05*yellowTip;
+          `)
+          .replace('#include <opaque_fragment>',`
+            float falloff=1.-max(0.,dot(normal,normalize(vViewPosition)));
+            outgoingLight-=.79*(reflectedLight.directSpecular+reflectedLight.indirectSpecular);
+            outgoingLight+=diffuseColor.rgb*falloff*falloff*vec3(.085,.132,.204)*mantleBlue;
+            // Local penumbra below each extending club. Work in the
+            // unfolded rest pose to keep the shadow on its own socket.
+            if(vMapUv.y<.61 && tissue.x>.012){
+              float side=sign(tissue.z);
+              float dip=side<0.?hornPose.x:hornPose.y;
+              float tilt=side<0.?hornPose.z:hornPose.w;
+              vec2 d=tissue.xz*1000.-vec2(23.85+.14*side,4.3*side);
+              vec2 tip=vec2(-.96+.88*dip+.79*tilt,.68*side-1.34*tilt)-hornLight*(6.5-2.7*dip);
+              float along=clamp(dot(d,tip)/max(dot(tip,tip),.01),0.,1.);
+              float shade=1.-smoothstep(.42,1.54+.84*along,length(d-along*tip));
+              outgoingLight*=1.-shade*(.41-.21*along);
+            }
+            // The rolled mantle occludes light on the upper lip of the foot.
+            if(vMapUv.y>.61 && tissue.y<.004){
+              float cleft=smoothstep(.0009,.003,tissue.y);
+              outgoingLight*=vec3(.91,.81,.93)*(1.-.49*cleft);
+            }
+            outgoingLight*=mix(vec3(1.),vec3(.93,.887,.985),mantleBlue);
+            outgoingLight/=1.+.46*max(vec3(0.),outgoingLight-.72);
+            #include <opaque_fragment>
+          `)
+        shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',`
+          vec4 bed=section(vec2(transformed.x,-transformed.z));
+          vec3 rise=normalize(vec3(-.73*bed.z,1.,.58*bed.w));
+          transformed=vec3(bed.x,bed.y,transformed.z)+transformed.y*rise;
+          // Transform normals by the inverse transpose of the bent frame.
+          vec3 along=normalize(vec3(1.,bed.z,0.));
+          vec3 across=vec3(0.,-bed.w,1.);
+          mat3 normals=mat3(cross(rise,across),cross(across,along),cross(along,rise));
+          vNormal=normalize(normalMatrix*normals*objectNormal);
+          #include <project_vertex>
+        `)
+       }
      }
      obj.userData.reefId=s.id
      obj.rotation.x=Math.PI/2
+     if(s.id==='31'){
+       // The five extra arch poses belong to the portable preview only.
+       obj.morphTargetInfluences.fill(0)
+       const vertex=obj.getVertexPosition.bind(obj)
+       obj.getVertexPosition=(i,p)=>s.conform(vertex(i,p))
+       obj.geometry.boundingSphere=new T.Sphere(new T.Vector3(),.063)
+       obj.geometry.boundingBox=null
+     }
      ocean.bind(obj)
      try{await prepareSubject?.(obj)}
      catch(error){console.warn('Preparing ledge detail on first view',error)}
@@ -127,6 +201,13 @@ window.drawLedge=function(T,habitat,life,ocean,notify,prepareSubject){
        if(tier!==s.tier&&s.tier>=0)s.models[s.tier].obj.visible=false
        s.tier=tier
        const {shelter,obj}=s.models[tier]
+       if(s.id==='31'){
+         hornPose.value.fromArray(s.weights,2)
+         if(bedVersion!==bed.version){
+           contact.needsUpdate=true
+           bedVersion=bed.version
+         }
+       }
        obj.visible=true
        shelter.value=(s.item?1-.41*T.MathUtils.smoothstep(s.p.y,2.22,2.57):s.id==='33'?1-.63*habitat.shade.value.z:1)*(1+.69*dark.value)
        for(let i=0;i<s.weights.length;i++)obj.morphTargetInfluences[i]=s.weights[i]

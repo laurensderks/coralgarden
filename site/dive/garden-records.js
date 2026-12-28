@@ -109,13 +109,25 @@ window.reefRecords.push(...[
   },
   {
     "id": "58",
-    "commonName": "Shoal weed (seagrass)",
-    "scientificName": "Halodule uninervis",
+    "commonName": "Shoal weed and paddle weed",
+    "scientificName": "Halodule uninervis and Halophila ovalis",
     "inspector": {
-      "fact": "Shoal weed is a flowering plant. Its roots and horizontal stems anchor it in sand. Each narrow leaf has a central vein and three little points at its tip. It is common in shallow coastal meadows of the Great Barrier Reef.",
-      "lookFor": "Watch the tips bend, then trace a leaf down to the sand. Compare a shoot here with the Sargassum on rock.",
-      "question": "Which parts of the seagrass move when the current reverses, and which stay in place?",
+      "fact": "Both seagrasses are flowering plants rooted in sand. Shoal weed has narrow blades with three small points at the tip. Paddle weed grows pairs of oval leaves on short stalks. Fine veins run from the centre of each leaf towards its edge.",
+      "lookFor": "Choose Paddle weed and find a pair of leaves. Switch to Blades to compare the tips. In daylight, Follow bubble tracks a bubble released during photosynthesis. The timing is sped up for observation.",
+      "question": "Which leaf shape bends further when you reverse the current? What stays anchored in the sand?",
       "references": [
+        {
+          "title": "Seagrass-Watch · Mixed meadows at Yule Point",
+          "url": "https://www.seagrasswatch.org/wettropics/"
+        },
+        {
+          "title": "Royal Botanic Garden Sydney · Halophila ovalis",
+          "url": "https://plantnet.rbgsyd.nsw.gov.au/cgi-bin/NSWfl.pl?lvl=sp&name=Halophila~ovalis&page=nswfl"
+        },
+        {
+          "title": "Research · Oxygen bubbles on seagrass",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7043355/"
+        },
         {
           "title": "Reef Authority · Inshore seagrass monitoring",
           "url": "https://elibrary.gbrmpa.gov.au/server/api/core/bitstreams/4c297909-f3e8-41de-8642-659d44bdf80e/content#page=165"

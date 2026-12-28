@@ -273,14 +273,10 @@ window.buildStation=function({create,ledge,spots,reef,school,sites,models,homes,
     school.current(f.p,water)
     reefSwimTurn(f,dt,facing,angular,length,-1.02,.92,water)
     tmp.subVectors(aim,f.p).multiplyScalar(brake).clampLength(0,v)
-    if(f===client && f.mode!=='hold'){
-      const align=tmp.dot(f.d)/Math.max(tmp.length(),.0001)
-      tmp.multiplyScalar(clamp(.49+.55*align,.35,1))
-    }
     f.velocity.lerp(tmp,1-Math.exp(-dt*brake*2.6))
     // Hold position or back off with the paired fins. Reserve fast swimming
     // for the direction the fish actually faces, including shelter dashes.
-    if(f!==client)reefScull(f.velocity,f.d,length,f.gap?.68:.49,f.gap?.49:.32)
+    reefScull(f.velocity,f.d,length,f.gap?.68:.49,f.gap?.49:.32)
     if(f.id==='14'&&school.neighbours){
       for(const other of group)if(f!==other){
         const gap=rel.subVectors(f.p,other.p).length()
@@ -306,7 +302,7 @@ window.buildStation=function({create,ledge,spots,reef,school,sites,models,homes,
       }
     }
     f.p.addScaledVector(f.velocity,dt)
-    const radius=f===client ? .044 : f===attendant ? .011 : .013
+    const radius=f===attendant ? .011 : .013
     for(const b of reef.obstacles){
       const x=f.p.x-b[0],y=f.p.y-b[1],z=f.p.z-b[2]
       if(Math.abs(x)>b[3]+radius || Math.abs(y)>b[4]+radius || Math.abs(z)>b[5]+radius)continue
@@ -319,7 +315,16 @@ window.buildStation=function({create,ledge,spots,reef,school,sites,models,homes,
         f.velocity.addScaledVector(tmp,-Math.min(0,tmp.dot(f.velocity)))
       }
     }
+    finishStroke(f,dt)
+  }
+  function finishStroke(f,dt){
     socket(f,f.mouth)
+    if(f===client){
+      const pitch=Math.asin(f.d.z)
+      const rate=(pitch-(f.lastPitch??pitch))/dt
+      f.lift=(f.lift||0)+(clamp(rate/1.5,-1,1)-(f.lift||0))*(1-Math.exp(-dt*9))
+      f.lastPitch=pitch
+    }
     school.current(f.p,water)
     f.speed=tmp.subVectors(f.velocity,water).length()
     f.phase=(f.phase+dt*6.283185*(.9+f.speed/(1.41*f.nose)))%6.283185
@@ -466,14 +471,12 @@ window.buildStation=function({create,ledge,spots,reef,school,sites,models,homes,
   const patch=new V(),diveAxis=new V()
   const sandRay=new THREE.Raycaster()
   function sandPatch(){
-    patch.copy(sand).add(tmp.set(rand()*.16-.08,rand()*.068-.034,0))
-    if(school.neighbours){
-      // Follow the open strip between the anemone and the outer shelf.
-      // Change ends between visits, leaving room to pitch down at the lip.
-      const across=(station.visits+station.declines)%3
-      patch.x+=[.02,.262,-.134][across]
-      patch.y-=[.39,.116,.208][across]
-    }
+    // Use the open strip north of the shelf. Allow room for the tail
+    // behind the descending snout and the rising arc after the bite.
+    patch.copy(sand).add(tmp.set(rand()*.038-.019,rand()*.032-.016,0))
+    const across=(station.visits+station.declines)%3
+    patch.x+=[.067,.113,.092][across]
+    patch.y-=[.136,.067,.107][across]
     const floor=scene.children.find(m=>m.geometry && m.geometry.type==='PlaneGeometry' && m.userData.reefId==='rock')
     if(!floor)return
     sandRay.set(tmp.copy(patch).setZ(0),rel.set(0,0,-1))
@@ -523,90 +526,150 @@ window.buildStation=function({create,ledge,spots,reef,school,sites,models,homes,
     attendant.rest=seconds+.83+rand()*.71
     attendant.socket=null
   }
+  // A wrasse leaves the station facing across the route to the sand.
+  // Join the actual poses with a curve tangent to both headings. Advance
+  // by distance along the curve, so speed never carries it broadside.
+  const course={a:vec(),b:vec(),c:vec(),d:vec(),t:0,speed:0,active:false}
+  const ab=vec(),bc=vec(),cd=vec(),tangent=vec(),previous=vec(),bend=vec()
+  function lineUp(end,exit,lead,run){
+    const r=course
+    r.a.copy(client.p)
+    r.b.copy(r.a).addScaledVector(client.d,lead)
+    r.c.copy(end).addScaledVector(exit,-run)
+    r.d.copy(end)
+    ab.subVectors(r.b,r.a);bc.subVectors(r.c,r.b);cd.subVectors(r.d,r.c)
+    r.t=0
+    r.active=true
+    r.speed=Math.max(0,client.velocity.dot(client.d))
+  }
+  function slope(t){
+    const a=1-t
+    return tangent.copy(ab).multiplyScalar(3*a*a).addScaledVector(bc,6*a*t).addScaledVector(cd,3*t*t)
+  }
+  function swimCourse(dt,limit){
+    const f=client,r=course
+    previous.copy(f.p)
+    const oldX=f.d.x,oldY=f.d.y
+    // At dusk finish the current bend into the lee of the colony.
+    // At dawn swim out along the same tangent without reversing.
+    if(f.shelter>.51&&r.t<.46)r.restAt=.59
+    if(f.shelter<=.51)r.restAt=null
+    const stop=r.restAt||1
+    const remaining=r.restAt?(stop-r.t)*slope(r.t).length():f.p.distanceTo(r.d)
+    // Ease off ahead of a tight bend. The derivative of the tangent
+    // gives the angular travel per metre, including the climb.
+    const ahead=Math.min(1,r.t+.048)
+    const d=slope(ahead)
+    bend.copy(ab).multiplyScalar(ahead-1).addScaledVector(bc,1-2*ahead).addScaledVector(cd,ahead)
+    const curvature=6*bend.cross(d).length()/Math.max(.00001,d.length()**3)
+    // The paired fins trim across-flow. A head current slows progress,
+    // and a following current helps the fish coast on the same heading.
+    school.current(f.p,water)
+    // Short strokes near the substrate give the fish time to line up
+    // a bite, then build up speed gradually as it clears the bottom.
+    const open=THREE.MathUtils.smoothstep(f.p.z,-.14,.12)
+    const cruise=clamp(limit+.62*water.dot(f.d),.17,.306)*(.48+.52*open)
+    const speed=Math.min(cruise,1.56/Math.max(1,curvature),Math.sqrt(1.18*remaining),remaining*7.4)
+    r.speed+=clamp(speed-r.speed,-.83*dt,.68*dt)
+    const step=r.speed*dt
+    // Midpoint integration also keeps the first stroke smooth on tight arcs.
+    const mid=r.t+.5*step/Math.max(.001,slope(r.t).length())
+    const t=r.t=remaining<.00012?stop:Math.min(stop,r.t+step/Math.max(.001,slope(mid).length()))
+    const a=1-t
+    f.p.copy(r.a).multiplyScalar(a*a*a).addScaledVector(r.b,3*t*a*a)
+      .addScaledVector(r.c,3*a*t*t).addScaledVector(r.d,t*t*t)
+    f.d.copy(slope(t)).normalize()
+    f.velocity.subVectors(f.p,previous).multiplyScalar(1/dt)
+    const yaw=Math.atan2(oldX*f.d.y-oldY*f.d.x,oldX*f.d.x+oldY*f.d.y)/dt
+    f.turn+=(clamp(yaw/2.12,-1,1)-f.turn)*(1-Math.exp(-dt*11))
+    if(r.restAt&&t===stop){
+      f.resumeMode=f.mode
+      f.mode='rest'
+      r.speed=0
+    }
+    r.active=t<1
+    return !r.active
+  }
+  // At a scoop the snout is against the bottom. Lift it with a slow
+  // change of pitch and one short reverse stroke before swimming away.
+  function liftFromSand(dt){
+    const f=client
+    previous.copy(f.p)
+    const t=clamp((seconds-f.liftStart-.075)/1.29,0,1)
+    const ease=t*t*(3-2*t)
+    const pitch=f.dip+(-.04-f.dip)*ease
+    f.d.copy(diveAxis).setZ(0).normalize().multiplyScalar(Math.cos(pitch)).setZ(Math.sin(pitch))
+    if(t<.69)f.p.addScaledVector(f.d,-.020*Math.sin(Math.PI*t/.69)**2*dt)
+    else f.p.addScaledVector(f.d,.046*((t-.69)/.31)**2*dt)
+    f.velocity.subVectors(f.p,previous).multiplyScalar(1/dt)
+    f.turn*=Math.exp(-dt*8)
+    return t>=1
+  }
   function wrasse(dt,available){
     const f=client
     f.need=Math.min(1,f.need+dt*.104)
     f.shelter=reefRhythm(school,19)
-    if(f.shelter>.51){
-      if(f.mode!=='rest'){leave();f.mode='rest'}
-      aim.copy(landmark).add(tmp.set(-.248,-.105,-.168))
-      const near=aim.distanceTo(f.p)<.063
-      if(near)facing.copy(f.d).setZ(.016)
-      else facing.subVectors(aim,f.p)
-      f.state=near?'Resting beside the reef':'Moving to cover'
-      steer(f,dt,.192,2.7,5)
-      return
+    if(f.mode==='rest'){
+      if(f.shelter>.51){
+        f.velocity.set(0,0,0)
+        f.turn*=Math.exp(-dt*9)
+        f.state='Resting beside the reef'
+        finishStroke(f,dt)
+        return
+      }
+      f.mode=f.resumeMode
     }
-    if(f.mode==='rest'){f.mode='rise';f.rest=seconds+1.58}
-    const willing=available && !startled(f.p,.28) && !f.decline && f.active && fish.includes(f)
-    if((f.mode==='approach' || f.mode==='hold') && !willing) leave()
-    if(f.mode==='hold' && (f.d.dot(pose)<.94 || f.p.distanceTo(landmark)>.052 ||
+    const willing=f.shelter<=.51&&available && !startled(f.p,.28) && !f.decline && f.active && fish.includes(f)
+    if(f.mode==='hold' && (!willing || f.d.dot(pose)<.94 || f.p.distanceTo(landmark)>.052 ||
        f.until<seconds || f.cleaned>=f.quota))leave()
-    if(f.mode==='leave' && seconds>f.rest){
-      f.mode='forage'
-      sandPatch()
-      // Commit to a bearing from the side the wrasse is approaching.
-      // Keep that bearing through the scoop so it can settle on the sand.
-      diveAxis.subVectors(patch,f.p).setZ(0).normalize().setZ(-1.43).normalize()
-      f.until=seconds+4.8+(school.neighbours?1.8:0)
-    }
-    if(f.mode==='forage' && (f.until<seconds || f.mouth.distanceTo(patch)<.0014)){
-      if(f.mouth.distanceTo(patch)<.0014)scoop()
-      f.mode='rise'
-      f.rest=seconds+1.55+rand()*.93
-    }
-    if(f.mode==='rise' && seconds>f.rest){
-      if(willing && f.need>=f.demand && rand()>.12){
-        f.mode='approach'
-      }else{
-        station.declines++
-        f.mode='leave'
-        f.rest=seconds+1.17
-      }
-    }
     if(f.mode==='approach'){
-      aim.copy(landmark)
-      facing.subVectors(aim,f.p)
-      if(facing.length()<.14)facing.copy(pose)
-      f.state='Approaching the cleaner station'
-      if(f.p.distanceTo(aim)<.009 && f.d.dot(pose)>.992 && f.velocity.length()<.04){
-        f.mode='hold'
-        f.cleaned=0
-        f.until=seconds+5+rand()*3
-        f.quota=3+Math.floor(4*rand())
-        station.visits++
+      if(!course.active){
+        const returning=f.p.z<.04
+        f.bypass=!willing||returning&&!f.bypass&&(f.need<f.demand||rand()<.12)
+        aim.copy(landmark)
+        if(f.bypass)aim.add(tmp.set(-.024,-.068,-.049))
+        lineUp(aim,pose,returning?.325:.166,returning?.309:.172)
       }
-    }else if(f.mode==='hold'){
-      aim.copy(landmark)
-      facing.copy(pose)
-      f.state='Holding still to present a flank'
-    }else if(f.mode==='leave' && f.p.distanceTo(landmark)<.035 && attendant.p.distanceTo(f.p)<.124){
-      // Let the cleaner back away before turning a broad tail across its position.
-      aim.copy(f.p)
-      facing.copy(f.d)
-      f.state='Waiting for the cleaner to clear the flank'
-    }else if(f.mode==='leave'){
-      aim.copy(sand).add(tmp.set(.019,.07,.42))
-      facing.subVectors(aim,f.p)
-      f.state='Leaving the cleaning station'
-    }else if(f.mode==='forage'){
-      facing.copy(diveAxis)
-      frame(facing)
-      aim.copy(patch).addScaledVector(facing,-f.nose).addScaledVector(up,f.drop)
-      const gap=Math.hypot(aim.x-f.p.x,aim.y-f.p.y)
-      aim.z+=Math.min(.13,gap*.8)
-      if(f.p.distanceTo(aim)>.19) facing.subVectors(aim,f.p)
-      f.state='Dipping towards sand to feed'
-    }else if(f.bite>.64){
-      aim.copy(f.p)
-      facing.copy(f.d)
-      f.state='Scooping sand and releasing grains'
+      f.state=f.bypass?'Passing the cleaning station':'Approaching the cleaner station'
+      if(swimCourse(dt,.275)){
+        if(!willing||f.bypass){
+          station.declines++
+          leave()
+        }else{
+          f.mode='hold';f.cleaned=0
+          f.until=seconds+5+rand()*3
+          f.quota=3+Math.floor(4*rand())
+          station.visits++
+        }
+      }
+    }else if(f.mode==='hold'||f.mode==='leave'&&!course.active&&seconds<f.rest&&attendant.p.distanceTo(f.p)<.105){
+      f.velocity.set(0,0,0)
+      f.turn*=Math.exp(-dt*9)
+      f.state=f.mode==='hold'?'Holding still to present a flank':'Waiting for the cleaner to clear the flank'
+    }else if(f.mode==='leave'||f.mode==='forage'){
+      if(!course.active){
+        sandPatch()
+        // Approach the bite from open water, with room beyond the patch
+        // for the head to swing up and the tail to follow it round.
+        const bearing=.13+1.4*(patch.x-1.19)
+        diveAxis.set(-Math.cos(bearing),-Math.sin(bearing),-1.36).normalize()
+        frame(diveAxis)
+        aim.copy(patch).addScaledVector(diveAxis,-f.nose).addScaledVector(up,f.drop)
+        lineUp(aim,diveAxis,.306,.382)
+      }
+      if(course.t>.38)f.mode='forage'
+      f.state=f.mode==='leave'?'Leaving the cleaning station':'Dipping towards sand to feed'
+      if(swimCourse(dt,.274)){
+        socket(f,f.mouth)
+        if(f.mouth.distanceTo(patch)<.0014)scoop()
+        f.mode='rise';f.liftStart=seconds;f.dip=Math.asin(f.d.z)
+      }
     }else{
-      aim.copy(sand).add(tmp.set(.068,.16,.486))
-      facing.subVectors(aim,f.p)
-      f.state='Rising from the sand'
+      f.state=f.bite>.64?'Scooping sand and releasing grains':'Rising from the sand'
+      if(liftFromSand(dt))f.mode='approach'
     }
-    steer(f,dt,.281,3.16,6)
+    if(f.shelter>.51)f.state='Moving to cover'
+    finishStroke(f,dt)
   }
   function clean(dt,willing){
     const f=attendant
@@ -648,7 +711,9 @@ window.buildStation=function({create,ledge,spots,reef,school,sites,models,homes,
         f.lean=(rand()-.5)*.116
         f.height=(rand()-.35)*.061
       }
-      if(client.mode==='approach' || client.mode==='leave' || client.mode==='rise'){
+      if(client.mode==='leave'){
+        aim.copy(landmark).add(tmp.set(-.093+f.lean*.22,-.089,.123+f.height*.3))
+      }else if(client.mode==='approach'||client.mode==='rise'){
         aim.copy(landmark).add(tmp.set(.11+f.lean*.35,-.092,.067+f.height*.45))
       }else{
         aim.copy(landmark).add(tmp.set(f.lean,-.103,f.height))

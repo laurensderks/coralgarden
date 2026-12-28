@@ -135,6 +135,7 @@ window.buildGarden=function(scene,reef,school,variant=0){
    const g=geometries[id]??=unpack(id), span=models[id].span, length=span[0], high=span[2], rate={value:0},stroke={value:0},bite={value:0},fold={value:0}
    const drift={value:new T.Vector2()}
    const mat=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:fish?42:20,specular:fish?0x354644:0x162523})
+   if(id==='19')mat.specular.setHex(0x293934)
    const m=new T.Mesh(g,mat)
    m.position.copy(p);m.rotation.z=angle;m.scale.setScalar(mult)
    m.receiveShadow=true
@@ -153,9 +154,8 @@ window.buildGarden=function(scene,reef,school,variant=0){
    m.userData.stem=p
    if(id==='13')m.userData.anchorCrab=g=>addAnchors(g,id)
    let bend=''
-   if(fish)bend=`
-     // Leave the wrasse's five cleaning sites registered to the presented flank.
-     float tail=${id==='19'?'1.-smoothstep(-.455,-.15,q.x)':'1.-smoothstep(-.48,.21,q.x)'};
+   if(fish&&id!=='19')bend=`
+     float tail=1.-smoothstep(-.48,.21,q.x);
      float yBeat=sin(flap+4.3*q.x);
      transformed.y+=len*(.021+pace*.040)*tail*yBeat*${id==='02'?'(.04+.96*pace)':'1.'};
      ${+id<=28?`
@@ -184,7 +184,7 @@ window.buildGarden=function(scene,reef,school,variant=0){
      transformed.z-=len*foldFin*max(0.,.196-q.x);
      transformed.y+=len*sail*(.006+.009*pace)*sin(sea*2.57+q.x*13.-q.z*17.+flap*.32);
      `:`transformed.z-=len*.018*openJaw*smoothstep(.28,.47,q.x)*(1.-smoothstep(${(lip-.024).toFixed(4)},${lip.toFixed(4)},q.z));`}
-     float webbing=(1.-step(.999,film))*smoothstep(-.19,.06,q.x)*smoothstep(${id==='18'?'.041,.073':id==='19'?'.087,.140':id==='26'?'.077,.134':id==='27'?'.089,.149':id==='28'?'.051,.088':'.073,.165'},abs(q.y));
+     float webbing=(1.-step(.999,film))*smoothstep(-.19,.06,q.x)*smoothstep(${id==='18'?'.041,.073':id==='26'?'.077,.134':id==='27'?'.089,.149':id==='28'?'.051,.088':'.073,.165'},abs(q.y));
      ${['02','07','09','10','14','18','19','26','27','28'].includes(id)?`
      // Preserve the insertion at the gill cover, then fan the free edge outwards.
      float reach=smoothstep(${id==='02'?'.093,.143':id==='07'?'.093,.166':id==='18'?'.036,.070':'.059,.123'},abs(q.y));
@@ -198,7 +198,68 @@ window.buildGarden=function(scene,reef,school,variant=0){
      transformed.y+=sign(q.y)*len*${id==='18'?'.014':'.038'}*webbing*sin(flap*1.6+23.*q.x);
      transformed.x+=len*${id==='18'?'.010':'.021'}*webbing*cos(flap*1.6+23.*q.x);
      ${['02','07','09','10','14','18','19','26','27','28'].includes(id)?'transformed.y+=len*.0048*sign(q.y)*smoothstep(.018,.055,abs(q.y))*(1.-smoothstep(.076,.16,abs(q.z)))*smoothstep(.049,.143,q.x)*(1.-smoothstep(.21,.31,q.x))*step(.999,film)*sin(sea*'+(id==='02'?'8.13':'6.83')+');':''}
-     ${id==='19'?'transformed.y=mix(position.y,transformed.y,max(1.-smoothstep(-.26,-.142,q.x),max(smoothstep(.232,.275,q.x),1.-step(.999,film))));':''}
+     filmLight=film;
+   `
+   if(id==='19')bend=`
+     // When travelling, let the bend start at midbody. During a cleaning
+     // visit only the tail moves, leaving all five contacts registered.
+     float turn=clamp(drift.x,-1.,1.);
+     float lift=clamp(drift.y,-1.,1.);
+     float flex=smoothstep(.015,.26,abs(turn)+abs(lift));
+     float travel=max(0.,-.135*(1.-flex)-q.x);
+     float thrust=(.046+.59*pace)*(1.-.51*abs(turn));
+     vec3 posedNormal=normal;
+     if(travel>0.){
+       vec3 rear=vec3(0.);
+       // Bend in yaw and pitch along the same segment. Rotate each rib
+       // with the tangent so the inside of a turn compresses naturally.
+       float angle=0.,tilt=0.;
+       for(int i=0;i<5;i++){
+         float s=(float(i)+.5)*.2*travel;
+         float trailing=smoothstep(0.,.47,s);
+         angle=1.24*turn*trailing+thrust*smoothstep(.06,.34,s)*sin(flap-7.8*s);
+         tilt=.53*lift*trailing;
+         rear+=vec3(1.-cos(angle)*cos(tilt),sin(angle)*cos(tilt),sin(tilt));
+       }
+       mat2 yawBend=mat2(cos(angle),-sin(angle),sin(angle),cos(angle));
+       mat2 pitchBend=mat2(cos(tilt),-sin(tilt),sin(tilt),cos(tilt));
+       vec3 rib=vec3(0.,q.yz);
+       rib.xz=pitchBend*rib.xz;
+       rib.xy=yawBend*rib.xy;
+       transformed+=len*(rear*(travel*.2)+rib-vec3(0.,q.yz));
+       posedNormal.xz=pitchBend*posedNormal.xz;
+       posedNormal.xy=yawBend*posedNormal.xy;
+       // The trailing web cups into the stroke and opens under load.
+       float tip=smoothstep(.365,.496,-q.x);
+       transformed.z*=1.+tip*(.21*pace+.064*abs(turn)-.04+.036*cos(2.*flap));
+       transformed.y+=len*tip*.006*sin(flap-3.07+7.*q.z);
+     }
+     // Only the paired pectorals have this range of transmittance.
+     // Rotate about the gill insertion, twisting the free edge on recovery.
+     if(film<.814){
+       float side=sign(q.y);
+       float reach=smoothstep(.0,.032,length(vec2(q.x-.23,abs(q.y)-.084))-.008);
+       float phase=flap+side*(.32+.83*turn+.23*sin(sea*1.81))-.53*smoothstep(.0,.14,.23-q.x);
+       float fan=.5+.5*sin(phase);
+       float spread=reach*(.054+.18*pace+(.61+.23*pace)*fan+.25*abs(turn)-.18*side*turn);
+       vec2 ray=vec2(.23-q.x,abs(q.y)-.084);
+       float across=ray.y*cos(spread)+ray.x*sin(spread);
+       float twist=reach*(.26*fan+.29*cos(phase)+.14*side*turn-.18*lift);
+       transformed.x=len*(.23-ray.x*cos(spread)+ray.y*sin(spread));
+       transformed.y=side*len*(.084+across*cos(twist)-(q.z+.021)*sin(twist));
+       transformed.z=len*(-.021+across*sin(twist)+(q.z+.021)*cos(twist));
+       posedNormal.xy=mat2(cos(spread),-side*sin(spread),side*sin(spread),cos(spread))*posedNormal.xy;
+       posedNormal.yz=mat2(cos(twist),side*sin(twist),-side*sin(twist),cos(twist))*posedNormal.yz;
+     }
+     vNormal=normalize(normalMatrix*posedNormal);
+     // A small ventilatory cycle, then a wider scoop when foraging.
+     float pump=.5+.5*sin(sea*5.36+.38*sin(1.71*sea));
+     float cheek=smoothstep(.222,.25,q.x)*(1.-smoothstep(.26,.319,q.x));
+     transformed.y+=len*sign(q.y)*.0029*cheek*pump*smoothstep(.024,.07,abs(q.y))*step(.998,film);
+     float jaw=smoothstep(.407,.494,q.x)*(.0036*(1.-pump)+.024*openJaw);
+     float lowLip=1.-smoothstep(-.036,-.022,q.z);
+     transformed.z+=len*jaw*(.21-lowLip);
+     transformed.x-=len*.33*jaw*lowLip;
      filmLight=film;
    `
    if(id==='29'||id==='30'){
@@ -321,7 +382,22 @@ window.buildGarden=function(scene,reef,school,variant=0){
            diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.19,.21,.38),vec3(2.25,2.46,1.94),smoothstep(-.18,.28,spots)),detail);
          }
        `:''}
-       ${['07','09','10','14','18','19','26','27','28'].includes(id)?`
+       ${id==='19'?`
+         // Use the sculpted scale edges as the iridescence mask. The pigment
+         // stays fixed while the changing view picks out successive rows.
+         vec3 body=localP/${length.toFixed(7)};
+         vec2 grainPos=body.xz*vec2(29.,41.);
+         float nearDetail=1.-smoothstep(.28,.77,length(fwidth(grainPos)));
+         float edge=smoothstep(.03,.37,diffuseColor.b-diffuseColor.r)
+           *(1.-smoothstep(.08,.224,body.x))*step(.998,filmLight);
+         float glance=abs(dot(normalize(vViewPosition),normalize(vNormal)));
+         float flash=.5+.5*cos(15.*glance+3.5*grainPos.x+.65*sin(4.4*grainPos.y));
+         diffuseColor.rgb*=vec3(.97,1.04,1.)+vec3(.04,.21,.44)*edge*nearDetail*flash;
+         vec2 iris=(body.xz-vec2(.29917,.06605))/vec2(.0177,.01809);
+         vec2 glint=iris-vec2(.125,.23)-.21*normalize(vViewPosition).xy;
+         diffuseColor.rgb+=vec3(.84,.99,1.)*exp(-104.*dot(glint,glint));
+       `:''}
+       ${['07','09','10','14','18','26','27','28'].includes(id)?`
          // Scalloped scale margins in body space. Keep fins, face and tail smooth.
          vec3 body=localP/${length.toFixed(7)};
          ${id==='28'?`
@@ -348,7 +424,7 @@ window.buildGarden=function(scene,reef,school,variant=0){
          vec2 deltaI=iris-vec2(-.25,.33)-.25*normalize(vViewPosition).xy;
          diffuseColor.rgb+=(1.-smoothstep(.86,1.06,length(iris)))*vec3(1.,.95,.85)*exp(-95.*dot(deltaI,deltaI));
          `:''}
-         vec2 tile=body.xz*vec2(${id==='10'?'20.,25.':id==='09'?'38.,42.':id==='19'?'25.,31.':id==='14'?'23.,32.':id==='18'?'43.,53.':'29.,35.'});
+         vec2 tile=body.xz*vec2(${id==='10'?'20.,25.':id==='09'?'38.,42.':id==='14'?'23.,32.':id==='18'?'43.,53.':'29.,35.'});
          tile.y+=.37*sin(6.*body.x+body.z*2.)+.53*body.z*body.x;
          tile.x+=.5*mod(floor(tile.y),2.);
          vec2 cell=fract(tile)-.5;
@@ -356,7 +432,7 @@ window.buildGarden=function(scene,reef,school,variant=0){
          float border=exp(-125.*lip*lip);
          float ripple=exp(-97.*(lip+.105)*(lip+.105));
          float layer=(1.-smoothstep(.28,.45,length(fwidth(tile))))*smoothstep(-.37,-.19,body.x)*(1.-smoothstep(.1,.245,body.x))*step(.99,filmLight);
-         diffuseColor.rgb*=1.+layer*${id==='19'?'.52':'1.'}*(.091*ripple-.12*border+.085*(fleck(floor(tile))-.5));
+         diffuseColor.rgb*=1.+layer*(.091*ripple-.12*border+.085*(fleck(floor(tile))-.5));
        `:''}
        ${id==='12'?`
          #ifndef INTEGRATED_CUPS
@@ -583,6 +659,7 @@ window.buildGarden=function(scene,reef,school,variant=0){
          // vector slots for yaw on fish and local flow on rooted organisms.
          rate.value+=(effort-rate.value)*(1-Math.exp(-dt*14))
          m.userData.drift.value.x=f.turn
+         if(id==='19')m.userData.drift.value.y=f.lift||0
        }else rate.value=effort
        stroke.value=f.phase;bite.value=f.bite||0
      }else{

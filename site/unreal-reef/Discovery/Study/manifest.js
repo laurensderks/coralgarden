@@ -488,9 +488,9 @@ window.reefMasters=Object.assign(window.reefMasters||{},{
   "19": {
     "id": "19",
     "source": "Fish/SM_Fish19.fbx",
-    "sha256": "c015a92fca2c0105ced4eb00ed02ebc29699f90c560387d5772516251c2e1186",
-    "vertices": 119208,
-    "triangles": 234150,
+    "sha256": "30a93d5aa560ad8372fdaeffa1d3007475c38fca78ae1afd7465f937b10f79bb",
+    "vertices": 222999,
+    "triangles": 440864,
     "extent": [
       0.2600030303001404,
       0.07490047812461853,
@@ -502,39 +502,41 @@ window.reefMasters=Object.assign(window.reefMasters||{},{
       -0.049698133021593094
     ],
     "normalMean": 1,
-    "maxPositionError": 0.000002188490456720892,
+    "maxPositionError": 0.0000021938939661536905,
     "chunks": [
       {
-        "n": 119208,
+        "n": 222999,
         "stride": 16,
         "mode": "ATTRIBUTES",
-        "bytes": 1306371
+        "bytes": 2535409
       },
       {
-        "n": 119208,
+        "n": 222999,
         "stride": 4,
         "mode": "ATTRIBUTES",
-        "bytes": 172199
+        "bytes": 284558
       },
       {
-        "n": 702450,
+        "n": 1322592,
         "stride": 4,
         "mode": "INDICES",
-        "bytes": 920923
+        "bytes": 1933179
       }
     ],
-    "decoded": 5193960,
-    "compressed": 2399493,
-    "brotli": 1478516,
+    "decoded": 9750348,
+    "compressed": 4753146,
+    "brotli": 2863846,
     "offline": [
       "19-0",
-      "19-1"
+      "19-1",
+      "19-2",
+      "19-3"
     ],
     "eye": [
-      0.33967018745142924,
-      0.04359950849847678,
-      0.025254480139165026,
-      0.02542371380611144
+      0.2991740608215332,
+      0.06604506492614746,
+      0.017704296112060546,
+      0.018089113235473634
     ]
   },
   "20": {

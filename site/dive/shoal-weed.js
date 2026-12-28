@@ -1,4 +1,4 @@
-/* Shoal weed • Halodule uninervis. Coverage denotes planted area in a
+/* Shoal weed and paddle weed • Halodule uninervis and Halophila ovalis. Coverage denotes planted area in a
    plan view, irrespective of blade spacing, animation or drawing detail. */
 window.plantShoalWeed=function(T,scene,reef,garden,school,bottom){
  const V=(...v)=>new T.Vector3(...v),{smoothstep,clamp}=T.MathUtils
@@ -187,38 +187,189 @@ window.plantShoalWeed=function(T,scene,reef,garden,school,bottom){
    g.setIndex(index);g.computeVertexNormals();g.computeBoundingSphere()
    return g
  }
+ // Halophila ovalis. Each short shoot has two petioles rising from the
+ // same node. Use a folded, cupped lamina with smooth, rounded margins.
+ const paddleMat=mat.clone()
+ paddleMat.customProgramCacheKey=()=>'halophila-ovalis'
+ paddleMat.onBeforeCompile=s=>{
+   mat.onBeforeCompile(s)
+   s.vertexShader='attribute vec2 leafUV; varying vec2 leaf; varying float tint;\n'+s.vertexShader.replace(
+     '#include <begin_vertex>',`#include <begin_vertex>
+       leaf=leafUV;
+       tint=fract(dot(instanceMatrix[3].xy,vec2(36.81,19.17)));
+     `)
+   s.fragmentShader='varying vec2 leaf; varying float tint;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+     #include <color_fragment>
+     if(leaf.y>=0.){
+       float u=leaf.y,side=abs(leaf.x);
+       float w=sqrt(max(.0001,4.*u*(1.-u)));
+       float width=side*w;
+       float phase=(u-(.12+.054*tint)*width-.042*width*width)*(11.+floor(3.*tint))
+                    +.087*sin(14.*u+18.*tint)+.046*leaf.x*sin(26.*u);
+       float aa=fwidth(phase);
+       float crossVein=1.-smoothstep(.011,.055+.44*aa,abs(fract(phase+.5)-.5));
+       crossVein*=1.-smoothstep(.21,.89,aa);
+       float fw=max(.001,fwidth(width));
+       float mid=1.-smoothstep(.013,.052+fw,width);
+       float edge=1.-smoothstep(.006,.024+fw,abs(.898-side)*w);
+       float veins=max(.8*mid,.48*max(edge,crossVein*(1.-smoothstep(.88,.926,side))));
+       float grain=fract(52.982*fract(dot(floor(leaf*vec2(86.,311.)),vec2(.0671,.00584))));
+       float surface=sin(23.*u+3.*sin(7.*leaf.x+tint*31.))*cos(10.*leaf.x+16.*u+12.*tint);
+       float scuff=smoothstep(.69,1.25,surface+.43*grain)*(.25+.75*tint);
+       diffuseColor.rgb*=.69+.23*grain+.091*surface+.061*sin(phase*6.283)*crossVein;
+       diffuseColor.rgb*=mix(vec3(.78,1.,1.08),vec3(1.13,.83,.68),tint);
+       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.41,.52,.12),veins*.51*(1.-smoothstep(.13,.48,fw)));
+       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.19,.134,.053),.52*scuff);
+       diffuseColor.rgb+=smoothstep(.97,.999,grain)*scuff*vec3(.42,.35,.15);
+       diffuseColor.rgb+=vec3(.043,.021,.003)*smoothstep(.935,1.,side);
+     }
+   `).replace('#include <opaque_fragment>',`
+     if(leaf.y>=0.){
+       float transmit=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.);
+       outgoingLight+=diffuseColor.rgb*(.17+.13*transmit);
+       outgoingLight/=1.+.42*max(vec3(0.),outgoingLight-.52);
+     }
+     #include <opaque_fragment>
+   `)
+ }
+ function paddle(detail){
+   const pos=[],color=[],bend=[],uv=[],index=[]
+   function sheet(n,m,fn){
+     for(let i=0;i<=n;i++)for(let j=0;j<=m;j++){
+       const k=pos.length/3
+       fn(i/n,j/m)
+       if(i&&j)index.push(k-m-2,k-m-1,k,k-m-2,k,k-1)
+     }
+   }
+   for(const leaf of [0,1]){
+     const s=leaf?.87:1,a=leaf?3.62:.1,c=Math.cos(a),d=Math.sin(a)
+     function emit(x,y,z,u,side,t,rgb){
+       pos.push(s*(x*c-y*d),s*(x*d+y*c),s*z)
+       bend.push(.78*u*s);uv.push(side,t);color.push(rgb.r,rgb.g,rgb.b)
+     }
+     sheet([1,2,4][detail],[2,3,6][detail],(t,v)=>{
+       const r=(.016-.008*t)*(detail?1:1.45)
+       const x=.12*t*t+r*Math.cos(v*2*Math.PI)
+       emit(x,r*Math.sin(v*2*Math.PI),.504*t,.52*t,0,-1,
+             new T.Color(0x696331).lerp(new T.Color(0x9ab054),t))
+     })
+     sheet([4,7,14][detail],[1,2,6][detail],(v,w)=>{
+       const t=.5-.49996*Math.cos(Math.PI*v),side=w*2-1
+       const width=Math.sin(Math.PI*v)*(.116+.017*t)+.0008
+       const fold=width*(.24*side*side+.34*side*(t-.34)+.022*Math.cos(3*side))
+       const x=.12+.235*t+.106*t*t-.7*fold
+       const y=width*side+.016*Math.sin(Math.PI*t)
+       const z=.5+.393*t-.105*t*t+fold
+       const rgb=new T.Color(leaf?0x468736:0x49833a).lerp(new T.Color(0x89af49),.26+.43*t+.14*side*side)
+       emit(x,y,z,.52+.48*t,side,t,rgb)
+     })
+   }
+   const g=new T.BufferGeometry()
+   g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+   g.setAttribute('color',new T.Float32BufferAttribute(color,3))
+   g.setAttribute('along',new T.Float32BufferAttribute(bend,1))
+   g.setAttribute('leafUV',new T.Float32BufferAttribute(uv,2))
+   g.setIndex(index);g.computeVertexNormals();g.computeBoundingSphere()
+   return g
+ }
+ // Rank only planted cells, keeping the existing sand gaps, burrows and
+ // 60% total footprint. Sample a broad neighbourhood to favour open margins.
+ const paddleMask=new Uint8Array(n),affinity=new Float32Array(n),paddleCount=Math.round(target*.12)
+ const plantOrder=order.slice(0,target)
+ for(const i of plantOrder){
+   const x=px(i),y=py(i)
+   let sandEdge=0
+   for(let h=-5;h<=5;h+=2)for(let w=-5;w<=5;w+=2){
+     const j=i+w+h*nx
+     if(j>=0&&j<n&&Math.abs(px(j)-x)<.16&&!rock[j]&&!planted[j])sandEdge++
+   }
+   const patch=field(x*4.1+.5*Math.sin(5*y)+47,y*4.7+.23*Math.sin(9*x)+64)
+   // A mixed stand near the east-channel viewing point.
+   const trial=Math.exp(-(((x-3.92)/.091)**2+((y+.132)/.076)**2))
+   affinity[i]=patch+.012*sandEdge+.093*field(12*x,17*y)+.99*trial
+ }
+ plantOrder.sort((a,b)=>affinity[b]-affinity[a])
+ for(let j=0;j<paddleCount;j++)paddleMask[plantOrder[j]]=1
+ const paddles=[0,1,2].map(paddle),paddleMatrices=new WeakSet(),stands=[],patches=[]
  const shapes=[0,1,2].map(shoot),tiles=new Map(),meshes=[]
  for(let i=0;i<n;i++)if(planted[i]){
    const x=px(i)+(random()-.5)*.021,y=py(i)+(random()-.5)*.021
    const key=Math.floor((x-x0)/.60)+100*Math.floor((y-y0)/.60)
    if(!tiles.has(key))tiles.set(key,[])
-   tiles.get(key).push({x,y,h:(.07+.055*field(x*4,y*4)+.024*random())*(.72+.28*density(x,y))})
+   tiles.get(key).push({x,y,paddle:paddleMask[i],h:(.07+.055*field(x*4,y*4)+.024*random())*(.72+.28*density(x,y))})
  }
  const rot=new T.Quaternion(),scl=V(),axis=V(0,0,1),matrix=new T.Matrix4(),place=V()
  for(const shoots of tiles.values()){
-   const mesh=new T.InstancedMesh(shapes[2],mat,shoots.length)
-   mesh.name='Shoal weed';mesh.userData.reefId='58'
-   mesh.userData.size=.195
-   let j=0
+   const count=shoots.reduce((n,p)=>n+p.paddle,0),patch=[]
+   const narrow=shoots.length>count?new T.InstancedMesh(shapes[2],mat,shoots.length-count):null
+   const oval=count?new T.InstancedMesh(paddles[2],paddleMat,count):null
+   let i=0,j=0
    for(const p of shoots){
-     rootShadow(p.x,p.y,p.h)
+     const mesh=p.paddle?oval:narrow,k=p.paddle?j++:i++
+     const h=p.paddle?.037+.019*field(18*p.x,21*p.y):p.h
+     rootShadow(p.x,p.y,h)
      place.set(p.x,p.y,reefSandHeight(p.x,p.y)-.0028)
      rot.setFromAxisAngle(axis,random()*Math.PI*2)
-     const spread=p.h*(.81+random()*.37)
-     matrix.compose(place,rot,scl.set(spread,spread,p.h))
-     mesh.setMatrixAt(j,matrix)
-     mesh.setColorAt(j++,new T.Color(.56+random()*.52,.74+random()*.36,.60+random()*.46))
+     const spread=h*(.81+random()*.37)
+     matrix.compose(place,rot,scl.set(spread,spread,h))
+     mesh.setMatrixAt(k,matrix)
+     mesh.setColorAt(k,new T.Color(.56+random()*.52,.74+random()*.36,.60+random()*.46))
+     if(p.paddle){
+       stands.push({x:p.x,y:p.y,z:place.z+.58*h})
+       // Soft leaf shade around the base of each pair on the sediment.
+       const m=matrix.elements
+       for(const sign of [-1,1]){
+         const cx=Math.floor((p.x+.27*sign*m[0]-x0)*200)
+         const cy=Math.floor((p.y+.27*sign*m[1]-y0)*200)
+         for(let row=-4;row<=4;row++)for(let col=-4;col<=4;col++){
+           if(cx+col<0||cx+col>=sw||cy+row<0||cy+row>=sh)continue
+           const a=cx+col+(cy+row)*sw
+           shade[a]=Math.min(196,shade[a]+51*Math.exp(-.17*(col*col+row*row)))
+         }
+       }
+     }
    }
-   mesh.computeBoundingSphere()
-   mesh.boundingSphere.radius+=.09
-   mesh.computeBoundingBox()
-   mesh.userData.focus=mesh.boundingBox.getCenter(V())
-   meshes.push(mesh);scene.add(mesh)
+   for(const mesh of [narrow,oval]){
+     if(!mesh)continue
+     const isPaddle=mesh===oval
+     if(isPaddle)paddleMatrices.add(mesh.instanceMatrix.array)
+     mesh.name=isPaddle?'Paddle weed':'Shoal weed'
+     mesh.userData={reefId:'58',paddle:isPaddle,size:isPaddle?.093:.195}
+     mesh.computeBoundingSphere()
+     mesh.boundingSphere.radius+=isPaddle?.028:.09
+     mesh.computeBoundingBox()
+     mesh.userData.focus=mesh.boundingBox.getCenter(V())
+     meshes.push(mesh);patch.push(mesh);scene.add(mesh)
+   }
+   patches.push(patch)
+ }
+ function paddleAt(x,y){
+   let best=Infinity,nearest
+   for(const p of stands){
+     const d=(x-p.x)**2+(y-p.y)**2
+     if(d<best){best=d;nearest=p}
+   }
+   return {userData:{reefId:'58',part:'paddle',size:.083,focus:V(nearest.x,nearest.y,nearest.z)}}
+ }
+ function paddlePoint(a,k,t,u,out){
+   const x=a[k+12],y=a[k+13],h=a[k+10],v=clamp((u-.52)/.48,0,1)
+   const along=.78*u,beat=t*1.74-x*5.7+y*4.2
+   const variety=.5+.5*Math.sin(87.344*x+314.04*y)
+   const arc=(.12+.235*v+.106*v*v)*(1+(.57*variety-.24)*along)
+   const side=.016*Math.sin(Math.PI*v)*(1+(.57*variety-.24)*along)
+   const localX=arc*Math.cos(.1)-side*Math.sin(.1),localY=arc*Math.sin(.1)+side*Math.cos(.1)
+   const ripple=Math.sin(beat-along*2.2)+.33*Math.sin(1.63*beat+x*12.7)
+   const drag=flow.value*.32+.114*ripple+.048*Math.sin(t*2.29+x*24+y*9-along)
+   const reach=h*along*along
+   return out.set(x+a[k]*localX+a[k+4]*localY+reach*(drag+.092*(variety-.5)),
+     y+a[k+1]*localX+a[k+5]*localY+reach*.078*Math.sin(beat*.79+x*3-along),
+     a[k+14]+h*(.5+.393*v-.105*v*v)-.42*reach*drag*drag)
  }
  litter.needsUpdate=true
  const targetAt=(x,y,size=.18)=>({userData:{reefId:'58',size,focus:V(x,y,reefSandHeight(x,y)+.063)}})
  garden.sites['58']=targetAt(3.83,-.014)
- const stats={sandCells:available,meadowCells:target,sandM2:available*dx*dx,meadowM2:target*dx*dx,coverage:target/available,tiles:meshes.length}
+ const paddleStand=paddleAt(3.88,-.175)
+ const stats={sandCells:available,meadowCells:target,sandM2:available*dx*dx,meadowM2:target*dx*dx,coverage:target/available,tiles:patches.length,shoalCells:target-paddleCount,paddleCells:paddleCount}
  function advance(time){
    const dt=Math.max(0,time-seconds.value)
    flow.value+=(clamp(school.flowX*7,-1,1)-flow.value)*(1-Math.exp(-3.8*dt))
@@ -227,6 +378,7 @@ window.plantShoalWeed=function(T,scene,reef,garden,school,bottom){
  // The tallest leaf, evaluated in world coordinates using the same curve,
  // tip flex and phase as the GPU. Sampling stays independent of render LOD.
  function blade(a,k,t,u,out){
+   if(paddleMatrices.has(a))return paddlePoint(a,k,t,u,out)
    const x=a[k+12],y=a[k+13],z=a[k+14],h=a[k+10]
    const beat=t*1.74-x*5.7+y*4.2
    const variety=.5+.5*Math.sin(87.344*x+314.04*y)
@@ -239,7 +391,244 @@ window.plantShoalWeed=function(T,scene,reef,garden,school,bottom){
      y+arc*(a[k+1]*Math.cos(.1)+a[k+5]*Math.sin(.1))+reach*.078*Math.sin(beat*.79+x*3-u),
      z+h*Math.sin(.86*u)/.86-.42*reach*drag*drag)
  }
- return {stats,meshes,targetAt,advance,blade,density,update(camera,level,time,macro){
+ // One independent source per planted 60 cm tile. A short list of exposed
+ // leaves lets the next bead start on a different shoot in the same patch.
+ const tangent=V(),side=V(),normal=V(),stream=V()
+ const waterline=1.86,beads=[],home=garden.sites['58'].userData.focus
+ const bubbleStats=stats.bubbles={patches:patches.length,growing:0,rising:0,released:0,surfaced:0,deflected:0}
+ for(const patch of patches){
+   const first=patch[0].instanceMatrix.array
+   const main=Math.floor((first[12]-x0)/.6)===Math.floor((home.x-x0)/.6)&&
+              Math.floor((first[13]-y0)/.6)===Math.floor((home.y-y0)/.6)
+   const options=[]
+   for(const mesh of patch){
+     const a=mesh.instanceMatrix.array,centre=main?home:mesh.userData.focus
+     for(let k=0;k<a.length;k+=16){
+       const distance=Math.hypot(a[k+12]-centre.x,a[k+13]-centre.y)
+       options.push({a,k,rank:distance-1.6*a[k+10]})
+     }
+   }
+   options.sort((l,r)=>l.rank-r.rank)
+   // Keep the opening blade near the study lens. Other mixed patches
+   // can release beads from either species, including the lower paddles.
+   if(!main&&patch.length===2){
+     const oval=options.find(o=>paddleMatrices.has(o.a))
+     if(options.indexOf(oval)>=6)options[5]=oval
+   }
+   const b={choices:options.slice(0,6),p:V(),anchor:V(),flow:V(),kick:V(),
+     phase:random()*6.28,wait:main?.55:random()*12,state:'waiting',age:0}
+   beads.push(b)
+   nextLeaf(b)
+   locate(b,0,0)
+ }
+ function nextLeaf(b){
+   const {choices}=b
+   const leaf=choices[Math.floor(random()*choices.length)]
+   b.k=leaf.k;b.a=leaf.a
+   b.u=.866+random()*.064
+   b.radius=(paddleMatrices.has(b.a)?.00168:.00205)+.00055*random()
+   b.growth=2.1+random()*.53
+   b.speed=.31+.026*random()
+ }
+ function locate(b,t,r){
+   const {a,k,u,anchor}=b
+   blade(a,k,t,u,anchor)
+   blade(a,k,t,u-.03,tangent).sub(anchor)
+   const az=paddleMatrices.has(a)?.1:.1+.69*u
+   side.set(-Math.sin(az)*a[k]+Math.cos(az)*a[k+4],-Math.sin(az)*a[k+1]+Math.cos(az)*a[k+5],0)
+   normal.crossVectors(side,tangent).normalize()
+   if(normal.z<0)normal.negate()
+   b.p.copy(anchor).addScaledVector(normal,.88*r)
+ }
+ // Estimate the local displacement from the actual motion of each swimmer.
+ // Project onto a finite body axis so a passing tail can still displace water.
+ const swimmers=[],motions=new WeakMap(),push=V(),offset=V(),axisOfFish=V()
+ function movingWater(dt){
+   let i=0
+   function measure(f,p,d,length){
+     if(!p||!d||!length||f.id==='29'||f.loaded===false)return
+     let w=motions.get(f)
+     if(!w){w={last:p.clone(),velocity:V(),axis:V()};motions.set(f,w)}
+     swimmers[i++]=w
+     w.velocity.subVectors(p,w.last).divideScalar(dt)
+     w.speed=w.velocity.length()
+     w.last.copy(p)
+     if(w.speed>2.5||w.speed<.005)w.speed=0
+     w.axis.copy(d).normalize()
+     w.half=length*.47
+     w.radius=clamp(.044+length*.39,.066,.29)
+   }
+   for(const f of garden.allFish)measure(f,f.position||f.p,f.heading||f.d||f.dir,f.length||.10*f.scale)
+   if(reef.ledge)for(const id of [34,35]){
+     const f=reef.ledge.states[id]
+     measure(f,f.p,axisOfFish.set(1,0,0).applyQuaternion(f.root.quaternion),.17)
+   }
+   swimmers.length=i
+ }
+ function swish(b,dt){
+   push.set(0,0,0)
+   for(const w of swimmers){
+     if(!w.speed||b.p.distanceToSquared(w.last)>(w.half+w.radius)**2)continue
+     offset.subVectors(b.p,w.last)
+     const along=clamp(offset.dot(w.axis),-w.half,w.half)
+     offset.addScaledVector(w.axis,-along)
+     const d=offset.length()/w.radius
+     if(d>=1)continue
+     const amount=(1-smoothstep(d,.12,1))*Math.min(.118,.39*w.speed)
+     // Deflect sideways, with a little entrainment in the direction of travel.
+     if(Math.abs(offset.x)+Math.abs(offset.y)<.001)offset.set(-w.axis.y,w.axis.x,0)
+     offset.z=0
+     push.addScaledVector(offset.normalize(),amount).addScaledVector(w.velocity,.23*amount/w.speed)
+   }
+   push.z=0
+   push.clampLength(0,.16)
+   b.kick.lerp(push,1-Math.exp(-dt*(push.lengthSq()>0?17:5.8)))
+   if(!b.swished&&b.kick.lengthSq()>.0001){b.swished=true;bubbleStats.deflected++}
+ }
+ function step(t,dt,day){
+   advance(t)
+   const light=day&&(school.dark||0)<.1
+   movingWater(dt)
+   bubbleStats.growing=bubbleStats.rising=0
+   for(const b of beads){
+     b.age+=dt
+     if(light)b.wait-=dt
+     if(b.state==='waiting'){
+       locate(b,t,0)
+       if(b.wait>0||!light)continue
+       b.wait+=10.6+random()*3.8
+       b.state='forming';b.age=0;b.r=0
+     }
+     if(b.state==='forming'){
+       if(!light){b.state='waiting';b.wait=random()*5;continue}
+       b.r=b.radius*Math.sqrt(smoothstep(b.age,0,b.growth))
+       locate(b,t,b.r)
+       if(b.age<b.growth){bubbleStats.growing++;continue}
+       b.state='rising';b.age=0;b.swished=false
+       b.flow.set(0,0,0);b.kick.set(0,0,0)
+       bubbleStats.released++
+     }
+     if(b.state==='rising'){
+       // Ease out of the thin slow layer on the leaf. Keep buoyancy and
+       // background drift separate from the short-lived lateral impulse.
+       school.current(b.p,stream)
+       b.flow.lerp(stream,1-Math.exp(-dt*9))
+       swish(b,dt)
+       const flutter=.019*(1-Math.exp(-b.age*6))
+       b.p.addScaledVector(b.flow,dt).addScaledVector(b.kick,dt)
+       b.p.x+=dt*flutter*Math.cos(13*b.age+b.phase)
+       b.p.y+=dt*flutter*Math.sin(17*b.age+b.phase)
+       b.p.z+=dt*b.speed*(1-Math.exp(-b.age*14))
+       b.r=b.radius*(1+.047*clamp(b.age/7,0,1))
+       if(b.p.z+b.r<waterline){bubbleStats.rising++;continue}
+       b.p.z=waterline;b.state='burst';b.age=0
+       bubbleStats.surfaced++
+     }
+     if(b.state==='burst'&&b.age>.48){
+       b.state='waiting';b.age=0
+       nextLeaf(b)
+     }
+   }
+   if(follow){
+     const {bead:b,focus}=follow.userData
+     if(b.state==='waiting'){
+       // Ease back down to the next leaf after the surface ring disperses.
+       if(!follow.returning){follow.returning=focus.clone();follow.elapsed=0}
+       focus.lerpVectors(follow.returning,b.p,smoothstep(follow.elapsed+=dt,0,1.52))
+     }else{
+       follow.returning=null
+       if(b.state==='rising'){
+         // Preserve short sideways deviations inside the frame.
+         focus.lerp(b.p,1-Math.exp(-dt*11))
+         focus.z=b.p.z
+       }else focus.copy(b.p)
+     }
+   }
+ }
+ let follow
+ function followBubble(point){
+   let bead=beads[0],best=Infinity
+   for(const b of beads){
+     const distance=(point.x-b.anchor.x)**2+(point.y-b.anchor.y)**2
+     if(distance<best){best=distance;bead=b}
+   }
+   return follow={userData:{reefId:'58',part:'bubble',size:.071,bead,focus:bead.p.clone(),origin:point.clone()}}
+ }
+ // Transparent centres, a reflected sky rim and a small lower caustic.
+ // Each bead faces the lens until it becomes a horizontal surface ripple.
+ const quad=new T.PlaneGeometry(2,2)
+ const phase=new T.InstancedBufferAttribute(new Float32Array(beads.length),1)
+ quad.setAttribute('burst',phase)
+ const gas=new T.InstancedMesh(quad,new T.ShaderMaterial({
+   // The study lens reads depth after this pass, including the clear centre.
+   transparent:true,depthWrite:true,side:T.DoubleSide,forceSinglePass:true,
+   uniforms:{clock:seconds},
+   vertexShader:`
+     uniform float clock;
+     attribute float burst;
+     varying vec2 uvB;
+     varying float fade,ring;
+     void main(){
+       vec4 p=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);
+       uvB=position.xy;
+       ring=burst;
+       fade=(1.-smoothstep(2.6,5.8,-p.z))*smoothstep(.01,.044,-p.z);
+       if(ring>0.)p=modelViewMatrix*instanceMatrix*vec4(position,1.);
+       else{
+         float phase=clock*15.+instanceMatrix[3].x*27.;
+         float wobble=smoothstep(-.15,.05,instanceMatrix[3].z);
+         float wide=1.+wobble*(.066+.034*sin(phase));
+         vec2 ellipse=uvB*vec2(wide,1./wide);
+         ellipse.y+=.056*wobble*cos(.73*phase)*uvB.x;
+         p.xy+=ellipse*instanceMatrix[0].x;
+       }
+       gl_Position=projectionMatrix*p;
+     }`,
+   fragmentShader:`
+     varying vec2 uvB;
+     varying float fade,ring;
+     void main(){
+       float d=length(uvB),aa=max(.018,fwidth(d)*.57);
+       if(d>1.)discard;
+       if(ring>0.){
+         float r=1.-smoothstep(.008,.05+aa,abs(d-.85));
+         if(r<.02)discard;
+         gl_FragColor=vec4(.73,.96,1.,fade*.72*r*(1.-ring));
+         return;
+       }
+       float skin=smoothstep(.49,.76,d)*(1.-smoothstep(.88,.99,d));
+       float lens=smoothstep(.02,.18,uvB.y+.22*uvB.x-.23*d*d);
+       float horizon=1.-smoothstep(.025,.22,abs(uvB.y+.27*uvB.x-.23*d*d));
+       float crest=1.-smoothstep(.012,.085+aa,abs(d-.684));
+       float crescent=crest*smoothstep(.36,.69,-uvB.x*.49+uvB.y*.81);
+       float rim=1.-smoothstep(.006,.049+aa,abs(d-.865));
+       float shine=1.-smoothstep(.065,.215+aa,length(uvB-vec2(-.32,.48)));
+       float arc=(1.-smoothstep(.025,.107+aa,abs(d-.675)))*smoothstep(.26,.71,-uvB.y);
+       float sky=smoothstep(.05,.87,uvB.y);
+       vec3 colour=mix(vec3(.018,.075,.115),vec3(.41,.78,.89),.45*sky+.33*lens);
+       colour=mix(colour,vec3(.007,.029,.055),min(1.,skin*.84+horizon*.34));
+       colour=mix(colour,vec3(.93,1.,1.),min(1.,shine+rim*(.23+.67*sky)+.81*arc+crescent));
+       float alpha=.11+.59*skin+.24*rim+.94*shine+.62*arc+.54*crescent+.15*horizon;
+       gl_FragColor=vec4(colour,fade*min(1.,alpha)*(1.-smoothstep(.96-aa,1.,d)));
+     }`
+ }),beads.length)
+ gas.name='Seagrass · photosynthesis'
+ gas.frustumCulled=false;gas.count=0
+ scene.add(gas)
+ function drawBeads(macro){
+   gas.count=0
+   if(!macro)for(const b of beads){
+     if(b.state==='waiting')continue
+     const ring=b.state==='burst'?.001+.999*b.age/.48:0
+     const r=ring?.002+.032*Math.sqrt(ring):b.r
+     phase.setX(gas.count,ring)
+     gas.setMatrixAt(gas.count++,matrix.makeScale(r,r,r).setPosition(b.p))
+   }
+   gas.visible=gas.count>0
+   if(gas.visible)gas.instanceMatrix.needsUpdate=phase.needsUpdate=true
+ }
+ return {stats,meshes,targetAt,paddleAt,paddleStand,advance,blade,density,step,followBubble,update(camera,level,time,macro){
+   drawBeads(macro)
    advance(time)
    for(const m of meshes){
      const dist=m.boundingBox.distanceToPoint(camera.position)
@@ -247,7 +636,7 @@ window.plantShoalWeed=function(T,scene,reef,garden,school,bottom){
      if(m.visible){
        const tier=dist<.45?2:dist<(level ? 1.78 : .90)?1:0
        m.userData.detail=Math.max(m.userData.detail||0,tier)
-       m.geometry=shapes[m.userData.detail]
+       m.geometry=(m.userData.paddle?paddles:shapes)[m.userData.detail]
      }
    }
  }}

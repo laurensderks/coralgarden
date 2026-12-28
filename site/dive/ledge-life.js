@@ -9,6 +9,103 @@ window.ledgeLife=function(T,habitat,school,shark,seed){
  let clock=0,alert=0,stepPhase=0,grazing=null
  const home=(s,x,y)=>{s.x=x;s.y=y}
  home(slug,-.053,-.037);slug.angle=-.17;slug.turn=0;slug.bends=0
+ slug.horns={userData:{...slug.target.userData,focus:V(),size:.038,tilt:.71,angle:.51,part:'horns'}}
+ slug.crawl={userData:{...slug.target.userData,focus:V(),size:.072,tilt:.095,angle:1.4,part:'crawl'}}
+ // Signed distances across the foot, in 2 mm steps. Each sample holds
+ // projected run, contact height, and the two slopes for the upper tissue.
+ const cols=41,rows=23,dx=.002,mid=20,centre=11
+ const bed=new Float32Array(cols*rows*4),run=new Float64Array(cols)
+ const at=(i,j)=>4*(j*cols+i)
+ const point=V()
+ let travel=0
+ slug.bed={data:bed,cols,rows,dx,version:0}
+ function drape(s){
+   const c=Math.cos(s.angle),a=Math.sin(s.angle)
+   function height(u,v){
+     const h=surface('31',s.x+c*u-a*v,s.y+a*u+c*v)
+     return h<0?-.012:h-s.p.z
+   }
+   // Walk equal arc lengths over the crown from the middle in both
+   // directions. The ends move closer in plan as the body arches.
+   for(const dir of [-1,1]){
+     let u=0,h=0
+     for(let n=1;n<=mid;n++){
+       const grade=(height(u+dir*dx,0)-h)/dx
+       u+=dir*dx/Math.sqrt(1+grade*grade)
+       h=height(u,0)
+       run[mid+n*dir]=u
+     }
+   }
+   for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+     const k=at(i,j)
+     bed[k]=run[i]
+     bed[k+1]=height(run[i],(j-centre)*dx)
+   }
+   // Span the smaller pits when tilting a cross section. The sole itself
+   // still contacts the fine relief beneath both edges of the foot.
+   for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+     const k=at(i,j),l=Math.max(0,i-3),r=Math.min(cols-1,i+3)
+     const b=Math.max(0,j-3),t=Math.min(rows-1,j+3)
+     bed[k+2]=(bed[at(r,j)+1]-bed[at(l,j)+1])/(run[r]-run[l])
+     bed[k+3]=(bed[at(i,t)+1]-bed[at(i,b)+1])/((t-b)*dx)
+   }
+   s.bed.version++
+   // Frame the silhouette including the lower end on either side of the crest.
+   let lo=0,hi=.018
+   for(let i=-16;i<=16;i++){
+     const h=bed[at(mid+i,centre)+1]
+     lo=Math.min(lo,h)
+     hi=Math.max(hi,h+.018-.010*(i/16)**2)
+   }
+   s.crawl.userData.focus.copy(s.p)
+   s.crawl.userData.focus.z+=(lo+hi)/2
+   s.crawl.userData.angle=s.angle+1.47
+   s.focus.z+=.52*(lo+hi-.018)
+ }
+ // Same bilinear map as the vertex shader, in glTF coordinates (Y up).
+ // Ray picking and the rhinophore camera need the deformed positions too.
+ slug.conform=p=>{
+   const u=clamp(mid+p.x/dx,0,cols-1.00001),v=clamp(centre-p.z/dx,0,rows-1.00001)
+   const i=Math.floor(u),j=Math.floor(v),k=at(i,j),d=4*cols
+   const sample=n=>lerp(lerp(bed[k+n],bed[k+n+4],u-i),lerp(bed[k+n+d],bed[k+n+d+4],u-i),v-j)
+   const x=-.73*sample(2),z=.58*sample(3),y=p.y/Math.sqrt(1+x*x+z*z)
+   return p.set(sample(0)+x*y,sample(1)+y,p.z+z*y)
+ }
+ // The two rhinophores sample independently between occasional paired dips.
+ // Drive this from simulation time, so pausing and changing detail preserve
+ // the exact pose. The camera follows the sockets, never the moving tips.
+ let reflexSeed=(seed^0x31a7)>>>0
+ const sample=()=>((reflexSeed=Math.imul(reflexSeed,1664525)+1013904223>>>0)/4294967296)
+ const reflex={at:3.18,left:.74,right:.98,delay:.053,release:.89,paired:true}
+ let bend=0
+ function feelers(sweep,compression){
+   const e=reflex
+   if(clock>e.at+2){
+     e.at+=3.6+3.9*sample()
+     e.paired=!e.paired&&sample()<.57
+     e.release=.5+.36*sample()+(e.paired?.27:0)
+     e.delay=(sample()-.5)*.17
+     const a=e.paired?.69+.31*sample():.19+.24*sample()
+     const b=e.paired?a*(.58+.29*sample()):.07*sample()
+     const leading=sample()>.5
+     e.left=leading?a:b;e.right=leading?b:a
+   }
+   const t=clock-e.at
+   function dip(x,release){
+     return smoothstep(x,0,.185)*(1-smoothstep(x,.286,.286+release))
+   }
+   const l=e.left*dip(t-e.delay,e.release*1.17),r=e.right*dip(t,e.release)
+   const drift=.25*Math.sin(.86*clock+phase)+.14*Math.sin(.51*clock-.7)
+   const left=drift+.17*Math.sin(1.86*clock+.35)-.46*l
+   const right=drift+.135*Math.sin(1.59*clock+1.13)-.53*r
+   const pulse=travel*963
+   slug.weights=[sweep,compression,l,r,left,right,Math.cos(pulse),Math.sin(pulse)]
+   const x=.0237*(1-.061*compression),y=.0003+.0026*sweep
+   const c=Math.cos(slug.angle),a=Math.sin(slug.angle)
+   slug.conform(point.set(x,.0151,-y))
+   slug.horns.userData.focus.set(slug.p.x+c*point.x+a*point.z,slug.p.y+a*point.x-c*point.z,slug.p.z+point.y)
+   slug.horns.userData.angle=slug.angle+.68
+ }
  home(star,-.045,.012);home(urchin,-.082,-.012)
  function patch(){
    const [x,y]=geometry[32],dx=.125*mode.patch,dy=-.046*mode.patch
@@ -42,11 +139,18 @@ window.ledgeLife=function(T,habitat,school,shark,seed){
    }else{
      const pace=.00325*(.8+.2*Math.sin(clock*2.2))
      s.angle+=.047*Math.sin(clock*.71+phase)*dt
-     s.x+=Math.cos(s.angle)*pace*dt;s.y+=Math.sin(s.angle)*pace*dt
+     const c=Math.cos(s.angle),a=Math.sin(s.angle)
+     const grade=(surface('31',s.x+c*dx,s.y+a*dx)-surface('31',s.x-c*dx,s.y-a*dx))/(2*dx)
+     const distance=pace*dt/Math.sqrt(1+grade*grade)
+     travel+=pace*dt
+     s.x+=c*distance;s.y+=a*distance
    }
    s.root.rotation.z=s.angle
-   place(s,.008)
-   s.weights=[(turning?.95:.32)*Math.sin(clock*1.7),turning?.87:.26+.21*Math.sin(2.2*clock)]
+   place(s,.009)
+   drape(s)
+   bend=lerp(bend,+turning,1-Math.exp(-dt*3.9))
+   const sweep=.218*Math.sin(.96*clock)+.079*Math.sin(1.61*clock+phase)
+   feelers(lerp(sweep,.91*Math.sin(clock*1.7),bend),lerp(.245+.108*Math.sin(1.58*clock),.87,bend))
    s.status=turning?'Pausing and turning at the rim':'Crawling over the limestone'
  }
  function walk(dt){
