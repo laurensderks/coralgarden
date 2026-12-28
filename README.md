@@ -44,7 +44,11 @@ Append the following paths to your site address.
 
 **Explore** offers six stops and a searchable list. Each resident has a question, observation prompt, sources, an explanation and a second resident to compare. The field guide includes a short investigation and teacher notes.
 
-At the night ledge, choose **Both fish** and switch from **Day** through **Dusk** to **Night**. Compare feeding heights, then choose **Hide prey**. Time and observation lighting change across the dive. The two ledge fish and urchin respond to the light change. The other residents keep their usual routines. Movement on the three rock shelves is accelerated. Prey, biofilm location, travel rates and the garden layout are teaching choices.
+In daylight, follow a puller, humbug or anemonefish and choose **Add plankton**. Try **Reverse flow** and watch which way the fish turn. With a humbug, choose **Shelter** and watch the five fish return to separate gaps.
+
+Follow the butterflyfish, parrotfish, rabbitfish or unicornfish and choose **Next feeding patch**. Watch how the fish finish a bite, cross the reef and line up with a new feeding surface. They also make these trips on their own.
+
+At the night ledge, choose **Both fish** and switch from **Day** through **Dusk** to **Night**. Compare feeding heights, then choose **Hide prey**. Look for daytime feeders heading back to cover and the goatfish sweeping the sand. Movement on the three rock shelves is accelerated. Prey, biofilm location, travel rates and the garden layout are teaching choices.
 
 ## Operating notes
 

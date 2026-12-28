@@ -283,7 +283,7 @@
     const build=sources.map((g,i)=>livingColony(g,781+173*i,i));
     const levels=build.map(make=>[make(0)]);
     const pending=new Set();
-    let worker,idle,local=location.protocol==='file:'||!window.Worker||!window.reefForks;
+    let worker,idle,local=!window.Worker||!window.reefForks||location.protocol==='file:';
     function close(){
       clearTimeout(idle);
       worker?.terminate();worker=null;

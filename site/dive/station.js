@@ -125,7 +125,7 @@ window.buildStation=function({create,ledge,spots,reef,school,sites,models,homes,
   }
   const grip=origin.clone().add(vec(0,0,height+.001))
   const anchor=grove.worldToLocal(grip.clone())
-  const pos=Array.from(vp.array), colors=Array.from(perchGeo.attributes.color.array), tri=Array.from(perchGeo.index.array)
+  const pos=[],colors=[],tri=[]
   const mm=.001/scale
   function lobe(x,y,rx,ry,phase){
     const offset=pos.length/3, sides=24
@@ -148,18 +148,18 @@ window.buildStation=function({create,ledge,spots,reef,school,sites,models,homes,
     lobe(sign*16,2.3,6.1-.45*sign,4.32,sign*.46)
     lobe(sign*12.7,9.18,7.91+.55*sign,4.84,sign*2.98)
   }
-  const support=new THREE.BufferGeometry()
-  support.setAttribute('position',new THREE.Float32BufferAttribute(pos,3))
-  support.setAttribute('color',new THREE.Uint8BufferAttribute(colors,3,true))
-  support.setIndex(tri);support.computeVertexNormals();support.computeBoundingSphere()
-  // These seven custom branch shoulders support the resident's feet.
-  // Keep that exact footing when the fine colony replaces the base mesh.
+  // The seven lobes belong to the colony from its first frame. Only the
+  // main mesh changes on zoom, so the feet keep the same support.
   const saddle=grove.userData.saddle=new THREE.BufferGeometry()
-  for(const [name,a] of Object.entries(support.attributes)){
-    saddle.setAttribute(name,new THREE.BufferAttribute(a.array.slice(vp.count*a.itemSize),a.itemSize,a.normalized))
-  }
-  saddle.setIndex(tri.slice(perchGeo.index.count).map(k=>k-vp.count))
-  saddle.computeBoundingSphere()
+  saddle.setAttribute('position',new THREE.Float32BufferAttribute(pos,3))
+  saddle.setAttribute('color',new THREE.Uint8BufferAttribute(colors,3,true))
+  saddle.setIndex(tri);saddle.computeVertexNormals();saddle.computeBoundingSphere()
+  const footing=new THREE.Mesh(saddle,grove.material)
+  footing.name='Coral crab foothold'
+  footing.userData.reefId='12'
+  footing.castShadow=footing.receiveShadow=true
+  grove.add(footing)
+  footing.updateMatrixWorld()
   feet=Array.from({length:7},(_,i)=>grip.clone().add(vec((i-middle)*.001,0,0)))
   // Centre the eight low points on the support rather than burying the
   // toes. See the ray-tested foot distances in the colony review.
@@ -234,6 +234,7 @@ window.buildStation=function({create,ledge,spots,reef,school,sites,models,homes,
     f.fear=.216+rand()*.122
     f.recover=.43+rand()*1.8
     f.choice=new V()
+    f.scan=f.recoverAt=.48+i*.32
     group.push(f)
   }
   for(let i=0;i<7;i++){
@@ -280,6 +281,16 @@ window.buildStation=function({create,ledge,spots,reef,school,sites,models,homes,
     // Hold position or back off with the paired fins. Reserve fast swimming
     // for the direction the fish actually faces, including shelter dashes.
     if(f!==client)reefScull(f.velocity,f.d,length,f.gap?.68:.49,f.gap?.49:.32)
+    if(f.id==='14'&&school.neighbours){
+      for(const other of group)if(f!==other){
+        const gap=rel.subVectors(f.p,other.p).length()
+        if(gap>.084||gap<.0001)continue
+        rel.divideScalar(gap)
+        const closing=tmp.subVectors(other.velocity,f.velocity).dot(rel)
+        const room=Math.max(0,gap-.31*(length+other.length))*9
+        if(closing>room)f.velocity.addScaledVector(rel,closing-room)
+      }
+    }
     if(f===attendant){
       // A cleaner changing sites can cross the flank faster than it can
       // back away. Brake the inward component before the mouth reaches the
@@ -319,9 +330,40 @@ window.buildStation=function({create,ledge,spots,reef,school,sites,models,homes,
     return !!school.disturbance && p.distanceToSquared(school.disturbance)<r*r
   }
   let shadowUntil=-1
+  // Each humbug chooses an unclaimed speck upstream. A lost or wrapped
+  // particle ends the chase, and only a lip contact consumes the speck.
+  const intercept=vec(),toFood=vec()
+  function pluck(f){
+    const hungry=school.appetite>0&&f.shelter<.36&&seconds>=f.recoverAt
+    if(f.prey&&(!hungry||seconds>f.chaseUntil||!school.food.includes(f.prey)||
+        f.prey.distanceTo(perch)>.315||f.prey.distanceTo(f.p)>.166))f.prey=null
+    if(hungry&&!f.prey&&seconds>=f.scan){
+      f.scan=seconds+.16+rand()*.21
+      let best=.139
+      for(const p of school.food){
+        if(p.z<perch.z+.026||p.distanceToSquared(f.mouth)>.125**2||p.distanceToSquared(perch)>.285**2)continue
+        const dist=toFood.subVectors(p,f.mouth).length()
+        const ahead=toFood.dot(f.d)
+        const cost=dist+.39*(dist-ahead)
+        if(ahead<-.15*dist||cost>=best||group.some(o=>o.prey===p))continue
+        best=cost;f.prey=p
+      }
+      if(f.prey)f.chaseUntil=seconds+1.48
+    }
+    if(!f.prey)return false
+    const p=f.prey
+    const gap=p.distanceTo(f.mouth)
+    school.current(p,intercept)
+    aim.copy(p).addScaledVector(intercept,Math.min(.29,.091+gap*2))
+    facing.subVectors(aim,f.p).normalize()
+    aim.addScaledVector(facing,-f.nose)
+    aim.z+=f.drop
+    f.state='Darting after drifting plankton'
+    return true
+  }
   function humbug(f,dt){
     const risk=client.p.distanceTo(f.p)<f.fear || startled(f.p,f.fear) ||
-      (seconds<shadowUntil&&f.p.distanceTo(perch)<f.fear)
+      (seconds<shadowUntil&&f.p.distanceTo(perch)<(school.neighbours?.42:f.fear))
     f.shelter=reefRhythm(school,14,f.flock.x*55)
     if(risk) f.rest=seconds+f.recover
     else if(f.shelter>.46)f.rest=Math.max(f.rest,seconds+.44)
@@ -340,25 +382,41 @@ window.buildStation=function({create,ledge,spots,reef,school,sites,models,homes,
     }
     school.current(f.p,water)
     facing.copy(water).negate().normalize()
+    if(f.gap||seconds<f.rest)f.prey=null
     if(f.gap){
       aim.copy(f.gap.p)
       const closing=f.p.distanceTo(aim)>.023
       if(closing)facing.subVectors(aim,f.p)
       else if(f.shelter>.46)facing.copy(f.d).setZ(.015)
       f.state=closing ? 'Darting towards a vacant coral gap' : 'Sheltering among coral branches'
-    }else{
+    }else if(!(school.replenish&&seconds>=f.rest&&pluck(f))){
       if(!f.until || f.until<seconds){
         f.choice.set(rand()*.09-.045,rand()*.074-.037,rand()*.074-.037)
         f.until=seconds+.62+rand()*1.75
       }
       aim.copy(perch).add(f.flock).add(f.choice).addScaledVector(water,.24)
+      if(school.replenish){
+        const rise=(1-f.shelter)*(.5+.5*Math.sin(seconds*.65+f.flock.x*21))
+        aim.z+=.095*rise
+        aim.x+=.088*rise*facing.x
+        aim.y-=.072*rise
+      }
       for(const other of group)if(f!==other){
         const dist=tmp.subVectors(f.p,other.p).length()
         if(dist<.079)aim.addScaledVector(tmp.normalize(),(.079-dist)*1.55)
       }
-      f.state='Facing into the current above cauliflower coral'
+      f.state=f.bite>0?'Snapping up plankton':f.recoverAt>seconds?'Returning to the group':
+        'Facing into the current above cauliflower coral'
     }
-    steer(f,dt,f.gap ? .194 : .083,f.gap?5.6:4.1,9)
+    steer(f,dt,f.gap ? .194 : f.prey?.177:.083,f.gap||f.prey?5.6:4.1,f.prey?15:9)
+    if(f.prey&&toFood.subVectors(f.prey,f.mouth).length()<.0045&&toFood.dot(f.d)>-.0015){
+      f.lastBite??=vec()
+      f.lastBite.copy(f.prey)
+      f.bite=1;f.catches++
+      school.replenish(f.prey)
+      f.prey=null;f.recoverAt=seconds+1.15+rand()*2
+      f.state='Snapping up plankton'
+    }
   }
 
   // Resample the client when its displayed mesh changes. These sites move and turn
@@ -405,10 +463,17 @@ window.buildStation=function({create,ledge,spots,reef,school,sites,models,homes,
   station.shelterCue=()=>{shadowUntil=seconds+2.35}
   client.mode='approach'
   client.need=1
-  const patch=new V()
+  const patch=new V(),diveAxis=new V()
   const sandRay=new THREE.Raycaster()
   function sandPatch(){
     patch.copy(sand).add(tmp.set(rand()*.16-.08,rand()*.068-.034,0))
+    if(school.neighbours){
+      // Follow the open strip between the anemone and the outer shelf.
+      // Change ends between visits, leaving room to pitch down at the lip.
+      const across=(station.visits+station.declines)%3
+      patch.x+=[.02,.262,-.134][across]
+      patch.y-=[.39,.116,.208][across]
+    }
     const floor=scene.children.find(m=>m.geometry && m.geometry.type==='PlaneGeometry' && m.userData.reefId==='rock')
     if(!floor)return
     sandRay.set(tmp.copy(patch).setZ(0),rel.set(0,0,-1))
@@ -480,7 +545,10 @@ window.buildStation=function({create,ledge,spots,reef,school,sites,models,homes,
     if(f.mode==='leave' && seconds>f.rest){
       f.mode='forage'
       sandPatch()
-      f.until=seconds+4.8
+      // Commit to a bearing from the side the wrasse is approaching.
+      // Keep that bearing through the scoop so it can settle on the sand.
+      diveAxis.subVectors(patch,f.p).setZ(0).normalize().setZ(-1.43).normalize()
+      f.until=seconds+4.8+(school.neighbours?1.8:0)
     }
     if(f.mode==='forage' && (f.until<seconds || f.mouth.distanceTo(patch)<.0014)){
       if(f.mouth.distanceTo(patch)<.0014)scoop()
@@ -522,7 +590,7 @@ window.buildStation=function({create,ledge,spots,reef,school,sites,models,homes,
       facing.subVectors(aim,f.p)
       f.state='Leaving the cleaning station'
     }else if(f.mode==='forage'){
-      facing.set(.57,-.28,-.96).normalize()
+      facing.copy(diveAxis)
       frame(facing)
       aim.copy(patch).addScaledVector(facing,-f.nose).addScaledVector(up,f.drop)
       const gap=Math.hypot(aim.x-f.p.x,aim.y-f.p.y)
@@ -582,10 +650,18 @@ window.buildStation=function({create,ledge,spots,reef,school,sites,models,homes,
       }
       if(client.mode==='approach' || client.mode==='leave' || client.mode==='rise'){
         aim.copy(landmark).add(tmp.set(.11+f.lean*.35,-.092,.067+f.height*.45))
-      }else aim.copy(landmark).add(tmp.set(f.lean,-.103,f.height))
+      }else{
+        aim.copy(landmark).add(tmp.set(f.lean,-.103,f.height))
+        if(school.neighbours){
+          aim.x+=.138*Math.sin(seconds*1.04)
+          aim.y-=.068*(1+Math.cos(seconds*1.04))
+          aim.z+=.058*Math.sin(seconds*1.69)
+        }
+      }
       facing.subVectors(aim,f.p)
       if(facing.length()<.014)facing.set(.94,.32,.15)
-      f.state=seconds<f.rest ? 'Returning to the station' : 'Signalling above the station'
+      f.state=seconds<f.rest ? 'Returning to the station' : client.mode==='forage'&&school.neighbours?
+        'Circling above the cleaning station':'Signalling above the station'
     }
     steer(f,dt,.18,5.15,12)
   }
@@ -616,52 +692,73 @@ window.buildStation=function({create,ledge,spots,reef,school,sites,models,homes,
 // Rim centres and axes come from the Blender cup rings. Each tentacle
 // bends from its own attachment. The supporting skeleton stays fixed.
 window.openFringe=function(colony,id,count,seconds,flow,shade,retreat){
-  const T=THREE,g=colony.geometry,pts=g.attributes.position
+  const T=THREE
   const n=id!=='12'?6:5, stride=n*3+1
-  const pos=[],attach=[],idx=[],pigment=[]
-  const vec=()=>new T.Vector3(),root=vec(),axis=vec(),u=vec(),v=vec(),point=vec(),offset=vec(),radial=vec()
-  let seed=+id
-  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
-  for(let i=pts.count-count*stride;i<pts.count;i+=stride){
-    if(rand()>Math.min(.77,390/count))continue
-    axis.set(0,0,0)
-    for(let j=0;j<n;j++)axis.add(point.fromBufferAttribute(pts,i+n+j)).sub(point.fromBufferAttribute(pts,i+j))
-    axis.normalize()
-    if(axis.z<-.14)continue
-    root.fromBufferAttribute(pts,i+3*n)
-    u.set(1,0,0)
-    if(Math.abs(axis.x)>.9)u.set(0,1,0)
-    u.cross(axis).normalize()
-    v.crossVectors(axis,u)
-    const r=(id==='11'?.0006:.00043)*(.79+rand()*.55)
-    const start=rand()*6.28
-    for(let k=0;k<12;k++){
-      const a=start+k*Math.PI/6
-      radial.copy(u).multiplyScalar(Math.cos(a)).addScaledVector(v,Math.sin(a))
-      offset.crossVectors(radial,axis)
-      const j=pos.length/3
-      const reach=1.66+rand()*.49
-      for(const [h,w,side] of [[0,.36,0],[.57,.81,-.166],[.59,.87,.166],[1,1.26,0]]){
-        point.copy(root).addScaledVector(axis,r*reach*h).addScaledVector(offset,r*side).addScaledVector(radial,r*w)
-        pos.push(point.x,point.y,point.z)
-        attach.push(root.x,root.y,root.z,h)
-        pigment.push(.55+.37*h,.35+.46*h,.25+.38*h)
+  const mesh=new T.Mesh(makeFringe(colony.geometry),new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}))
+  const material=mesh.material
+  function makeFringe(g){
+    const pts=g.attributes.position
+    const pos=[],attach=[],idx=[],pigment=[]
+    const vec=()=>new T.Vector3(),root=vec(),axis=vec(),u=vec(),v=vec(),point=vec(),offset=vec(),radial=vec()
+    let seed=+id
+    const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+    // The reduced staghorn meshes retain surface normals but lose the
+    // ordered rim rings and tentacles. Place a crown on an actual exposed
+    // vertex in each sampled area. The study mesh has its own 225 crowns.
+    const occupied=new Set()
+    const first=count ? pts.count-count*stride : 0
+    for(let i=first;i<pts.count;i+=count?stride:1){
+      if(count){
+        if(rand()>Math.min(.77,390/count))continue
+        axis.set(0,0,0)
+        for(let j=0;j<n;j++)axis.add(point.fromBufferAttribute(pts,i+n+j)).sub(point.fromBufferAttribute(pts,i+j))
+        axis.normalize()
+        if(axis.z<-.14)continue
+        root.fromBufferAttribute(pts,i+3*n)
+      }else{
+        if(occupied.size>=225)break
+        const index=Math.floor(rand()*pts.count)
+        root.fromBufferAttribute(pts,index)
+        axis.fromBufferAttribute(g.attributes.normal,index).normalize()
+        if(root.z<.03||axis.z<-.14||axis.lengthSq()<.99)continue
+        const cell=Math.floor(root.x*100)+64*Math.floor(root.y*100)+4096*Math.floor(root.z*100)
+        if(occupied.has(cell))continue
+        occupied.add(cell)
       }
-      idx.push(j,j+1,j+2,j+1,j+2,j+3)
+      u.set(1,0,0)
+      if(Math.abs(axis.x)>.9)u.set(0,1,0)
+      u.cross(axis).normalize()
+      v.crossVectors(axis,u)
+      const r=(id==='11' ? .0006 : id==='21' ? .00071 : .00043)*(.79+rand()*.55)
+      const start=rand()*6.28
+      for(let k=0;k<12;k++){
+        const a=start+k*Math.PI/6
+        radial.copy(u).multiplyScalar(Math.cos(a)).addScaledVector(v,Math.sin(a))
+        offset.crossVectors(radial,axis)
+        const j=pos.length/3
+        const reach=1.66+rand()*.49
+        for(const [h,w,side] of [[0,.36,0],[.57,.81,-.166],[.59,.87,.166],[1,1.26,0]]){
+          point.copy(root).addScaledVector(axis,r*reach*h).addScaledVector(offset,r*side).addScaledVector(radial,!count&&h===0?0:r*w)
+          pos.push(point.x,point.y,point.z)
+          attach.push(root.x,root.y,root.z,h)
+          pigment.push(.55+.37*h,.35+.46*h,.25+.38*h)
+        }
+        idx.push(j,j+1,j+2,j+1,j+2,j+3)
+      }
     }
+    const fringe=new T.BufferGeometry()
+    fringe.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+    fringe.setAttribute('anchor',new T.Float32BufferAttribute(attach,4))
+    fringe.setAttribute('color',new T.Float32BufferAttribute(pigment,3))
+    fringe.setIndex(idx)
+    return fringe
   }
-  const fringe=new T.BufferGeometry()
-  fringe.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-  fringe.setAttribute('anchor',new T.Float32BufferAttribute(attach,4))
-  fringe.setAttribute('color',new T.Float32BufferAttribute(pigment,3))
-  fringe.setIndex(idx)
-  const material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
   const exposure={value:new T.Vector2(1,1)}
   colony.userData.exposure=exposure
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{seconds,flow,shade,retreat,exposure,nightExtension:colony.userData.nightExtension})
     shader.vertexShader='attribute vec4 anchor;uniform vec3 shade;uniform vec2 exposure;uniform float seconds,flow,retreat,nightExtension;\n'+shader.vertexShader.replace('#include <begin_vertex>',[
-       'float retract=retreat*(1.-smoothstep(.019,.072,distance(anchor.xy,shade.xy)));',
+       'float retract=retreat*(1.-smoothstep(.019,.072,distance(anchor.xyz,shade)));',
        'float flowAtCup=flow*mix(exposure.x,exposure.y,smoothstep(-.08,.08,anchor.x));',
        'retract=max(retract,smoothstep(.125,.23,abs(flowAtCup)));',
        'float flick=sin(2.4*seconds+anchor.x*515.+anchor.y*419.);',
@@ -669,7 +766,21 @@ window.openFringe=function(colony,id,count,seconds,flow,shade,retreat){
        'transformed.x+=anchor.w*anchor.w*(.000079*flick+.0018*flowAtCup)*(1.-retract);'
     ].join('\n'))
   }
-  const mesh=new T.Mesh(fringe,material)
+  mesh.name='Coral polyps'
   mesh.userData=colony.userData
   colony.add(mesh)
+  if(id==='21'){
+    const cache=new WeakMap([[colony.geometry,mesh.geometry]])
+    colony.userData.refreshFringe=()=>{
+      const g=colony.geometry
+      mesh.visible=!g.userData.master
+      if(!mesh.visible)return
+      if(!cache.has(g)){
+        const fringe=makeFringe(g)
+        cache.set(g,fringe)
+        g.addEventListener('dispose',()=>fringe.dispose())
+      }
+      mesh.geometry=cache.get(g)
+    }
+  }
 }

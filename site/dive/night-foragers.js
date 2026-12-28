@@ -403,8 +403,8 @@ window.createNightForagers=function({THREE:T,reef,ocean,scene}){
    // Arc-length sampling keeps speed independent of the radius of a turn.
    // Both loops lie on exposed sand, outside the central coral garden.
    const route=new T.CatmullRomCurve3((shark?
-     [[2.21,-.651],[2.45,-.637],[2.62,-.83],[2.52,-1.06],[2.29,-1.11],[2.062,-.987],[2.042,-.794]]:
-     [[-2.17,-2.17],[-1.92,-2.14],[-1.714,-2.32],[-1.691,-2.59],[-1.88,-2.806],[-2.176,-2.785],[-2.324,-2.45]]).map(([x,y])=>V(x,y,0)),true)
+     [[2.21,-.651],[2.45,-.637],[2.68,-.83],[2.64,-1.13],[2.39,-1.36],[2.14,-1.21],[2.042,-.907]]:
+     [[-2.17,-2.17],[-1.92,-2.14],[-1.671,-2.32],[-1.561,-2.62],[-1.88,-2.927],[-2.22,-2.84],[-2.367,-2.45]]).map(([x,y])=>V(x,y,0)),true)
    route.arcLengthDivisions=1024
    const perimeter=route.getLength(),at=(d,p)=>route.getPointAt((1+d%perimeter/perimeter)%1,p)
    if(!shark){
@@ -438,6 +438,8 @@ window.createNightForagers=function({THREE:T,reef,ocean,scene}){
      grains.visible=active;p.needsUpdate=true
    }
    let grainIndex=0,lastPuff=-2
+   let strike=0,meal=0,searchAt=0
+   f.catches=0
    function probeSand(o){
      const s=o.side,a=age*4.36+.82*s
      const spread=.042+.035*sin(a)+.013*cos(a*.7)
@@ -546,7 +548,8 @@ window.createNightForagers=function({THREE:T,reef,ocean,scene}){
        const amp=expansion(t,z)
        const shift=mix(bend[i],bend[i+1],n-i)
        const offset=flap?flap*fan*Math.floor(k/(cols+1))/rows:0
-       p.setXYZ(k,x,y*amp+shift+offset,z+mix(lift[i],lift[i+1],n-i))
+       const jaw=o.m.name==='Mouth'?strike*(1-ss(t,0,.038)):0
+       p.setXYZ(k,x+.012*jaw,y*amp+shift+offset,z+mix(lift[i],lift[i+1],n-i)+jaw*(z+.049)*.94)
      }
    }
    function weld(){
@@ -574,9 +577,21 @@ window.createNightForagers=function({THREE:T,reef,ocean,scene}){
      if(!shark)cleaner.advance(dt,dark,distance)
      const searching=.5+.37*sin(1.15*age)+.13*sin(2.62*age+.45)
      probe=energy*ss(searching,.055,.47)*(1-f.cleaning)
+     // A barbel brushing the sand can prompt a second, slower inspection.
+     // Keep the nose down through the short scoop, then resume sweeping.
+     if(!shark&&probe>.86&&age>searchAt&&age-lastPuff<.3){
+       meal=age
+       searchAt=age+3.9+1.7*sin(3.7*distance)
+     }
+     if(meal){
+       const t=age-meal
+       strike=energy*ss(t,.08,.33)*(1-ss(t,.47,.83))
+       probe=max(probe,strike)
+       if(t>.83)meal=0
+     }
      const speed=shark?.0333*energy*ss(.59+.38*cos(age*.496)+.22*sin(age*.81),.036,.31):
        mix(mix(.043+.009*sin(age*.76),mix(.081,.026,probe),energy),.0015,f.cleaning)
-     distance+=dt*speed
+     distance+=dt*speed*(1-.92*strike)
      phase+=dt*(shark?0:tau*(.67+speed*11))
      if(sand)particles(dt)
    }
@@ -603,10 +618,20 @@ window.createNightForagers=function({THREE:T,reef,ocean,scene}){
      cx=f.heading.x;cy=f.heading.y
      pitch=shark?0:.017+.377*probe-.128*f.cleaning
      center.z=sample(0,0)+(shark?length*.046:mix(.128+.008*sin(.91*age),.059,probe))
+     if(!shark&&probe>.4){
+       const x=.5*cos(pitch)-.049*sin(pitch)
+       const lip=sample(x,0)+length*(.5*sin(pitch)+.049*cos(pitch))
+       center.z=max(lip+.003,mix(center.z,lip+.003,strike))
+       if(strike>.85&&center.z-lip<.004&&f.lastMeal!==meal){
+         f.catches++
+         f.lastMeal=meal
+       }
+     }
      root.position.copy(center)
      root.rotation.set(0,pitch,Math.atan2(cy,cx))
      f.state=shark?(energy<.12?'Resting on sand':energy<.73?'Shifting weight':.59+.38*cos(age*.496)+.22*sin(age*.81)<.04?'Pausing':'Walking on paired fins'):
-         f.cleaning>.74?'Holding still for inspection':probe>.84?'Sweeping the sand':energy>.5?'Searching above the sand':'Cruising above the flat'
+         f.cleaning>.74?'Holding still for inspection':strike>.32?'Scooping where the barbels touched':
+         probe>.84?'Sweeping the sand':energy>.5?'Searching above the sand':'Cruising above the flat'
      // Keep the snout rigid. Move the trunk, both sets of fins and tail
      // together, with progressively delayed flex towards the caudal tip.
      const yaw=distance*tau/stride

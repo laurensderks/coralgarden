@@ -435,7 +435,7 @@ window.buildGarden=function(scene,reef,school,variant=0){
      edges.renderOrder=2
      m.add(edges);meshes.push(edges)
    }
-   if(models[id].cups) window.openFringe?.(m,id,models[id].cups,seconds,flow,shade,fold)
+   if(models[id].cups||id==='21') window.openFringe?.(m,id,models[id].cups,seconds,flow,shade,fold)
    scene.add(m);m.updateMatrixWorld()
    meshes.push(m)
    if(!fish&&!sites[id])sites[id]=m
@@ -532,7 +532,7 @@ window.buildGarden=function(scene,reef,school,variant=0){
  homes['10']=homes.patches10[0]
  const residents=createResidents(reef,school,homes,variant)
  const station=window.buildStation?.({create,ledge,spots,reef,school,sites,models,homes,scene,variant})||{fish:[],step(){}}
- const sand=window.buildSand?.({create,ledge,spots,reef,school,sites,models,homes,scene,variant})
+ const sand=window.buildSand?.({create,ledge,spots,reef,school,sites,models,homes,scene,variant,slab})
  const fish=[...residents.fish,...station.fish,...(sand?.fish||[])]
  const animals=fish.map(f=>{
     const o=create(f.id,f.p,f.scale,0,f)
@@ -578,7 +578,7 @@ window.buildGarden=function(scene,reef,school,variant=0){
        stroke.value=f.phase;bite.value=f.bite||0
      }else{
        if(id==='12')visit(m,dt)
-       if(id==='11'||id==='12'||id==='16'||id==='17'||id==='20'||id==='24'||id==='25'){
+       if(id==='11'||id==='12'||id==='16'||id==='17'||id==='20'||id==='21'||id==='24'||id==='25'){
          school.current(m.userData.focus,lateral)
          const dx=lateral.x*Math.cos(m.rotation.z)+lateral.y*Math.sin(m.rotation.z)
          const dy=lateral.y*Math.cos(m.rotation.z)-lateral.x*Math.sin(m.rotation.z)
@@ -595,8 +595,10 @@ window.buildGarden=function(scene,reef,school,variant=0){
            u.value.subVectors(other.position,m.position)
            continue
          }
-         if(id==='08'&&other.position.z<m.position.z+.046)continue
-         if(['04','08','11','12','16','17','21','22','23'].includes(id)&&other.position.z>m.userData.focus.z-.03){
+         // A close pass through the upper half of the shell can shade
+         // the mantle too. Ignore swimmers below the shell centre.
+         if(id==='08'&&other.position.z<m.userData.focus.z)continue
+         if(id==='21'||(['04','08','11','12','16','17','22','23'].includes(id)&&other.position.z>m.userData.focus.z-.03)){
            const d=other.position.distanceTo(m.userData.focus)
            if(d<nearest&&d<m.userData.size*.36+.154){
              nearest=d
@@ -627,6 +629,76 @@ window.buildGarden=function(scene,reef,school,variant=0){
    }
  }
  const beds=sand&&window.plantGarden?.(T,scene,reef,school,sites,ledge)
+ if(sand){
+   school.openGarden(homes['14'],allFish)
+   // Pick actual exposed tips on the other colonies. Keep the mesh with
+   // each set of points so the snout test follows the fish to its next meal.
+   const colonies=[]
+   for(const i of [3,1,8,4,7]){
+     const mesh=reef.corals[i],p=mesh.geometry.attributes.position
+     const cells=new Map(),v=V3()
+     for(let j=0;j<p.count;j++){
+       v.fromBufferAttribute(p,j).applyMatrix4(mesh.matrixWorld)
+       const key=64*Math.floor(v.x/.046)+Math.floor(v.y/.046)
+       const tip=cells.get(key)
+       if(!tip)cells.set(key,v.clone())
+       else if(v.z>tip.z)tip.copy(v)
+     }
+     const tops=[...cells.values()].sort((a,b)=>b.z-a.z)
+     const food=tops.filter(q=>q.z>tops[0].z-.033).slice(0,9)
+     if(food.length)colonies.push({mesh,food})
+   }
+   // Allow a little extra braking distance for the rapid plankton darts.
+   for(const f of allFish)f.turnRadius=(f.id==='07'||f.id==='14') ? .59 : .55
+   fish.find(f=>f.id==='09').grounds=colonies
+   const parrot=fish.find(f=>f.id==='10')
+   parrot.grounds=[
+     {food:homes.patches10},{food:sand.reefFood.map(site=>site.p)}
+   ]
+   sand.connect(beds,parrot)
+   // A turf patch retains its recovery time when a different species
+   // arrives. Both species also leave room for a neighbour's snout.
+   school.turf=new Map(sand.foxes[0].grounds.flatMap(g=>g.food).map(s=>[s.p,s]))
+   const grazers=[parrot,...sand.foxes]
+   school.occupied=(f,p)=>grazers.some(other=>{
+     const chosen=other.spot||other.site?.p
+     return other!==f&&chosen&&p.distanceToSquared(chosen)<.055**2
+   })
+   // Plan a crossing only when changing grounds. Check the entire corridor
+   // for raised rock and coral, including beds added after the fish spawned.
+   // Only the steering target changes. Each swimmer still turns, accelerates
+   // and brakes under its own rules, in both daylight and a retreat at dusk.
+   school.crossReef=(f,destination,aim,look)=>{
+     const p=f.p,L=f.length
+     if(f.destination!==destination){
+       f.destination=destination
+       const dx=destination.x-p.x,dy=destination.y-p.y
+       const squared=Math.max(.0001,dx*dx+dy*dy)
+       let top=Math.max(p.z,destination.z,.12)
+       for(const [x,y,z,a,b,c] of reef.obstacles){
+         if(z+c<=top)continue
+         const t=T.MathUtils.clamp(((x-p.x)*dx+(y-p.y)*dy)/squared,0,1)
+         if(Math.hypot(x-p.x-t*dx,y-p.y-t*dy)<Math.max(a,b)+.55*L)top=z+c
+       }
+       f.cruiseZ=top+.078+.32*L
+     }
+     const gap=Math.hypot(destination.x-p.x,destination.y-p.y)
+     const rise=f.cruiseZ-p.z
+     // Rise before the crossing and drift down over the destination.
+     const lift=T.MathUtils.smoothstep(gap,.05,.37)
+     aim.copy(destination)
+     aim.z=T.MathUtils.lerp(destination.z+.085+.39*L,f.cruiseZ,lift)
+     if(rise>.045&&lift>.75){
+       const stride=Math.min(1,(.026+.47*rise)/Math.max(.001,gap))
+       aim.x=p.x+(aim.x-p.x)*stride
+       aim.y=p.y+(aim.y-p.y)*stride
+     }
+     look.subVectors(aim,p)
+     if(gap>.105||Math.abs(aim.z-p.z)>.068)return true
+     f.destination=null
+     return false
+   }
+ }
  const stream=window.reefStream?.habitat(T,live,geometries,unpack)
  return {beds,station,sand,sites,fish,animals,meshes,allFish,update,homes,stream,step(dt,t){residents.step(dt,t);station.step(dt,t);sand?.step(dt,t)}}
 }

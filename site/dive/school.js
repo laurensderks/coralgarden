@@ -31,8 +31,9 @@
     const travelled=Math.hypot(p.x-last.x,p.y-last.y)/length
     f.worldSpeed=last.distanceTo(p)/(length*dt)
     last.copy(p)
-    const radius=f.dir?.55:f.id==='10'||f.id==='19'||f.id==='27'?.46:.36
-    return Math.min(rate,Math.max(0,travelled/dt-.008)/radius)
+    const radius=f.turnRadius??(f.dir?.55:f.id==='10'||f.id==='19'||f.id==='27'?.46:.36)
+    const brake=f.id==='27' ? .065 : f.turnRadius ? .038 : .008
+    return Math.min(rate,Math.max(0,travelled/dt-brake)/radius)
   }
   // Angular momentum belongs to the animal, independent of the camera. Ease
   // into steering and brake *before* the chosen bearing. Budget yaw and pitch
@@ -59,8 +60,11 @@
     const dx=tx*weight-old,dy=ty*weight-incline
     const acceleration=f.id==='02'?49:f.id==='18'?47:rate>5?37:24
     const gain=Math.min(1-Math.exp(-dt*response*2.5),dt*acceleration/Math.max(.0001,Math.hypot(dx,dy)))
-    f.yawSpeed=clamp(old+dx*gain,limit)
-    f.pitchSpeed=clamp(incline+dy*gain,.24+2.35*f.worldSpeed)
+    // The last stroke into a feeding stop can lose speed very quickly.
+    // Brake the heading smoothly over the last few degrees of that turn.
+    f.yawSpeed=clamp(old+dx*gain,f.turnRadius?Math.max(limit,Math.abs(old)-dt*39):limit)
+    const nod=.24+2.35*f.worldSpeed
+    f.pitchSpeed=clamp(incline+dy*gain,f.turnRadius?Math.max(nod,Math.abs(incline)-dt*39):nod)
     f.yaw=yaw+f.yawSpeed*dt
     // Limit the request, but allow a little inertial overshoot. A second
     // hard clamp at the requested pitch would stop the head in one tick.
@@ -160,6 +164,80 @@
       return choice||f.refuge.clone().add(new V(0,0,-.14))
     }
     const school = {fish, food, step, current, flowX:-.082, appetite:1, catches:0, disturbance:new V(2,2,2)}
+    // The larger garden has more feeding grounds than the introductory dive.
+    // Plankton drifts through each patch even when nobody is feeding there.
+    const banks=[],shoals=[],homes=new Map()
+    let releasedUntil=0
+    function replenish(p,initial=false){
+      const bank=homes.get(p)
+      if(!bank)return p.set(school.flowX>0?-.599:.599,1.45*random()-.45,.085+.485*random())
+      const x=initial?random()*2-1:school.flowX>0?-.99:.99
+      return p.set(bank.x+x*.28,bank.y+(random()-.5)*.34,bank.z+(random()-.5)*.216)
+    }
+    school.openGarden=(perch,neighbours)=>{
+      school.neighbours=neighbours
+      school.replenish=replenish
+      // Borrow part of the ambient cloud for the observation. No new
+      // particles or guaranteed catches when the control is used repeatedly.
+      school.releasePlankton=f=>{
+        const bank=f.mouth.clone()
+        const upstream=school.flowX>0?-1:1
+        releasedUntil=seconds+3.6
+        for(let i=0;i<16;i++){
+          const p=food[i]
+          homes.set(p,bank)
+          p.set(bank.x+upstream*(.036+random()*.114),bank.y+(random()-.5)*.109,bank.z+(random()-.4)*.085)
+        }
+      }
+      banks.push(new V(-.82,.13,.42),new V(-.42,1.17,.53),new V(.29,1.23,.49),
+        new V(.69,.53,.42),new V(.28,-.57,.35),new V(-.51,-.49,.37))
+      for(let i=0;i<4;i++){
+        const pod={next:2+i*3.3,bank:null}
+        shoals.push(pod)
+        for(let j=0;j<5;j++){
+          const f=fish[i*5+j]
+          f.pod=pod
+          f.lane=new V(.115*Math.sin(2.4*j),.108*Math.cos(2.4*j),.036*(j%3-1))
+        }
+      }
+      // The cauliflower colony sits beyond the original particle volume.
+      const terrace=perch.clone().add(new V(0,-.064,.106))
+      for(const bank of [...banks,terrace]){
+        for(let i=0;i<(bank===terrace?56:22);i++){
+          const p=new V()
+          homes.set(p,bank)
+          food.push(replenish(p,true))
+        }
+      }
+    }
+    function range(dt){
+      if(releasedUntil&&seconds>=releasedUntil){
+        releasedUntil=0
+        for(let i=0;i<16;i++){
+          homes.delete(food[i])
+          replenish(food[i])
+        }
+      }
+      for(const pod of shoals){
+        // Finish the opening pass first. At dusk give up the patch and
+        // return to individual refuges. Stagger departures again at dawn.
+        if(arrival||school.dark>.29||!(school.appetite>0)){
+          pod.bank=null
+          continue
+        }
+        pod.next-=dt
+        if(pod.next>0)continue
+        if(pod.bank){
+          pod.last=pod.bank
+          pod.bank=null
+          pod.next=8+random()*6
+        }else{
+          const choices=banks.filter(b=>b!==pod.last&&!shoals.some(other=>other.bank===b))
+          pod.bank=choices[Math.floor(random()*choices.length)]
+          pod.next=14+random()*6
+        }
+      }
+    }
     // A one-off feeding excursion above the front coral heads. Relative to
     // the reef, never the moving viewer. The normal steering, current,
     // collision and mouth-contact solvers remain in charge of every fish.
@@ -214,7 +292,12 @@
       const p=f.position, d=f.desired, h=f.heading
       current(p,f.water)
       // A restoring force around habitat, with independent, persistent exploration.
-      d.subVectors(f.refuge,p)
+      const bank=f.pod?.bank
+      d.subVectors(bank||f.refuge,p)
+      if(bank){
+        d.add(f.lane)
+        d.z+=.11*sat((Math.hypot(d.x,d.y)-.15)*2)
+      }
       d.set(.87*d.x,1.12*d.y,1.55*d.z).clampLength(0,.16)
       f.decision-=dt
       if(f.decision<=0) {
@@ -247,6 +330,12 @@
       if (neighbour) {
         d.addScaledVector(offset.subVectors(neighbour.velocity,f.velocity),.29*sat((.235-nearest)/.16))
         d.addScaledVector(offset.subVectors(neighbour.position,p),.035*sat((nearest-.14)/.15)/Math.max(.001,nearest))
+      }
+      if(school.neighbours)for(const o of school.neighbours){
+        if(!o.length||o.loaded===false||o.id==='59')continue
+        const distance=offset.subVectors(p,o.position).length()
+        const margin=f.radius+.38*o.length
+        if(distance<margin+.065)d.addScaledVector(offset,.32*sat((margin+.065-distance)/.065)/Math.max(distance,.001))
       }
       if (f.notice>0) {
         d.multiplyScalar(1-.75*f.notice)
@@ -285,6 +374,12 @@
       f.velocity.copy(v).clampLength(0,length*(3.15+1.05*f.alert))
       reefScull(f.velocity,h,length,.58+.15*f.alert,.36)
       f.speed=f.velocity.length()
+      if(f.pod){
+        // A following current adds to ground speed, particularly for the
+        // smallest pullers. Coast with it before the school overshoots.
+        f.velocity.add(f.water).clampLength(0,3.74*length).sub(f.water)
+        f.speed=f.velocity.length()
+      }
       f.position.addScaledVector(f.velocity,dt).addScaledVector(f.water,dt)
     }
     function contacts() {
@@ -305,6 +400,9 @@
     function feed(f,dt) {
       f.mouth.copy(f.position).addScaledVector(f.heading,.05*f.scale)
       f.bite=Math.max(0,f.bite-dt*7.5)
+      f.state=f.shelter>=.54?'Sheltering beside the branches':f.alert>=.1?'Darting back to cover':
+        f.bite>0?'Taking plankton':f.pursuit?'Tracking a drifting speck':
+        f.pod?.bank?'Foraging with the group':'Holding near the coral'
       if(f.shelter>=.54 || !(school.appetite>0) || f.cooldown>0 || f.alert>=.1) return
       let target=null, nearest=(.0065*f.scale)**2
       for(const particle of food) {
@@ -318,6 +416,7 @@
       // One accepted contact drives jaw motion, recovery, count and depletion.
       // Replenish at the inflow only after every fish has checked its mouth.
       claimed.push(target)
+      f.state='Taking plankton'
       f.bite=1
       f.cooldown=.55
       f.catches++
@@ -331,18 +430,20 @@
       // same changing current, including on the first frame after reversal.
       flowGoal=school.flowX
       stream=stream==null?flowGoal:stream+(flowGoal-stream)*(1-Math.exp(-dt*4.3))
+      if(shoals.length)range(dt)
       for(const f of fish) sense(f,dt)
       for(const f of fish) swim(f,dt)
       contacts()
       contacts()
       for(const p of food) {
         p.addScaledVector(current(p,drift),dt)
-        p.set(wrap(p.x,-.60,.60),wrap(p.y,-.45,1),wrap(p.z,.085,.57))
+        const b=homes.get(p)
+        if(b)p.set(wrap(p.x,b.x-.28,b.x+.28),wrap(p.y,b.y-.17,b.y+.17),wrap(p.z,b.z-.108,b.z+.108))
+        else p.set(wrap(p.x,-.60,.60),wrap(p.y,-.45,1),wrap(p.z,.085,.57))
       }
       claimed.length=0
       for(const f of fish) feed(f,dt)
-      for(const target of claimed)
-        target.set(school.flowX>0?-.599:.599,1.45*random()-.45,.085+.485*random())
+      for(const target of claimed)replenish(target)
     }
     return school
   }

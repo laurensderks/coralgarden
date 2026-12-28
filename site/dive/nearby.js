@@ -245,6 +245,23 @@ window.attachHabitatStudy=function(garden,camera,renderer,pores,prepareSubject){
        outgoingLight/=1.+.31*max(vec3(0.),outgoingLight-.29);
        float rim=pow(`)
  }
+ // Each staghorn tentacle has a fixed ring of four vertices, two moving
+ // rings and a tip. Store the displacement from that ring's centre in
+ // 20 micrometre steps. This keeps the stalk fixed on sideways branches.
+ function anchorStaghorn(g){
+   const {position:p,pigment}=g.attributes
+   const delta=new Int8Array(3*p.count)
+   for(let tip=12;tip<p.count;tip++){
+     if(pigment.array[4*tip+3]!==26)continue
+     const first=3*(tip-12),a=p.array
+     for(let k=first;k<first+3;k++){
+       const centre=(a[k]+a[k+3]+a[k+6]+a[k+9])*.25
+       for(let j=k+12;j<=k+36;j+=3)
+         delta[j]=T.MathUtils.clamp(Math.round((a[j]-centre)*50000),-127,127)
+     }
+   }
+   g.setAttribute('rootPart',new T.BufferAttribute(delta,3))
+ }
  function response(id){
    // Per-species deformations in the current host frame.
    if(id==='29'||id==='30')return window.sandBend(id,null,null,'')+window.sandConform(id)
@@ -255,6 +272,17 @@ window.attachHabitatStudy=function(garden,camera,renderer,pores,prepareSubject){
      vec2 ripple=vec2(sin(phase-1.6*w),.37*cos(1.49*phase+w));
      vec2 surge=vec2(current,0.)+drift;
    `
+   if(id==='21')return `
+     if(pigment.a<.99){
+       vec3 stalk=rootPart.xyz*.00002;
+       vec3 base=position-stalk;
+       float tip=1.-smoothstep(.10,1.,pigment.a);
+       float pass=retreat*(1.-smoothstep(.019,.072,distance(base,shade)));
+       float pull=max(pass,smoothstep(.125,.23,length(drift)));
+       float flick=sin(sea*2.4+base.x*515.+base.y*419.);
+       transformed=base+stalk*(1.-.98*pull)*(1.+.32*nightExtension);
+       transformed.xy+=tip*tip*(1.-pull)*(.0018*drift+vec2(.000079*flick,0.));
+     }`
    if(id==='12')return `
      // Illum.a indexes 256 tilt directions from each polyp's own cup.
      float tip=1.-smoothstep(.10,1.,pigment.a);
@@ -350,16 +378,11 @@ window.attachHabitatStudy=function(garden,camera,renderer,pores,prepareSubject){
        }
        s.fragmentShader='varying vec3 form;\n'+s.fragmentShader.replace('diffuseColor.rgb=pow(diffuseColor.rgb,','diffuseColor.rgb=pow(form,')
      }
-     if(m.userData.saddle){
-       const perch=new T.Mesh(m.userData.saddle,old)
-       perch.castShadow=perch.receiveShadow=true
-       perch.userData.reefId='12'
-       m.add(perch)
-     }
      m.material=mat
  }
  function apply(m,g){
    m.geometry=g||originals.get(m)
+   m.userData.refreshFringe?.()
    m.userData.inspectionDetail=!!g
    refreshShadow(m)
  }
@@ -376,6 +399,7 @@ window.attachHabitatStudy=function(garden,camera,renderer,pores,prepareSubject){
      g.boundingSphere.center.add(new T.Vector3(x,y,z))
    }
    g.userData.master=meta.sha256+(patch?'-patch':'')
+   if(id==='21')anchorStaghorn(g)
    if(id==='12'&&prepareSubject){
      const preview=new T.Mesh(g,m.material)
      preview.receiveShadow=m.receiveShadow

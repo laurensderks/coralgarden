@@ -93,7 +93,7 @@ window.sandConform=function(id){
      'float nearBed=1.-smoothstep(.003,.052,modelMatrix[3].z-bed);transformed.z+=nearBed*(bed-modelMatrix[3].z+.001);transformed.z=max(bed-modelMatrix[3].z+.0003,transformed.z);'}
  `
 }
-window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,variant}){
+window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,variant,slab,homes}){
  const T=THREE,V=T.Vector3,vec=(x=0,y=0,z=0)=>new V(x,y,z),clamp=T.MathUtils.clamp
  let seed=9471+variant,elapsed=0
  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
@@ -159,7 +159,8 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
      return z
    }
  }
- const ledgeHeight=surfaceLookup(turf)
+ const westHeight=surfaceLookup(turf),centralHeight=surfaceLookup(slab)
+ const ledgeHeight=p=>p.x<-.8?westHeight(p):centralHeight(p)
  const algae=spots(turf,-1.56,-.099,.135,.063)
  const bladeTips=spots(blade,-1.051,-.094,.039,.035).slice(0,5)
  const reefFood=algae.slice(0,10).map((p,i)=>({p,ready:0,open:true,i}))
@@ -169,7 +170,8 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
  // A wider bend needs room for the 37 cm trailing reach. Keep the sandy
  // foraging area offshore from the gobies and projecting limestone.
  const offshore=.86
- const prey=[bed(-.831,-.925-offshore),bed(-1.275,-.891-offshore),bed(-1.079,-1.157-offshore)].map((p,i)=>({p,limit:[.48,.61,.36][i],ready:0,open:true}))
+ const prey=[bed(-.831,-.925-offshore),bed(-1.275,-.891-offshore),bed(-1.079,-1.157-offshore),
+   bed(-.26,-2.16),bed(.17,-1.91),bed(-.58,-2.47)].map((p,i)=>({p,limit:[.48,.61,.36,.45,.58,.52][i],ready:0,open:true}))
  const stats={bites:0,tugs:0,sifts:0,collections:0,dives:0,worstGap:0}
  const fish=[],gobies=[]
  function swimmer(id,p,d,scale=1){
@@ -192,7 +194,9 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
    f.gate=f.home.clone()
    f.burrow=mouth.clone().add(vec(-side*.063,0,.026))
    f.gate.z=f.burrow.z
-   f.throat=f.burrow.x-side*.078
+   // The outer row needs a longer tangent at the burrow mouth. This
+   // keeps the return bend above half a body length even from the edge.
+   f.throat=f.burrow.x-side*.091
    f.centre=f.home.x-side*.032
    f.radius=.071*f.scale
    f.bearing=j?Math.PI:0
@@ -200,7 +204,7 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
    // Real, independently available patches. Cache the approaches that
    // leave space for another forward turn after the mouthful.
    f.patches=[]
-   for(let row=-1;row<=1;row++)for(let col=-1;col<=1;col++){
+   for(let row=-2;row<=1;row++)for(let col=-1;col<=1;col++){
      const p=bed(f.centre+col*.081+(rand()-.5)*.026,f.home.y+row*.074+(rand()-.5)*.022)
      const reach=f.scale*(gobyLip[0]*Math.cos(dip)+gobyLip[1]*Math.sin(dip))
      const approaches=[]
@@ -239,7 +243,25 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
  // limestone shelf even while the ray first turns towards available prey.
  const ray=swimmer('30',vec(-1.293,-1.037-offshore,-.182),vec(1,.14,0))
  reef.spill={ray,cuke,gobies}
- const state={fish,gobies,foxes,ray,cuke,tang,stats,reefFood,green,sand,prey,sediment,depth:.64,step,floor,focus:vec(-1.61,-.47,-.149)}
+ const state={fish,gobies,foxes,ray,cuke,tang,stats,reefFood,green,sand,prey,sediment,depth:.64,step,floor,connect,focus:vec(-1.61,-.47,-.149)}
+ // Both rabbitfish share each grazing ground, with separate approaches
+ // and patch reservations. The larger browser seeks only brown algae.
+ let grazers=foxes
+ function connect(beds,parrot){
+   grazers=[...foxes,parrot]
+   const central=homes.patches10.map(p=>({p,ready:0,open:true}))
+   for(const [i,f] of foxes.entries()){
+     f.grounds=[{food:reefFood,rest:f.home},{food:central,rest:vec(i?.102:-.078,-.605,.168)}]
+     f.ground=f.grounds[0]
+   }
+   const bed=beds?.patches.find(b=>b.type==='turbinaria'&&b.target.userData.focus.x<0)
+   if(bed){
+     const tips=beds.crowns(bed)
+     const rest=bed.target.userData.focus.clone().add(vec(.19,-.21,.245))
+     tang.grounds=[{food:green,rest:tang.home},{food:tips,rest}]
+     tang.ground=tang.grounds[0]
+   }
+ }
  const water=vec(),diff=vec(),up=vec(),front=vec()
  const cloudGeo=new T.BufferGeometry(), points=new Float32Array(3*360), dust=[]
  points.fill(-12)
@@ -293,7 +315,7 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
      corridor.copy(diff).addScaledVector(f.velocity,.20).addScaledVector(other.velocity,-.20)
      const closing=corridor.length()
      if(closing>=span&&gap>=span*.75)continue
-     const yieldToOther=!f.site&&other.site
+     const yieldToOther=!f.site&&(other.site||other.spot)
      const strength=clamp(Math.max(span-closing,.75*span-gap)/span,0,1)
      const weight=yieldToOther?1.48:f.site&&!other.site?.18:.84
      if(yieldToOther&&diff.z>=-.005)diff.z+=span*.93
@@ -303,7 +325,7 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
    }
  }
  function steer(f,dt,v,rate){
-   if(f.id==='26')giveWay(f,foxes)
+   if(f.id==='26')giveWay(f,grazers)
    const target=f.want, yaw=Math.atan2(f.d.y,f.d.x), pitch=Math.asin(clamp(f.d.z,-1,1))
    if(f!==cuke&&!(f.shelter>.52))reefTurnArc(f,f.aim,target,f.length)
    const diffYaw=Math.atan2(target.y,target.x)-yaw
@@ -321,7 +343,7 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
    if(f.id==='26'){
      // Keep two animals approaching neighbouring feeding sites from
      // crossing each other's centre. Remove only closing velocity.
-     for(const other of foxes)if(f!==other){
+     for(const other of grazers)if(f!==other){
        const gap=corridor.subVectors(f.p,other.p).length()
        const clearance=.175*(f.length+other.length)
        if(gap>clearance+.044||gap<1e-7)continue
@@ -330,6 +352,11 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
        const allowed=Math.max(0,(gap-clearance)*8)
        if(inward>allowed)f.velocity.addScaledVector(corridor,inward-allowed)
      }
+   }
+   if(f===tang&&Math.hypot(f.velocity.x,f.velocity.y)<.035*f.length){
+     // At the end of a glide only pitch can change until the next stroke.
+     f.d.set(Math.cos(yaw)*Math.cos(f.pitch),Math.sin(yaw)*Math.cos(f.pitch),Math.sin(f.pitch))
+     f.yawSpeed=0
    }
    f.p.addScaledVector(f.velocity,dt)
    school.current(f.p,water)
@@ -345,6 +372,7 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
    let score=-Infinity,best
    for(const s of list){
      if(!s.open||s.owner||s.ready>elapsed||(s.limit||0)>minDepth)continue
+     if(f.id==='26'&&school.occupied?.(f,s.p))continue
      const value=.26*rand()-s.p.distanceTo(f.p)-.4*Number(s===f.last)
      if(value>score){score=value;best=s}
    }
@@ -372,7 +400,7 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
    const list=[]
    for(const r of [-f.radius,f.radius]){
      const cx=x-r*Math.sin(a),cy=y+r*Math.cos(a)
-     if(Math.abs(cx-f.centre)<=.081&&Math.abs(cy-f.home.y)<=.091)
+     if(Math.abs(cx-f.centre)<=.081&&cy>=f.home.y-.157&&cy<=f.home.y+.091)
        list.push({x:cx,y:cy,a,r})
    }
    return list
@@ -424,7 +452,9 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
    // If only a patch behind the fish is free, swim past it in open
    // water. Recheck availability at the end of the pass before diving.
    if(!f.trip&&available.length)for(const patch of f.patches)for(const a of from)for(const b of patch.approaches){
-     const pass=crossing(f,a,b)
+     // At the edge the only open patch can lie inside the current
+     // turning circle. Allow the full bend on this non-feeding pass.
+     const pass=crossing(f,a,b,2*Math.PI)
      if(!pass||pass.length>=best)continue
      for(const site of available)for(const c of site.approaches){
        const next=crossing(f,b,c)
@@ -446,8 +476,11 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
    if(f.trip?.site){f.site=f.trip.site;f.site.owner=f}
    else if(!f.trip)f.rest=elapsed+.38
  }
- function glide(f,t,ds){
-   t.s=t.length-t.s-ds<.000025?t.length:t.s+ds
+ function glide(f,t,dt){
+   // Finish the last arc in this stroke if the remainder would leave
+   // the fish turning in place on the first frame of its sand scoop.
+   const ds=dt*f.cruise
+   t.s=t.length-t.s-ds<.04*f.length*dt?t.length:t.s+ds
    const u=t.s-t.first
    const c=u<t.line?t.a:t.b
    const a=f.bearing=u<0?c.a+t.s/c.r:u<t.line?t.angle:c.a+(t.s-t.length)/c.r
@@ -491,10 +524,15 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
    }else if(f.trip){
      const t=f.trip
      const remaining=t.length-t.s
-     const speed=Math.min(.151*f.scale,Math.sqrt(.43*remaining))
+     // Brake slightly where the curved approach meets its tangent.
+     // The path remains exact, but the fish no longer hits a straight
+     // section at full turning speed in a single simulation tick.
+     const join=Math.min(Math.abs(t.s-t.first),Math.abs(t.s-t.first-t.line))
+     const speed=Math.min(.151*f.scale,Math.sqrt(.43*remaining),Math.sqrt(.052**2+.72*join))
      f.cruise=Math.min(speed,(f.cruise||0)+.34*dt)
-     glide(f,t,dt*f.cruise)
-     f.state=retire?'Returning to the sand burrow':alarm?'Keeping clear':'Choosing an open sand patch'
+     glide(f,t,dt)
+     f.state=retire?'Returning to the sand burrow':alarm?'Keeping clear':
+       t.transit?'Gliding past the patch for another approach':remaining<.068?'Dipping to scoop sand':'Choosing an open sand patch'
      if(f.site){
        const close=1-T.MathUtils.smoothstep(t.length-t.s,0,Math.min(.102,t.length))
        pitch=-dip*close
@@ -508,7 +546,9 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
        }
      }
    }else f.state=alarm?'Keeping clear':'Rising above the sediment'
-   f.pitch+=clamp((pitch-f.pitch)*(1-Math.exp(-dt*12)),-dt*1.32,dt*1.32)
+   const nod=clamp((pitch-f.pitch)*11,-1.32,1.32)
+   f.nod=(f.nod||0)+clamp(nod-(f.nod||0),-dt*24,dt*24)
+   f.pitch+=dt*f.nod
    f.p.z+=clamp((z-f.p.z)*(1-Math.exp(-dt*12)),-dt*.082,dt*.082)
    const h=Math.cos(f.pitch)
    f.d.set(h*Math.cos(f.bearing),h*Math.sin(f.bearing),Math.sin(f.pitch))
@@ -539,12 +579,43 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
      }
    }
  }
+ function changeGround(f,retire){
+   if(!f.grounds)return false
+   const pair=f!==tang,leader=pair?foxes[0]:f
+   leader.moveBy??=elapsed+(pair?10:9)
+   let next=leader.ground
+   if(retire)next=f.grounds[0]
+   else if(leader===f&&!f.travelling&&elapsed>leader.moveBy&&!f.bite){
+     next=f.grounds[1-f.grounds.indexOf(f.ground)]
+     if(!next.food.some(s=>s.open))next=f.ground
+   }else if(leader!==f)next=f.grounds[leader.grounds.indexOf(leader.ground)]
+   if(retire)leader.moveBy=elapsed+9
+   if(next!==f.ground&&!f.bite){
+     release(f)
+     f.ground=next
+     f.travelling=true
+   }
+   if(!f.travelling)return false
+   if(!school.crossReef(f,f.ground.rest,f.aim,f.want)){
+     f.travelling=false
+     f.moveBy=elapsed+10+rand()*5
+     f.rest=elapsed
+     return false
+   }
+   f.state=retire?'Returning to the reef edge':pair?'Swimming to the next grazing ledge':'Crossing the reef to another seaweed bed'
+   return true
+ }
  function graze(f,dt){
    const unicorn=f===tang
    const group=unicorn?[]:foxes
-   const socket=unicorn?[.2,-.0368]:[.095,-.00836]
+   const socket=unicorn?[.2,-.04107]:[.095,-.00838]
    school.current(f.p,water)
    f.shelter=reefRhythm(school,f.id,13*f.scale)
+   if(changeGround(f,f.shelter>.52)){
+     steer(f,dt,unicorn?.32:.208,unicorn?2.35:3.25)
+     alignSnout(f,socket)
+     return
+   }
    if(f.shelter>.52){
      release(f)
      if(unicorn)f.aim.set(-1.37,.025,.116)
@@ -559,20 +630,22 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
      return
    }
    const nearDanger=f.p.distanceTo(school.disturbance)<.27
-   if(f.site&&(!f.site.open||elapsed>f.deadline||nearDanger||unicorn&&f.site.p.distanceTo(blade.position)>.214)){
+   if(f.site&&(!f.site.open||elapsed>f.deadline||nearDanger||unicorn&&!f.site.track&&f.site.p.distanceTo(blade.position)>.214)){
      f.rest=elapsed+1.16;release(f)
    }
-   if(!f.site&&f.rest<=elapsed&&!nearDanger)choose(f,unicorn?green:reefFood)
+   const food=f.ground?.food||(unicorn?green:reefFood)
+   if(!f.site&&f.rest<=elapsed&&!nearDanger&&school.appetite>0)choose(f,food)
    if(f.site){
+     f.site.track?.(elapsed)
      if(!f.axis||f.previous!==f.site){
        f.previous=f.site
        f.axis=vec().subVectors(f.site.p,f.p).setZ(0)
-       if(unicorn)f.axis.set(.9,.43,0)
+       if(unicorn)f.axis.set(f.site.track?-.68:.9,f.site.track?.73:.43,0)
        else f.axis.y=Math.max(.08,f.axis.y)
        f.axis.normalize().setZ(unicorn?-.34:-.85).normalize()
      }
      const reach=f.site.p.clone()
-     if(unicorn){
+     if(unicorn&&!f.site.track){
        const drift=blade.userData.drift.value
        reach.x+=drift.x*.35*(reach.z-blade.position.z)
        reach.y+=drift.y*.35*(reach.z-blade.position.z)
@@ -594,6 +667,8 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
      const gap=f.mouth.distanceTo(reach)
      if(gap<.0024&&f.d.dot(f.axis)>.998){
        stats.worstGap=Math.max(stats.worstGap,gap)
+       f.lastBite??=vec()
+       f.lastBite.copy(reach)
        f.bite=1;f.catches++;f.last=f.site;f.last.ready=elapsed+4+rand()*5
        f.rest=elapsed+1.1+rand()*2.8
        if(unicorn)stats.tugs++
@@ -601,7 +676,7 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
        release(f)
      }
    }else{
-     f.aim.copy(f.home).addScaledVector(water,.25)
+     f.aim.copy(f.ground?.rest||f.home).addScaledVector(water,.25)
      if(!f.nextChoice||elapsed>f.nextChoice){f.nextChoice=elapsed+.9+rand();f.explore=(rand()-.5)*.087}
      f.aim.x+=f.explore
      f.want.copy(f.d)
@@ -613,7 +688,8 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
      }
      if(f.p.distanceTo(f.aim)>.06&&f.bite<.32)f.want.subVectors(f.aim,f.p)
      else f.want.set(-water.x,.012,0).normalize()
-     f.state=nearDanger?'Keeping clear':unicorn?'Turning towards open water':'Regrouping above the reef'
+     f.state=f.bite>0?(unicorn?'Tugging at a brown blade':'Nipping at algal turf'):
+       nearDanger?'Keeping clear':unicorn?'Turning towards open water':'Regrouping above the reef'
      steer(f,dt,unicorn?.205:.136,3.7)
      alignSnout(f,socket)
    }
@@ -648,7 +724,7 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
        if(!patch.open||patch.owner||patch.limit>state.depth||patch.ready>elapsed)continue
        const dx=patch.p.x-f.p.x,dy=patch.p.y-f.p.y,r=Math.hypot(dx,dy)
        const projection=(dx*f.d.x+dy*f.d.y)/Math.max(r,.001)
-       const cost=r+.27*(1-projection)+(r<.135?.31:0)
+       const cost=r+.31*(1-projection)+(r<.135?.31:0)+(patch===f.last?.48:0)
        if(cost<score){score=cost;best=patch}
      }
      if(best){
@@ -676,7 +752,7 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
    }else{
      // Only distant edges affect heading. Heading changes have inertia.
      if(elapsed>=cruiseUntil){
-       const x=-1.03-f.p.x,y=-1.034-offshore-f.p.y
+       const x=-.62-f.p.x,y=-2.12-f.p.y
        const offset=Math.atan2(y,x)-yaw
        const urge=clamp((Math.hypot(x,y)-.055)*4.6,0,1)
        roamYaw=yaw+Math.atan2(Math.sin(offset),Math.cos(offset))*urge+.38*Math.sin(f.phase*.5)
@@ -718,6 +794,8 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
    f.mouth.copy(f.p).addScaledVector(f.d,.07356)
    f.mouth.z=floor(f.mouth.x,f.mouth.y)+Math.max(.0014,f.p.z-bottom)
    if(f.site&&f.mouth.distanceTo(f.site.p)<.0055){
+     f.catches++
+     f.lastBite=f.site.p
      grains(f.site.p,62,.116);stats.dives++;f.last=f.site;f.site.ready=elapsed+13+rand()*4
      settleUntil=elapsed+.91+rand()*.45
      f.rest=settleUntil+3.0-1.92*active+rand()*1.8;f.bite=1;release(f);cruiseUntil=0

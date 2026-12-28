@@ -9,7 +9,7 @@ attribute vec3 pigment;
 attribute vec2 C,D,E,F;
 varying vec3 vNormalW,vRest,vColor,vWorld;
 varying vec2 uvWeb;
-uniform float watchfulness,typ,clockTime,Uncurl,Swim,Lean,FrameSeconds,breathing;
+uniform float watchfulness,typ,clockTime,Uncurl,Swim,Lean,FrameSeconds,breathing,particle,cue,strike;
 uniform vec3 response;
 float hsClamp(float x){return clamp(x,0.,1.);}
 mat2 rotation(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
@@ -65,7 +65,7 @@ if(typ==1.||typ==3.||typ==11.){
     // UVs store the actual morph deltas for each corresponding vertex.
     float aperture=.5+.5*cos(pump);
     float outflow=.5+.5*cos(pump-3.09);
-    float lip=breathing*(.04+.90*aperture*aperture);
+    float lip=max(strike,breathing*(.04+.90*aperture*aperture));
     float gate=breathing*outflow*outflow;
     if(typ==11.)q+=vec3(C.y,D.xy)*gate;
     else q.xz+=D.xy*(1.-lip);
@@ -74,7 +74,7 @@ if(typ==1.||typ==3.||typ==11.){
 }else if(typ==4.||typ==5.){
     float side=typ==4.?-1.:1.;
     vec3 centre=vec3(-6.924037,side*2.064002,25.89443);
-    float yaw=.171*side*(typ==4.?nearlook:farlook);
+    float yaw=mix(.171*side*(typ==4.?nearlook:farlook),-.14*cue,particle);
     float elevation=.096*side*atan(4.1*cos((1.49+side*.34)*t+1.1*f+side));
     vec3 d=q-centre;
     d.yz=vec2(d.y*cos(elevation)-d.z*sin(elevation),d.z*cos(elevation)+d.y*sin(elevation));
@@ -101,10 +101,10 @@ float ahead=1.-smoothstep(-4.2,1.3,p.x);
 float neck=max(smoothstep(12.,22.,p.z),ahead*smoothstep(11.,14.,p.z));
 float head=max(smoothstep(21.,28.,p.z)*(1.-smoothstep(2.,7.3,p.x)),ahead*smoothstep(11.,14.,p.z));
 vec3 d=q-vec3(1.7,0.,26.);
-float a=head*(-.038*load+.014*nearlook+.006*cheek);
+float a=head*(-.038*load+.014*nearlook+.006*cheek+.099*strike);
 n.xz=rotation(-a)*n.xz;
 q.xz+=vec2(d.x*cos(a)+d.z*sin(a),d.z*cos(a)-d.x*sin(a))-d.xz;
-a=head*(.036*(nearlook-farlook)-.048*load);
+a=head*(mix(.036*(nearlook-farlook),-.052*cue,particle)-.048*load);
 d.xy=q.xy-vec2(1.7,0.);
 n.xy=rotation(a)*n.xy;
 q.xy+=vec2(d.x*cos(a)-d.y*sin(a),d.y*cos(a)+d.x*sin(a))-d.xy;
@@ -285,6 +285,15 @@ function transfer(id,full){
 window.createSeahorses=function({THREE:T,scene,camera,reef,school,ocean,notify,garden,prepareSubject}){
   const V=(...a)=>new T.Vector3(...a), U=value=>({value}), clamp=T.MathUtils.clamp
   const follow=(prev,target,k,dt)=>prev+(target-prev)*(1-Math.exp(-k*dt))
+  // The study viewer shares the eye-tracking rig. Only the garden adds
+  // the feeding stroke, hinged above the trunk so the grip stays fixed.
+  const pygmySwim=window.pygmyVertex
+    .replace('uniform float watchfulness;', 'uniform float watchfulness,strike;')
+    .replace('q.xz += mouth*C','q.xz += mouth*(1.-strike)*C')
+    .replace('float bend =',`mat2 flick=planeRotation(-.092*strike*smoothstep(1.7,3.2,position.z));
+        q.xz=vec2(-.4,3.1)+flick*(q.xz-vec2(-.4,3.1));
+        n.xz=flick*n.xz;
+        float bend =`)
   const pygmySurface=window.pygmySurface
     .replace('smoothstep(1.2,10.,depth-focusDist)','smoothstep(.002,.011,depth-focusDist)')
     .replace('gl_FragColor=vec4(clamp(rgb,0.,1.),tag);',
@@ -297,7 +306,7 @@ window.createSeahorses=function({THREE:T,scene,camera,reef,school,ocean,notify,g
     root.position.copy(origin);root.scale.setScalar(.001);scene.add(root)
     const controls={watchfulness:U(1),clockTime:U(0),current:U(0),surge:U(.38),particle:U(0),cue:U(-1),
       breathing:U(.98),quality:U(0),keyDir:U(V(-.64,-.62,.81).normalize()),focusDist:U(.04),
-      Uncurl:U(0),Swim:U(0),Lean:U(0),FrameSeconds:U(1/60),response:U(V())}
+      Uncurl:U(0),Swim:U(0),Lean:U(0),strike:U(0),FrameSeconds:U(1/60),response:U(V())}
     if(!tiny)garden.sites['61']={userData:{reefId:'61',focus:origin.clone().add(V(0,.015,.007)),size:.144}}
     const f={id,position,heading,length,scale:1,root,update,getFocus,state:tiny?'Holding on to the sea fan':'Gripping the sponge'}
     const travel=V(),aim=V(),to=V()
@@ -327,6 +336,22 @@ window.createSeahorses=function({THREE:T,scene,camera,reef,school,ocean,notify,g
     rock.userData.skipInspect=true;scene.add(rock)
     f.spur=rock
     reef.obstacles.push([...rock.position.toArray(),...rock.scale.toArray()])
+    // Work in the same millimetre coordinates as the mouth. Give the speck
+    // the same head transform at contact, including the current and head turn.
+    const vertexShader=tiny?pygmySwim:thornyVertex
+    const speck=new T.SphereGeometry(tiny?.078:.235,10,6)
+    speck.scale(1.56,.84,1)
+    speck.translate(...(tiny?[-4.32,0,3.79]:[-18.55,0,17.1]))
+    for(const name of ['C','D','E','F'])speck.setAttribute(name,new T.Float32BufferAttribute(new Float32Array(speck.attributes.position.count*2),2))
+    const prey=new T.Mesh(speck,new T.ShaderMaterial({vertexShader,uniforms:{...controls,typ:U(1)},
+      fragmentShader:`varying vec3 vNormalW;
+      void main(){
+        gl_FragColor=vec4(vec3(1.,.75,.39)*(.57+.39*vNormalW.z),1.);
+        #include <colorspace_fragment>
+      }`}))
+    prey.visible=false
+    prey.name='Drifting prey'
+    root.add(prey)
     const lod=[],loading=[]
     function load(full){
       const k=Number(full)
@@ -347,7 +372,7 @@ window.createSeahorses=function({THREE:T,scene,camera,reef,school,ocean,notify,g
           const fin=m.typ>=6&&m.typ<10,ray=/rays/i.test(m.key)
           const uniforms={...controls,typ:U(m.typ),glaze:U(fin?(ray?.62:.30):1)}
           const shader=new T.ShaderMaterial({uniforms,side:T.DoubleSide,
-            vertexShader:tiny?window.pygmyVertex:thornyVertex,
+            vertexShader,
             fragmentShader:tiny?pygmySurface:thornyFragment,
             transparent:fin,depthWrite:!fin,forceSinglePass:true})
           ocean.waterColumn(shader,'vWorld-cameraPosition')
@@ -412,6 +437,41 @@ window.createSeahorses=function({THREE:T,scene,camera,reef,school,ocean,notify,g
       })
     }
     let rest=0,loadBudget=0,phase=0,seat=0,goal=-1,speed=0
+    let pass=tiny?-2.4:-1.3,encounters=0,side=1
+    f.catches=0
+    function trackPrey(dt){
+      const c=controls,ss=T.MathUtils.smoothstep
+      if(phase||f.shelter>.38||!school.appetite){
+        prey.visible=false
+        c.strike.value=c.particle.value=0
+        pass=Math.min(-1,pass)
+        return
+      }
+      const prev=pass
+      pass+=dt*(.88+.22*Math.abs(c.current.value))
+      if(pass<0)return
+      if(prev<0)side=c.current.value>0?-1:1
+      const miss=encounters%3===1
+      const take=miss?0:ss(pass,1.37,1.52)
+      c.strike.value=take*(1-ss(pass,1.55,1.92))
+      c.cue.value=side*(1.47-pass)*(1-take)
+      c.particle.value=ss(pass,.15,.75)*(1-ss(pass,1.56,2.21))
+      const span=(tiny?1:4)*(1-take)
+      prey.position.set(-span*(miss?1.03:.43),span*c.cue.value,span*(.46+.075*Math.sin(pass*4))).add(travel)
+      prey.scale.setScalar(ss(pass,0,.25)*(1-ss(pass,2.22,2.54)))
+      // Scaling a mesh about the root would move its mouth-relative origin.
+      const fade=1-prey.scale.x
+      prey.position.x-=fade*(tiny?4.32:18.55)
+      prey.position.z+=fade*(tiny?3.79:17.1)
+      prey.visible=take<1&&pass<2.54
+      if(!miss&&prev<1.52&&pass>=1.52)f.catches++
+      if(c.particle.value>.1)f.state=take>.4?'Drawing prey into the snout':'Watching a drifting speck'
+      if(pass>=2.54){
+        prey.visible=false
+        c.strike.value=c.particle.value=0
+        pass=-3.8-1.42*Math.sin(++encounters*2.3)
+      }
+    }
     const states=['Gripping the sponge','Uncurling from the tip','Moving clear of the branches',
       'Swimming towards another branch','Lining up with the stem','Wrapping the tail around the stem']
     function select(){
@@ -495,6 +555,7 @@ window.createSeahorses=function({THREE:T,scene,camera,reef,school,ocean,notify,g
         if(!tiny)change(dt,r.x)
         if(!phase&&f.shelter>.68)f.state=tiny?'Holding still on the sea fan':'Resting with the tail wrapped'
         else if(tiny)f.state='Holding on to the sea fan'
+        trackPrey(dt)
         position.copy(getFocus())
       }
       const dist=camera.position.distanceTo(position)

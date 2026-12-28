@@ -133,8 +133,13 @@ window.ledgeLife=function(T,habitat,school,shark,seed){
  }
  function spawn(s,j){
    s.available=true;s.timer=0;s.checkIn=0
+   // Alternate prey at the lip and farther out over the apron. Stay in
+   // separate lanes, with the squirrelfish working the lower rock face.
    const n=s.catches+s.attempts*.67+phase
-   s.food.set(offset+(j?1.497:1.052)+.051*Math.sin(n),j?2.071:2.133,lift+(j?-.057:.102+.024*Math.cos(n)))
+   const reach=.5+.5*Math.sin(1.28*n)
+   s.food.set(offset+(j?1.497:1.052)+.125*Math.sin(n),
+     (j?2.15:2.18)-(j?.29:.38)*reach,
+     lift+(j?-.062+.019*Math.sin(2.04*n):.105+.046*Math.cos(n)))
  }
  function fish(s,j,dt){
    const t=clock+j*1.38
@@ -148,7 +153,7 @@ window.ledgeLife=function(T,habitat,school,shark,seed){
    }
    if(s.available){
      s.timer+=dt
-     s.food.x+=dt*(j?.011*Math.cos(t*3.46):school.flowX*.097)
+     s.food.x+=dt*(j?.019*Math.cos(t*3.46):school.flowX*.245)
      s.food.z+=dt*(j?.009*Math.cos(t*3.04):.011*Math.sin(t*1.86))
      s.checkIn-=dt
      if(s.checkIn<=0){
@@ -206,7 +211,8 @@ window.ledgeLife=function(T,habitat,school,shark,seed){
    s.mouth.set(j?.0837:.0793,0,j?-.002:.0005).applyQuaternion(s.root.quaternion).add(s.p)
    const gap=s.food.distanceTo(s.mouth)
    if(chasing&&gap<.010){
-     s.catches++;s.chew=.33;s.available=false;s.timer=j?2.13:1.66
+     s.catches++;s.chew=.33;s.available=false
+     s.timer=(j?1.95:1.43)+.74*Math.sin(s.catches*2.4+phase)
    }
    s.swim+=dt*(5.6+speed*51)
    const power=clamp(.14+speed*3.78+Math.abs(diff)*.18,0,1)

@@ -7,6 +7,7 @@ window.makeFusiliers=function(T,reef,school,garden,seed){
   let state=(seed^0xefe57)>>>0
   function random(){state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296}
   const shark=garden.allFish.find(f=>f.id==='48'),turtle=garden.allFish.find(f=>f.id==='50')
+  const grazers=garden.allFish.filter(f=>['09','10','26','27'].includes(f.id))
   const route=new T.CatmullRomCurve3([
     // Pass north of the resident pullers, above the outer coral heads.
     V(.84,.80,.63),V(-.14,1.15,.65),V(-.93,1.18,.58),V(-1.22,1.39,.55),
@@ -223,6 +224,7 @@ window.makeFusiliers=function(T,reef,school,garden,seed){
     if(turtle)nearBody(f,shell(p),.41)
     // A low pass near the Chromis should leave them room above the reef.
     for(const o of school.fish)nearBody(f,o.position,.107)
+    for(const o of grazers)if(o.travelling)nearBody(f,o.position,.084+.38*o.length)
     for(const b of obstacles){
       const x=forward.x-b[0],y=forward.y-b[1],z=forward.z-b[2]
       const a=b[3]+.146,c=b[4]+.146,e=b[5]+.14

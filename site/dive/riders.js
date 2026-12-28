@@ -102,20 +102,32 @@ window.createRiders=function({THREE:T,scene,garden,school,reef,prepareSubject,no
    const approach=!leaving&&left<1.1&&hunt<.4
    const down=layover>0?1:approach?(1-smoothstep(left,0,1.1))*(1-smoothstep(hunt,.12,.4)):0
    depth+=(down-depth)*(1-Math.exp(-dt*(down>depth?3:1.6)))
-   const speed=(.427+.114*hunt)*(1-.8*depth)
+   // Hunt lower over the exposed western sand, well away from the reef
+   // crowns. Ease into a slower pass before resuming the offshore patrol.
+   const patrol=loop.getPointAt(u(travel))
+   const lowPass=hunt*smoothstep(-patrol.x,3.38,5.02)
+   const speed=(.427+.114*hunt-.175*lowPass)*(1-.8*depth)
    if(!layover){
-     if(approach&&left<=speed*dt){travel+=left;layover=46}
+     if(approach&&left<=speed*dt){travel+=left;layover=24+9*Math.sin(travel*1.75)}
      else travel+=speed*dt
    }
-   strokeClock+=dt*(1-.91*depth)
+   strokeClock+=dt*(1-.91*depth)*(1+.18*hunt-.31*lowPass)
    const s=travel,dir=tangent(s)
    shark.root.position.copy(loop.getPointAt(u(s)))
    const p=shark.root.position
+   if(lowPass){
+     const height=garden.sand.floor(p.x,p.y)+.249
+     const x=clamp((-p.x-3.38)/1.64,0,1)
+     dir.z=dir.z*(1-lowPass)-(height-p.z)*hunt*dir.x*6*x*(1-x)/1.64
+     dir.normalize()
+     p.z+=(height-p.z)*lowPass
+   }
    p.z+=(garden.sand.floor(p.x,p.y)+.157-p.z)*depth
    shark.root.quaternion.copy(upright(dir))
    shark.heading.copy(dir)
    shark.position.copy(shark.root.position).addScaledVector(dir,-.137)
-   shark.state=layover?'Resting on the sand':depth>.28?(leaving?'Lifting off the sand':'Descending to the sand'):hunt>.53?'Searching the garden edge after sunset':'Patrolling the garden edge'
+   shark.state=layover?'Resting on the sand':depth>.28?(leaving?'Lifting off the sand':'Descending to the sand'):
+     lowPass>.42?'Searching low over the western sand':hunt>.53?'Searching the garden edge after sunset':'Patrolling the garden edge'
    shark.pose(strokeClock,(bone,bind)=>{
      if(depth)bone.quaternion.slerp(bind,depth*.91)
      if(!bone.name.startsWith('Axial'))return
@@ -156,6 +168,7 @@ window.createRiders=function({THREE:T,scene,garden,school,reef,prepareSubject,no
        const src=pads[host],dst=pads[1-host]
        const dist=src.p.distanceTo(dst.p)
        leg={t:0,duration:clamp(dist*1.18+2.45,4.7,9.8),start:src.p.clone(),out:src.out.clone(),
+          cross:up.clone().cross(dst.p.clone().sub(src.p)).normalize().multiplyScalar(.32*Math.sin(time*.91)),
           launch:V(-1,0,0).applyQuaternion(src.q),to:1-host}
        freeHeading.copy(leg.launch)
      }
@@ -169,7 +182,9 @@ window.createRiders=function({THREE:T,scene,garden,school,reef,prepareSubject,no
      const fwd=V(-1,0,0).applyQuaternion(target.q)
      const b=target.p.clone().addScaledVector(fwd,-.21*left).addScaledVector(target.out,.23)
      const pos=a.lerp(b,k*k*(3-2*k))
-     pos.z+=(1.36-pos.z)*Math.sin(Math.PI*k)**2
+     const midwater=Math.sin(Math.PI*k)**2
+     pos.addScaledVector(leg.cross,midwater)
+     pos.z+=(1.36-pos.z)*midwater
      pos.z=Math.min(1.70,pos.z)
      p.lerp(pos,launch).lerp(target.p,1-land)
      const d=p.clone().sub(prev)
@@ -183,7 +198,8 @@ window.createRiders=function({THREE:T,scene,garden,school,reef,prepareSubject,no
      if(left<=0){host=leg.to;leg=null;wait=host?6:14}
    }
    const label=['shark','turtle']
-   guest.state=leg?'Swimming to the '+label[leg.to]:'Riding the '+label[host]
+   guest.state=!leg?'Riding the '+label[host]:leg.t<1?'Releasing the head disc':
+     leg.duration-leg.t<1?'Lining up with the '+label[leg.to]:'Swimming to the '+label[leg.to]
    guest.host=leg?null:host?'50':'48'
    guest.contactError=leg?null:p.distanceTo(pads[host].p)
    prev.copy(p);guest.root.position.copy(p);guest.root.quaternion.copy(q)

@@ -107,6 +107,7 @@ window.reefStream=(()=>{
        if(use&&entry)entry.used=tick
        if(m.geometry!==g){
          m.geometry=g
+         d.refreshFringe?.()
          if(g.userData.membrane)m.children[0].geometry=g.userData.membrane
        }
        if(entry||retry.get(id)>performance.now())continue

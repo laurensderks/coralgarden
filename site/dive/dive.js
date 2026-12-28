@@ -274,7 +274,12 @@ function initialise(){
    '<img src="Into the Current/'+file+'.png" alt="Blender close-up of '+record.commonName+'"><p>'+s.fact+'</p><p class="question">'+s.question+'</p>'
    const image=$('details').querySelector('img')
    image.before($('track'))
-   if(selectedId!=='01'&&selectedId!=='03'){
+   if(fish&&selectedId==='03'){
+     const info=document.createElement('div')
+     info.id='behaviour'
+     info.textContent=garden.allFish[index].state||'Holding near the coral'
+     image.after(info)
+   }else if(selectedId!=='01'){
      const info=document.createElement('div')
      info.id='behaviour'
      if(fish)info.textContent=garden.allFish[index].state
@@ -629,7 +634,9 @@ function initialise(){
    const atBlades=!!garden.beds&&!macro.active&&diver.mode==='observe'&&(observing==='20'||observing==='24')
    const id=atHydroid||atSponge||atRock||table||cauliflower||meadowView||clam?observing:diver.index>=0&&!macro.active?fishId(diver.index):null
    const host=$('animalTools')
-   host.hidden=!atBlades&&!atLantern&&!atRock&&bed==null&&!table&&!cauliflower&&!clam&&id!=='36'&&+id<40
+   const plankton=['03','07','14'].includes(id)
+   const grazing=['09','10','26','27'].includes(id)
+   host.hidden=!plankton&&!grazing&&!atBlades&&!atLantern&&!atRock&&bed==null&&!table&&!cauliflower&&!clam&&id!=='36'&&+id<40
    $('findAnimals').hidden=macro.active||diver.mode==='follow'||diver.mode==='observe'
    if(host.hidden)return
    const animal=garden.allFish[diver.index]
@@ -639,6 +646,23 @@ function initialise(){
      btn.textContent=text;btn.onclick=()=>{run();canvas.focus()}
      host.append(btn)
      return btn
+   }
+   if(plankton||grazing){
+     action(plankton?'Add plankton':'Next feeding patch',()=>{
+       if(animal.shelter>.34)return notify('Try again in daylight when this fish is feeding.')
+       if(paused)$('pause').click()
+       if(plankton){
+         school.releasePlankton(animal)
+         notify('Watch for a short dart towards a drifting speck.')
+       }else{
+         const leader=id==='26'?garden.sand.foxes[0]:animal
+         if(!leader.travelling)leader.moveBy=0
+         notify(leader.travelling?'Follow the crossing to the next patch.':'Watch for the fish to lift away and cross the reef.')
+       }
+     })
+     if(id==='14')action('Shelter',()=>{night.resume();garden.station.shelterCue()})
+     action('Reverse flow',reverseFlow)
+     return
    }
    if(atHydroid){
      hydroidViews(diver.observationMesh.userData,action)
@@ -1123,7 +1147,7 @@ function initialise(){
      })
      garden.beds?.update(time)
      garden.update(time,simulated)
-     if(selected>=school.fish.length&&$('behaviour')){
+     if(selected>=0&&$('behaviour')){
        const animal=garden.allFish[selected]
        const status=animal.state||''
        if($('behaviour').textContent!==status)$('behaviour').textContent=status

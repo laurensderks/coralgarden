@@ -10,9 +10,9 @@
     (!s.kind || s.kind===(id==='09'?'polyp':'turf'))
   const traits={
     '02':{length:.031,drop:.00036,radius:.004,swim:.069,turn:4.9,home:'02',act:'perch'},
-    '07':{length:.095,drop:.00171,radius:.018,swim:.19,turn:4.5,home:'06',act:'guard'},
-    '09':{length:.128,nose:.0638,drop:.0205,radius:.032,swim:.175,turn:3.55,home:'09',act:'peck'},
-    '10':{length:.230,nose:.1148,drop:.01495,radius:.041,swim:.205,turn:2.85,home:'10',act:'graze'}
+    '07':{length:.095,drop:.00081,radius:.018,swim:.19,turn:4.5,home:'06',act:'guard'},
+    '09':{length:.128,nose:.064,drop:.02037,radius:.032,swim:.175,turn:3.55,home:'09',act:'peck'},
+    '10':{length:.230,nose:.115,drop:.01416,side:-.00079,radius:.041,swim:.205,turn:2.85,home:'10',act:'graze'}
   }
 
   window.createResidents=function(reef,school,homes,variant=0) {
@@ -21,7 +21,7 @@
     const fish=[], obstacles=reef.obstacles || []
     const offset=new V(), n=new V(), water=new V(), avoid=new V(), desired=new V(), gaze=new V()
     const tmp=new V(), aim=new V(), next=new V(), drift=new V()
-    const patches=id=>homes['patches'+id] || [homes[id]]
+    const patches=f=>f.ground?.food||homes['patches'+f.id]||[homes[f.id]]
     const feedingColony=reef.corals && reef.corals[3]
     const snoutRay=new THREE.Raycaster()
     const waits=new WeakMap()
@@ -143,6 +143,25 @@
       f.bite=Math.max(0,f.bite-dt*4)
     }
 
+    // Inspect a nearby branch without leaving the refuge. Only commit to
+    // a short peck if the belly and the return path both clear the stems.
+    function inspectBranch(f,partner){
+      const candidate={point:new V(),d:f.d.clone()}
+      const contact=snout(f,f.d,new V())
+      let best=.56*f.t.length*f.scale,chosen
+      for(const stem of stems){
+        const gap=stem.distanceTo(f.mouth)
+        if(gap>=best||offset.subVectors(stem,f.mouth).dot(f.d)<-.01)continue
+        candidate.point.copy(stem).sub(contact)
+        if(candidate.point.distanceTo(partner.p)<.022||!openPerch(f,candidate)||!reachable(f,candidate))continue
+        chosen=stem;best=gap
+      }
+      if(chosen){
+        f.pick=chosen
+        f.reachUntil=seconds+1.1
+      }
+      f.rest=seconds+2.8+random()*3.4
+    }
     function perch(f){
       const partner=fish[0]===f ? fish[1] : fish[0]
       const crowded=f.alarm>0 || f.close
@@ -167,11 +186,26 @@
         f.age=0
       }
       desired.copy(openPerch(f,f.spot) ? point(f.spot) : f.p)
+      const feeding=school.neighbours&&!crowded&&f.shelter<.35&&school.appetite>0
+      if(!feeding||seconds>f.reachUntil)f.pick=null
+      if(feeding&&!f.pick&&arrived&&seconds>f.rest&&seconds+1<f.until)inspectBranch(f,partner)
+      if(f.pick){
+        gaze.copy(f.d)
+        desired.copy(f.pick).sub(snout(f,f.d,tmp))
+        f.state='Inspecting the surface of a branch'
+        if(f.mouth.distanceTo(f.pick)<.00085){
+          f.lastBite.copy(f.pick)
+          f.catches++;f.bite=1;f.pick=null
+          f.pickedUntil=seconds+.075
+          f.state='Picking at the branch'
+        }
+        return
+      }
       if(desired.distanceTo(f.p)>.003){
-        f.state='Hopping to a gap between branches'
+        f.state=f.bite>0?'Backing into the coral gap':'Hopping to a gap between branches'
         gaze.lerpVectors(f.bearing,f.spot.d || f.d,clamp(1-desired.distanceTo(f.p)/(f.hop || .01),0,1))
       }else{
-        f.state='Braced between branches, fanning fins'
+        f.state=f.bite>0?'Picking at the branch':'Braced between branches, fanning fins'
         gaze.copy(f.spot && f.spot.d || f.d)
       }
     }
@@ -189,28 +223,30 @@
       return open(p)&&p.live!==false&&!p.depleted&&clearSegment(f.mouth,p)
     }
     function guard(f){
-      const danger=f.alarm>0 || f.p.distanceTo(f.home)>.168
+      const range=school.neighbours?1.42:1
+      const danger=f.alarm>0 || f.p.distanceTo(f.home)>.168*range
       const canHunt=f.shelter<.34&&!danger && school.appetite>0 && seconds>f.rest
-      if(!canHunt || (f.spot && (f.spot.distanceTo(f.home)>.153 || seconds>f.until ||
+      if(!canHunt || (f.spot && (f.spot.distanceTo(f.home)>.153*range || seconds>f.until ||
           !school.food?.includes(f.spot) || !availablePlankton(f,f.spot)))){
         if(f.spot) f.rest=seconds+.8
         f.spot=null
       }
       if(!f.spot && canHunt && seconds>f.rest){
-        let best=.125
+        let best=.125*range
         for(const food of school.food || []){
-          if(food.z<f.home.z+.018 || food.distanceToSquared(f.home)>.135*.135) continue
+          if(food.z<f.home.z+.018 || food.distanceToSquared(f.home)>(.135*range)**2) continue
           const score=food.distanceTo(f.mouth)+.035*(1-offset.subVectors(food,f.p).normalize().dot(f.d))
           if(score<best && availablePlankton(f,food) && !fish.some(other=>other.spot===food)){best=score;f.spot=food}
         }
-        if(f.spot){f.until=seconds+1.15;f.age=0}
+        if(f.spot){f.until=seconds+1.15*range;f.age=0}
       }
       if(f.spot){
         f.state='Making a short trip for plankton'
         const food=f.spot, gap=f.mouth.distanceTo(food)
         if(gap<.0035 && offset.subVectors(food,f.mouth).dot(f.d)>-.0015){
           bite(f,food)
-          food.set(school.flowX>0?-.599:.599,1.45*random()-.45,.085+.485*random())
+          if(school.replenish)school.replenish(food)
+          else food.set(school.flowX>0?-.599:.599,1.45*random()-.45,.085+.485*random())
           f.rest=seconds+1.3+random()*1.9
         }else{
           if(school.current) school.current(food,drift)
@@ -244,13 +280,19 @@
       desired.copy(f.home).add(f.goal)
       gaze.copy(f.bearing)
       if(mode==='return' && f.p.distanceTo(desired)>.04) gaze.subVectors(desired,f.p)
-      f.state=mode==='return'?'Returning to the anemone':'Sculling among the tentacles'
+      f.state=f.bite>0?'Taking a drifting speck':mode==='return'?'Returning to the anemone':'Sculling among the tentacles'
     }
 
     // Local +X points forwards and +Z is dorsal. Keep mouth registration while pitching.
     function snout(f,d,out){
       const h=Math.hypot(d.x,d.y)
-      return out.copy(d).multiplyScalar(f.nose+f.drop*d.z/h).setZ(f.nose*d.z-f.drop*h)
+      out.copy(d).multiplyScalar(f.nose+f.drop*d.z/h).setZ(f.nose*d.z-f.drop*h)
+      // The leading edge of the parrotfish beak is slightly off-centre.
+      if(f.t.side){
+        out.x-=d.y*f.t.side*f.scale/h
+        out.y+=d.x*f.t.side*f.scale/h
+      }
+      return out
     }
     function terrain(f,p,buffer,push){
       const r=f.r+buffer
@@ -272,9 +314,14 @@
     function selectFood(f){
       let best=Infinity
       const grazer=f.id==='10'
-      for(const s of patches(f.id)){
+      const colony=f.ground?.mesh||feedingColony
+      for(const s of patches(f)){
         if(!edible(s,f.id) || waits.get(s)>seconds) continue
         const p=point(s)
+        if(grazer&&school.turf){
+          const site=school.turf.get(p)
+          if(!site?.open||site.ready>seconds||school.occupied(f,p))continue
+        }
         const dist=p.distanceTo(f.p)
         if(dist>(grazer ? .65 : .44)) continue
         const cost=dist+random()*.11+(s===f.previous ? .19 : 0)
@@ -291,10 +338,10 @@
           tmp.set(Math.cos(a),Math.sin(a),-(grazer ? .66 : .93)-random()*.49).normalize()
           next.copy(p).sub(snout(f,tmp,aim))
           if(!terrain(f,next,.0005,false)) continue
-          if(!grazer && feedingColony && feedingColony.isMesh){
+          if(!grazer && colony?.isMesh){
             snoutRay.far=aim.length()-.002
             snoutRay.set(next,aim.normalize())
-            if(snoutRay.intersectObject(feedingColony,false).length) continue
+            if(snoutRay.intersectObject(colony,false).length) continue
           }
           best=cost
           f.spot=s
@@ -308,7 +355,35 @@
     }
     function feed(f){
       const grazer=f.id==='10', danger=f.alarm>0
-      if(f.shelter>.46&&seconds>=f.pickedUntil){
+      const retreat=f.shelter>.46&&!(seconds<f.pickedUntil)
+      if(f.grounds){
+        f.ground??=f.grounds[0]
+        f.leaveAfter??=grazer?2:3
+        f.moveBy??=seconds+17
+        if(retreat&&f.ground!==f.grounds[0]){
+          f.ground=f.grounds[0];f.travelling=true
+        }else if(!retreat&&!danger&&!f.travelling&&!f.spot&&school.appetite>0&&f.bite===0&&
+          (f.catches>=f.leaveAfter||seconds>f.moveBy)){
+          const i=f.grounds.indexOf(f.ground)
+          f.ground=f.grounds[(i+1)%f.grounds.length]
+          f.travelling=true
+        }
+        if(f.travelling){
+          f.spot=null;f.mode='cross'
+          const target=f.ground.food[0]||f.home
+          if(school.crossReef(f,target,desired,gaze)){
+            f.state=retreat?'Heading back to shelter':grazer?'Crossing the reef to fresh turf':'Swimming to another coral head'
+            return
+          }
+          f.travelling=false
+          f.leaveAfter=f.catches+2+Math.floor(2*random())
+          f.moveBy=seconds+17
+          f.rest=seconds
+        }
+        if(retreat)f.moveBy=seconds+15
+      }
+      const centre=f.ground?.food[0]||f.home
+      if(retreat){
         f.spot=null
         f.mode='cover'
         desired.copy(f.home).add(grazer?tmp.set(-.144,.085,.047):tmp.set(.081,.032,.039))
@@ -318,8 +393,8 @@
         f.state=away?'Leaving the feeding patch':grazer?'Resting beside the limestone':'Sheltering beside the coral'
         return
       }
-      if(f.spot && (!edible(f.spot,f.id) || !patches(f.id).includes(f.spot) ||
-          danger || !(school.appetite>0) || seconds>f.until)){
+      if(f.spot && (!edible(f.spot,f.id) || !patches(f).includes(f.spot) ||
+          danger || !(school.appetite>0) || seconds>f.until||school.turf?.get(f.spot)?.open===false)){
         f.spot=null
         f.rest=seconds+.8
         f.mode=''
@@ -341,6 +416,7 @@
         f.state=grazer?'Tilting down towards algal turf':'Turning to peck a living polyp'
         if(f.mouth.distanceTo(p)>(grazer ? .003 : .002) || f.d.dot(f.bearing)<.99) return
         waits.set(s,seconds+(grazer?14:4.5))
+        if(grazer&&school.turf)school.turf.get(p).ready=seconds+14
         bite(f,s)
         f.rest=seconds+(grazer?2.7:1.5)+random()*1.55
       }
@@ -364,12 +440,12 @@
           f.height=(grazer ? .135 : .094)+random()*.085
         }
         const radius=grazer ? .23 : .148
-        offset.subVectors(f.home,f.p).setZ(0)
+        offset.subVectors(centre,f.p).setZ(0)
         const boundary=offset.length()/radius
         gaze.copy(f.bearing)
           .addScaledVector(offset,1.8*boundary/radius)
           .addScaledVector(avoid,1.1).normalize()
-        gaze.z=clamp((f.height+f.home.z-f.p.z)*6,-.43,.51)
+        gaze.z=clamp((f.height+centre.z-f.p.z)*6,-.43,.51)
         desired.copy(f.p).addScaledVector(gaze,grazer ? .024 : .018)
       }
       f.state=f.bite>0 ? (grazer?'Scraping turf with the beak':'Pecking a coral polyp')
@@ -405,7 +481,7 @@
       const cap=k.swim*(f.alarm>0?1.35:1-.43*f.shelter)
       const rate=f.id==='02'?16:f.id==='07'?11:5.3
       offset.multiplyScalar(rate).clampLength(0,cap)
-      if(f.mode==='feed' || f.mode==='search'){
+      if(f.mode==='feed' || f.mode==='search'||f.mode==='cross'){
         // Brake on the approach. Pectoral sculling still allows small alignment corrections.
         const alignment=f.d.dot(tmp.copy(offset).normalize())
         offset.multiplyScalar(clamp(.3+.82*alignment,f.trimming?.64:.24,1))

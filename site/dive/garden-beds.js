@@ -167,5 +167,39 @@ window.plantGarden=function(T,scene,reef,school,sites,ledge){
      camera.position.distanceToSquared(m.focus)<(m.size*(active===b?3.35:2.48))**2))
    observe(near?.target.userData.bed)
  }
- return {patches,meshes,choices,observe,approach,get detailed(){return active?.plants.filter((m,i)=>m.geometry!==active.forms[i].geo).length||0},update(t){clock.value=t;flow.value=T.MathUtils.clamp(school.flowX*7,-1,1)}}
+ // Track one exposed cup on each plant. Re-sample when the inspection
+ // geometry replaces the distant mesh. Reproduce stemBend in world space.
+ function crowns(bed){
+   const tips=[]
+   for(const mesh of bed.plants){
+     let geometry,vertex
+     for(let k=0;k<mesh.count;k++){
+       const m=new T.Matrix4()
+       mesh.getMatrixAt(k,m)
+       const rotation=new T.Matrix4().extractRotation(m).transpose()
+       const base=new V().setFromMatrixPosition(m)
+       const rest=new V(),bend=new V()
+       const site={p:new V(),ready:0,open:true,track(t){
+         const g=mesh.geometry
+         if(geometry!==g){
+           geometry=g
+           const a=g.attributes.position
+           vertex=0
+           for(let i=1;i<a.count;i++)if(a.getY(i)>a.getY(vertex))vertex=i
+         }
+         rest.fromBufferAttribute(g.attributes.position,vertex)
+         const h=Math.max(0,g.attributes.response.getX(vertex)-.052)
+         const phase=t*1.35+base.x*5.3+base.y*3.9
+         const current=T.MathUtils.clamp(school.flowX*7,-1,1)
+         const push=Math.sin(phase-1.25*h)+.26*Math.sin(phase*1.72-1.61*h)
+         bend.set(push,.28*Math.sin(phase*.81-h),-.065*current*push*push).applyMatrix4(rotation)
+         this.p.copy(rest).addScaledVector(bend,h*h*species[bed.type].flex*current).applyMatrix4(m)
+       }}
+       site.track(0)
+       tips.push(site)
+     }
+   }
+   return tips
+ }
+ return {patches,meshes,choices,observe,approach,crowns,get detailed(){return active?.plants.filter((m,i)=>m.geometry!==active.forms[i].geo).length||0},update(t){clock.value=t;flow.value=T.MathUtils.clamp(school.flowX*7,-1,1)}}
 }

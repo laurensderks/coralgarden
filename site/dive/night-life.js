@@ -95,7 +95,7 @@ window.nightLife=function({T,scene,reef,school,garden,life,polyps,seed,optic,sta
      b.life-=dt
      if(!state.prey||!life.mode.night){b.life=0;continue}
      if(b.life<=0){
-       b.p.set(1.8+(rand()-.5)*.96,1.72+(rand()-.5)*.46,.679+(rand()-.5)*.247)
+       b.p.set(centre.x+(rand()-.5)*.86,centre.y+(rand()-.5)*.55,.679+(rand()-.5)*.247)
        b.life=1+rand()*6
      }
      b.p.addScaledVector(school.current(b.p,flow),dt)
@@ -144,8 +144,9 @@ window.nightLife=function({T,scene,reef,school,garden,life,polyps,seed,optic,sta
      if(dist<.24)course.addScaledVector(delta,(.24-dist)*3/Math.max(.01,dist))
    }
    if(p.y>2.31&&outside)course.y-=.2
-   if(p.y<1.37)course.y+=.31
-   course.x+=3.2*(clamp(p.x,1.459,2.141)-p.x)
+   if(p.y<1.13)course.y+=.31
+   const spread=.20*(1-smoothstep(p.y,1.62,2.02))
+   course.x+=3.2*(clamp(p.x,1.459-spread,2.141+spread)-p.x)
    if(p.z<.546)course.z+=.22
    if(p.z>.86)course.z-=.22
  }
@@ -356,6 +357,10 @@ window.nightLife=function({T,scene,reef,school,garden,life,polyps,seed,optic,sta
  }
  function step(dt){
    const t=state.clock+=dt
+   // The mouth of the cave stays narrow. Spread out on the open-water
+   // side, sweeping a little farther out when the prey cloud is present.
+   centre.x=1.8+.205*Math.sin(t*.31)
+   centre.y=1.76-(state.prey?.36:.22)*(.5+.5*Math.sin(t*.39))
    movePrey(dt)
    for(const f of group)sense(f,t)
    for(const f of group)swim(f,dt,t)
