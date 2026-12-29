@@ -201,6 +201,11 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
    f.radius=.071*f.scale
    f.bearing=j?Math.PI:0
    f.pitch=0
+   f.checkAfter=j?5:3
+   f.seekCover=()=>{
+     f.alarmed=true
+     f.coverUntil=elapsed+2.1+.55*f.scale
+   }
    // Real, independently available patches. Cache the approaches that
    // leave space for another forward turn after the mouthful.
    f.patches=[]
@@ -222,7 +227,8 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
    rock.rotation.z=side*.18
    // Leave room for the extended first dorsal even if daylight returns
    // before the fish clears the lip. Raise the supports from the same base.
-   rock.position.copy(mouth);rock.position.x+=side*.009;rock.position.z+=.090
+   // Extend the lip over the shoulders while leaving clearance for the tail.
+   rock.position.copy(mouth);rock.position.x-=side*.021;rock.position.z+=.090
    rock.castShadow=true;rock.receiveShadow=true
    rock.name='Rubble at the sand burrow'
    scene.add(rock);reef.rocks.push(rock)
@@ -492,15 +498,25 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
    }
  }
  function sift(f,dt){
-   f.shelter=reefRhythm(school,f.id,13*f.scale)
-   const retire=f.shelter>.52,alarm=f.p.distanceTo(school.disturbance)<.27
+   const dusk=reefRhythm(school,f.id,13*f.scale)
+   if(f.p.distanceToSquared(school.disturbance)<.27**2||state.nearPass?.(f.p,.176))f.seekCover()
+   // A disturbed fish completes the retreat even if the shadow has passed.
+   // Between bouts of sifting the pair also check their own entrances.
+   if(f.catches>=f.checkAfter&&!f.sift)f.checking=true
+   const alarm=f.alarmed,retire=dusk>.52||alarm||f.checking
+   f.shelter=Math.max(dusk,f.inlet?1-T.MathUtils.smoothstep(f.exit,0,.42):0)
    const old=f.bearing
    f.velocity.copy(f.p)
    f.bite=Math.max(0,f.bite-2.6*dt)
-   if(f.site&&(retire||alarm||!f.site.open))release(f)
+   if(f.site&&(retire||!f.site.open))release(f)
+   if(alarm&&f.trip&&(f.trip.site||f.trip.transit)){
+     // Break off a feeding arc only where a tangent to the inlet exists.
+     const shortcut=approachBurrow(f,turns(f,f.p.x,f.p.y,f.bearing))
+     if(shortcut)f.trip=shortcut
+   }
    if(!f.trip&&!f.sift&&!f.inlet){
-     if(retire&&Math.hypot(f.p.x-f.gate.x,f.p.y-f.gate.y)<1e-6){f.inlet=true;f.exit=1}
-     else if(retire||!alarm&&elapsed>=f.rest)routeGoby(f,retire)
+     if(retire&&Math.hypot(f.p.x-f.gate.x,f.p.y-f.gate.y)<1e-6){f.inlet=true;f.exit=1;f.arrived=false}
+     else if(retire||elapsed>=f.rest)routeGoby(f,retire)
    }
    let pitch=0,z=f.home.z,contact=false
    if(f.inlet){
@@ -508,19 +524,38 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
      // overhang and leave along the same clear slit before turning.
      const level=Math.abs(f.p.z-f.gate.z)<.001
      const dx=f.throat-f.burrow.x,ex=f.gate.x-f.throat,ey=f.gate.y-f.burrow.y
-     const rate=dt*.068/(2*Math.hypot(dx*(1-f.exit)+ex*f.exit,ey*f.exit))
+     const reach=Math.hypot(dx*(1-f.exit)+ex*f.exit,ey*f.exit)
+     // Brake around the bend, then accelerate along the straight throat.
+     const curvature=Math.abs(dx*ey)/(2*reach**3)
+     const rate=dt*Math.min(alarm?.355:retire?.156:.127,2.13/curvature)/(2*reach)
      if(level){
        f.exit=clamp(f.exit+(retire?-rate:rate),0,1)
        if(f.exit<.0002)f.exit=0
        if(f.exit>.9998)f.exit=1
      }
+     if(!f.exit&&level){
+       if(!f.arrived){
+         f.arrived=true
+         f.coverUntil=Math.max(f.coverUntil||0,elapsed+(alarm?1.85:1.12))
+         f.checkAfter=f.catches+7+Math.floor(4*rand())
+       }
+       if(elapsed>=f.coverUntil&&dusk<=.52&&(alarm||f.checking)){
+         f.alarmed=f.checking=false
+         f.peekUntil=elapsed+1.7+.96*rand()
+       }
+     }
+     // Edge out and wait with the eyes clear of the rubble.
+     const peek=!retire&&elapsed<f.peekUntil
+     if(peek)f.exit=Math.min(f.exit,.165)
      const t=f.exit
      f.p.x=f.burrow.x+t*(2*dx+t*(ex-dx))
      f.p.y=f.burrow.y+t*t*ey
      f.bearing=Math.atan2(ey*t,dx*(1-t)+ex*t)
-     z=f.gate.z
+     z=f.gate.z+(peek&&t>=.165?.0035:0)
+     if(peek&&t>=.165)pitch=.048+.042*Math.sin(elapsed*3.1+f.scale)
      if(!retire&&t===1)f.inlet=false
-     f.state=!retire?'Leaving the burrow':level&&!t?'Sheltering at the burrow mouth':'Returning to the sand burrow'
+     f.state=peek?'Peering between the blades':!retire?'Leaving the burrow':
+       !t?'Sheltering at the burrow mouth':alarm?'Darting back under the rubble':'Returning to the sand burrow'
    }else if(f.trip){
      const t=f.trip
      const remaining=t.length-t.s
@@ -528,10 +563,12 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
      // The path remains exact, but the fish no longer hits a straight
      // section at full turning speed in a single simulation tick.
      const join=Math.min(Math.abs(t.s-t.first),Math.abs(t.s-t.first-t.line))
-     const speed=Math.min(.151*f.scale,Math.sqrt(.43*remaining),Math.sqrt(.052**2+.72*join))
-     f.cruise=Math.min(speed,(f.cruise||0)+.34*dt)
+     const onLine=t.s>t.first&&t.s<t.first+t.line
+     const speed=alarm?Math.min(onLine?.35:.151*f.scale,Math.sqrt(.151**2*f.scale**2+2.1*join)):
+       Math.min(.151*f.scale,Math.sqrt(.43*remaining),Math.sqrt(.052**2+.72*join))
+     f.cruise=Math.min(speed,(f.cruise||0)+(alarm?1.62:.34)*dt)
      glide(f,t,dt)
-     f.state=retire?'Returning to the sand burrow':alarm?'Keeping clear':
+     f.state=alarm?'Turning for cover':retire?'Returning to the sand burrow':
        t.transit?'Gliding past the patch for another approach':remaining<.068?'Dipping to scoop sand':'Choosing an open sand patch'
      if(f.site){
        const close=1-T.MathUtils.smoothstep(t.length-t.s,0,Math.min(.102,t.length))
@@ -545,11 +582,11 @@ window.buildSand=function({create,ledge,spots,reef,school,sites,models,scene,var
          f.trip=null;f.cruise=0
        }
      }
-   }else f.state=alarm?'Keeping clear':'Rising above the sediment'
+   }else f.state='Rising above the sediment'
    const nod=clamp((pitch-f.pitch)*11,-1.32,1.32)
    f.nod=(f.nod||0)+clamp(nod-(f.nod||0),-dt*24,dt*24)
    f.pitch+=dt*f.nod
-   f.p.z+=clamp((z-f.p.z)*(1-Math.exp(-dt*12)),-dt*.082,dt*.082)
+   f.p.z+=clamp((z-f.p.z)*(1-Math.exp(-dt*12)),-dt*(alarm?.22:.082),dt*.082)
    const h=Math.cos(f.pitch)
    f.d.set(h*Math.cos(f.bearing),h*Math.sin(f.bearing),Math.sin(f.pitch))
    alignSnout(f,gobyLip)

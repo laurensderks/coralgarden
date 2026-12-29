@@ -59,23 +59,59 @@ window.plantShoalWeed=function(T,scene,reef,garden,school,bottom){
    if(x>2.77&&x<4.75&&Math.abs(Math.abs(y)-.477)<.186+.037*Math.sin(x*12))return true
    return false
  }
- const burrows=garden.sand?.gobies.map(f=>f.burrow)||[]
- const nearBurrow=(x,y)=>{
-   for(const p of burrows)if((x-p.x)**2+(y-p.y)**2<.19*.19)return true
-   return false
+ // Local axes point from the sandy feeding margin into tall cover.
+ // The two edges border the goatfish and cuttlefish tracks.
+ const nurseries=[{x:-1.858,y:-2.032},{x:3.52,y:-.339}]
+ const burrows=garden.sand?.gobies||[]
+ const fringe=new Uint8Array(n)
+ function margin(x,y){
+   if(reef.sharkHome){
+     // Leave both ends of the limestone passage and the viewing gap
+     // bare. Small tongues of grass grow around the sides of its roof.
+     const opening=.249+.065*smoothstep(y,-.405,-.24)+.018*Math.sin(22*y)
+     if(y>-.732&&y<.006&&Math.abs(x-reef.sharkHome.x)<opening)return -1
+     if(((x-1.958)/.09)**2+((y+.497)/.095)**2<1||
+       ((x-2.488)/.122)**2+((y+.466)/.112)**2<1||
+       ((x-2.226)/.18)**2+((y+.937)/.081)**2<1)return 1
+   }
+   for(const f of burrows){
+     const u=(x-f.burrow.x)*Math.sign(f.throat-f.burrow.x),v=y-f.burrow.y
+     if(u*u+v*v>.19**2)continue
+     // Keep a slit all the way to the roof for the tail-first retreat.
+     if(u<-.03||Math.abs(v)<.045+.044*Math.abs(u-.066)/.15)return -1
+     return ((u-.059)/.104)**2+((Math.abs(v)-.089)/.054)**2<1?1:-1
+   }
+   for(const bed of nurseries){
+     const u=x-bed.x,v=y-bed.y
+     if((u/.249)**2+((v-.092)/.119)**2<1+.074*Math.sin(71*x+16*y))return 1
+   }
+   // Irregular tongues of weed reach the goatfish's circuit. Roots
+   // alternate with clear sand for the two searching barbels.
+   if(((x+2.107)/.135)**2+((y+2.113)/.08)**2<1||
+      ((x+1.535)/.127)**2+((y+2.508)/.184)**2<1||
+      ((x+2.325)/.158)**2+((y+2.696)/.126)**2<1)return 1
+   // Let the meadow extend into the ray's first wide turn. Leave its
+   // individual feeding pits and the gobies' channel on exposed sand.
+   if(((x+1.291)/.367)**2+((y+1.315+.062*Math.sin(11*x))/.196)**2<1+.088*Math.sin(37*x+22*y))return 2
+   return 0
  }
  let available=0
  for(let i=0;i<n;i++){
    if(rock[i])continue
    available++
    const x=px(i),y=py(i)
+   const rim=margin(x,y)
+   if(rim<0)continue
+   if(rim){
+     fringe[i]=rim
+     score[i]=2
+     order.push(i)
+     continue
+   }
    if(openSand(x,y))continue
    const a=x+.12*Math.sin(4.7*y)+.062*Math.sin(x*7+y*5),b=y+.14*Math.sin(3*x)
    score[i]=.49*field(a*1.59,b*2.1)+.31*field(a*3.3,b*5.4)+.16*field(10*a,11*b)+.04*random()
    score[i]+=.66*(1-smoothstep(Math.hypot(x-3.83,y+.014),.11,.338))
-   // Leave the approaches bare where gobies maintain their burrows.
-   // Rank the remaining cells as usual to keep meadow coverage constant.
-   if(nearBurrow(x,y))continue
    // Leave feeding hollows in the meadow, separate from the ray's
    // feeding sites and both larger animals’ resting places. Preserve the
    // same total planted area and noise field outside the two hollows.
@@ -130,10 +166,13 @@ window.plantShoalWeed=function(T,scene,reef,garden,school,bottom){
      ].join('\n'))
  }
  const seconds={value:0},flow={value:0}
+ // A soft contact zone along the goatfish's flank parts the higher
+ // portions of the leaves. Keep the root fixed, even at a low scoop.
+ const flank={value:V(0,0,10)},axisFish={value:V(1,0,0)}
  const mat=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:16,specular:0x25341d})
  mat.onBeforeCompile=s=>{
-   Object.assign(s.uniforms,{seconds,flow})
-   s.vertexShader='uniform float seconds,flow; attribute float along;\n'+s.vertexShader.replace('#include <project_vertex>',[
+   Object.assign(s.uniforms,{seconds,flow,flank,axisFish})
+   s.vertexShader='attribute vec3 rayWake; uniform vec3 flank,axisFish; uniform float seconds,flow; attribute float along;\n'+s.vertexShader.replace('#include <project_vertex>',[
      'vec4 shoot=instanceMatrix*vec4(transformed,1.);',
      'vec2 root=instanceMatrix[3].xy;',
      'float beat=seconds*1.74-root.x*5.7+root.y*4.2;',
@@ -143,6 +182,19 @@ window.plantShoalWeed=function(T,scene,reef,garden,school,bottom){
      'float drag=flow*.32+.114*ripple+.048*sin(seconds*2.29+dot(root,vec2(24.,9.))-along);',
      'float reach=length(instanceMatrix[2].xyz)*along*along;',
      'shoot.xyz+=reach*vec3(drag+.092*(variety-.5),.078*sin(beat*.79+root.x*3.-along),-.42*drag*drag);',
+     'vec3 delta=shoot.xyz-flank;',
+     'delta-=axisFish*clamp(dot(delta,axisFish),-.081,.087);',
+     'float gap=length(delta);',
+     'shoot.xyz+=delta*(.032*smoothstep(.0,.39,along)*(1.-smoothstep(.0,.057,gap))/max(.002,gap));',
+     // Roll the vertical part of each leaf down into the displaced water.
+     // The lower part resists bending and the embedded root never moves.
+     'if(rayWake.z>0.){',
+     '  float load=rayWake.z*(.69+.31*smoothstep(.0,.61,along));',
+     '  float height=shoot.z-instanceMatrix[3].z;',
+     '  shoot.xy-=.58*load*(shoot.xy-root);',
+     '  shoot.xy+=rayWake.xy*height*sin(1.39*load);',
+     '  shoot.z-=height*(1.-cos(1.39*load));',
+     '}',
      'vec4 mvPosition=modelViewMatrix*shoot;',
      'gl_Position=projectionMatrix*mvPosition;'
    ].join('\n'))
@@ -286,23 +338,41 @@ window.plantShoalWeed=function(T,scene,reef,garden,school,bottom){
    const patch=field(x*4.1+.5*Math.sin(5*y)+47,y*4.7+.23*Math.sin(9*x)+64)
    // A mixed stand near the east-channel viewing point.
    const trial=Math.exp(-(((x-3.92)/.091)**2+((y+.132)/.076)**2))
-   affinity[i]=patch+.012*sandEdge+.093*field(12*x,17*y)+.99*trial
+   affinity[i]=fringe[i]===1?0:patch+.012*sandEdge+.093*field(12*x,17*y)+.99*trial
  }
  plantOrder.sort((a,b)=>affinity[b]-affinity[a])
  for(let j=0;j<paddleCount;j++)paddleMask[plantOrder[j]]=1
  const paddles=[0,1,2].map(paddle),paddleMatrices=new WeakSet(),stands=[],patches=[]
  const shapes=[0,1,2].map(shoot),tiles=new Map(),meshes=[]
+ // Share all static vertex/index buffers across tiles. Each shoot has
+ // just one changing bend vector, also shared across its detail levels.
+ const wakes=new WeakMap()
+ function makeTile(levels,count){
+   const wake=new T.InstancedBufferAttribute(new Float32Array(count*3),3).setUsage(T.DynamicDrawUsage)
+   const detail=levels.map(base=>{
+     const g=new T.BufferGeometry()
+     g.setIndex(base.index)
+     for(const [key,value] of Object.entries(base.attributes))g.setAttribute(key,value)
+     g.setAttribute('rayWake',wake)
+     g.boundingSphere=base.boundingSphere
+     return g
+   })
+   const mesh=new T.InstancedMesh(detail[2],levels===shapes?mat:paddleMat,count)
+   wakes.set(mesh.instanceMatrix.array,{wake,detail,recovering:false})
+   return mesh
+ }
  for(let i=0;i<n;i++)if(planted[i]){
    const x=px(i)+(random()-.5)*.021,y=py(i)+(random()-.5)*.021
    const key=Math.floor((x-x0)/.60)+100*Math.floor((y-y0)/.60)
    if(!tiles.has(key))tiles.set(key,[])
-   tiles.get(key).push({x,y,paddle:paddleMask[i],h:(.07+.055*field(x*4,y*4)+.024*random())*(.72+.28*density(x,y))})
+   const h=(.07+.055*field(x*4,y*4)+.024*random())*(.72+.28*density(x,y))
+   tiles.get(key).push({x,y,paddle:paddleMask[i],h:fringe[i]?.056+.65*h:h})
  }
  const rot=new T.Quaternion(),scl=V(),axis=V(0,0,1),matrix=new T.Matrix4(),place=V()
  for(const shoots of tiles.values()){
    const count=shoots.reduce((n,p)=>n+p.paddle,0),patch=[]
-   const narrow=shoots.length>count?new T.InstancedMesh(shapes[2],mat,shoots.length-count):null
-   const oval=count?new T.InstancedMesh(paddles[2],paddleMat,count):null
+   const narrow=shoots.length>count?makeTile(shapes,shoots.length-count):null
+   const oval=count?makeTile(paddles,count):null
    let i=0,j=0
    for(const p of shoots){
      const mesh=p.paddle?oval:narrow,k=p.paddle?j++:i++
@@ -336,7 +406,7 @@ window.plantShoalWeed=function(T,scene,reef,garden,school,bottom){
      mesh.name=isPaddle?'Paddle weed':'Shoal weed'
      mesh.userData={reefId:'58',paddle:isPaddle,size:isPaddle?.093:.195}
      mesh.computeBoundingSphere()
-     mesh.boundingSphere.radius+=isPaddle?.028:.09
+     mesh.boundingSphere.radius+=isPaddle?.06:.16
      mesh.computeBoundingBox()
      mesh.userData.focus=mesh.boundingBox.getCenter(V())
      meshes.push(mesh);patch.push(mesh);scene.add(mesh)
@@ -370,14 +440,86 @@ window.plantShoalWeed=function(T,scene,reef,garden,school,bottom){
  garden.sites['58']=targetAt(3.83,-.014)
  const paddleStand=paddleAt(3.88,-.175)
  const stats={sandCells:available,meadowCells:target,sandM2:available*dx*dx,meadowM2:target*dx*dx,coverage:target/available,tiles:patches.length,shoalCells:target-paddleCount,paddleCells:paddleCount}
+ // The pressure footprint follows the disc, not the long trailing tail.
+ // A low pass and the downstroke move more water. The resulting bend
+ // stays with each shoot on a turn and relaxes after the ray has gone.
+ function rayWash(dt){
+   const ray=garden.sand.ray
+   const {p,d}=ray
+   const speed=smoothstep(ray.speed,0,.18)
+   const press=1-Math.exp(-dt*20),relax=1-Math.exp(-dt*2.54)
+   for(const mesh of meshes){
+     const a=mesh.instanceMatrix.array,slot=wakes.get(a)
+     if(!slot.recovering&&mesh.boundingBox.distanceToPoint(p)>.31)continue
+     const data=slot.wake.array
+     let changed=false,active=false
+     for(let i=0,k=0;i<a.length;i+=16,k+=3){
+       const x=a[i+12]-p.x,y=a[i+13]-p.y,old=data[k+2]
+       let pressure=0
+       if(x*x+y*y<.29*.29){
+         const u=x*d.x+y*d.y,v=y*d.x-x*d.y
+         const altitude=p.z-a[i+14]
+         const heave=Math.cos(ray.phase+39.5*clamp(u,-.093,.093))
+         const flow=speed*(.86-.14*heave)
+         const span=.165+.046*flow
+         const radius=((u-.012)/(.185+.06*flow))**2+(v/span)**2
+         const water=(1-smoothstep(radius,.29,1))*flow*(1-smoothstep(altitude,.069,.18))
+         // Keep taller blades below the belly, even when the ray settles.
+         const contact=(1-smoothstep(radius,.38,.71))*(1-smoothstep(altitude,.62*a[i+10],a[i+10]+.022))
+         pressure=Math.max(contact,water)
+         if(pressure>.001){
+           const spread=clamp(v/.087,-1,1)*1.46
+           const dx=-d.x-spread*d.y,dy=-d.y+spread*d.x
+           const mix=old===0?1:press
+           const rx=data[k]*(1-mix)+mix*dx,ry=data[k+1]*(1-mix)+mix*dy
+           const norm=Math.max(.001,Math.hypot(rx,ry))
+           data[k]=rx/norm;data[k+1]=ry/norm
+         }
+       }
+       if(!old&&!pressure)continue
+       const load=old+(pressure-old)*(pressure>old?press:relax)
+       data[k+2]=load<.001?0:load
+       active||=load>=.001
+       changed=true
+     }
+     slot.recovering=active
+     if(changed)slot.wake.needsUpdate=true
+   }
+ }
  function advance(time){
+   const client=reef.foragers?.[0]
+   if(client){
+     flank.value.copy(client.position)
+     axisFish.value.set(1,0,0).applyQuaternion(client.root.quaternion)
+   }
    const dt=Math.max(0,time-seconds.value)
+   if(dt)rayWash(dt)
    flow.value+=(clamp(school.flowX*7,-1,1)-flow.value)*(1-Math.exp(-3.8*dt))
    seconds.value=time
  }
  // The tallest leaf, evaluated in world coordinates using the same curve,
  // tip flex and phase as the GPU. Sampling stays independent of render LOD.
+ const delta=V()
  function blade(a,k,t,u,out){
+   freeBlade(a,k,t,u,out)
+   const along=paddleMatrices.has(a)?.78*u:u
+   delta.subVectors(out,flank.value)
+   if(delta.lengthSq()<.15**2){
+     delta.addScaledVector(axisFish.value,-clamp(delta.dot(axisFish.value),-.081,.087))
+     const gap=delta.length()
+     out.addScaledVector(delta,.032*smoothstep(along,0,.39)*(1-smoothstep(gap,0,.057))/Math.max(.002,gap))
+   }
+   const data=wakes.get(a).wake.array,j=3*k/16
+   if(data[j+2]){
+     const load=data[j+2]*(.69+.31*smoothstep(along,0,.61)),h=out.z-a[k+14]
+     const reach=h*Math.sin(1.39*load)
+     out.x+=data[j]*reach-.58*load*(out.x-a[k+12])
+     out.y+=data[j+1]*reach-.58*load*(out.y-a[k+13])
+     out.z-=h*(1-Math.cos(1.39*load))
+   }
+   return out
+ }
+ function freeBlade(a,k,t,u,out){
    if(paddleMatrices.has(a))return paddlePoint(a,k,t,u,out)
    const x=a[k+12],y=a[k+13],z=a[k+14],h=a[k+10]
    const beat=t*1.74-x*5.7+y*4.2
@@ -627,7 +769,7 @@ window.plantShoalWeed=function(T,scene,reef,garden,school,bottom){
    gas.visible=gas.count>0
    if(gas.visible)gas.instanceMatrix.needsUpdate=phase.needsUpdate=true
  }
- return {stats,meshes,targetAt,paddleAt,paddleStand,advance,blade,density,step,followBubble,update(camera,level,time,macro){
+ return {stats,meshes,nurseries,targetAt,paddleAt,paddleStand,advance,blade,density,step,followBubble,update(camera,level,time,macro){
    drawBeads(macro)
    advance(time)
    for(const m of meshes){
@@ -636,7 +778,7 @@ window.plantShoalWeed=function(T,scene,reef,garden,school,bottom){
      if(m.visible){
        const tier=dist<.45?2:dist<(level ? 1.78 : .90)?1:0
        m.userData.detail=Math.max(m.userData.detail||0,tier)
-       m.geometry=(m.userData.paddle?paddles:shapes)[m.userData.detail]
+       m.geometry=wakes.get(m.instanceMatrix.array).detail[m.userData.detail]
      }
    }
  }}

@@ -154,6 +154,9 @@ window.addWater=function(scene,school,reef,renderer){
       if(contact&&reef.foragers){
         shader.uniforms.bottomFish={value:reef.foragers.map(f=>f.position)}
         shader.uniforms.bottomAxis={value:reef.foragers.map(f=>f.heading)}
+        shader.uniforms.walker={value:reef.foragers[1].shade}
+        shader.uniforms.sharkHome={value:reef.sharkHome}
+        shader.fragmentShader='uniform vec3 walker[11],sharkHome;\n'+shader.fragmentShader
       }
       if(contact&&reef.cuttleShade){
         shader.uniforms.mantle={value:reef.cuttleShade.body}
@@ -224,17 +227,35 @@ window.addWater=function(scene,school,reef,renderer){
          albedo*=1.-.66*(1.-smoothstep(.22,1.24,falloff))*exp(-gap*3.1);
          `:''}
          ${reef.foragers?`
-         for(int j=0;j<2;j++){
-           vec3 offset=marineP-bottomFish[j];
+         vec2 den=(marineP.xy-sharkHome.xy+vec2(.0,.056))/vec2(.24,.167);
+         albedo*=.24+.76*smoothstep(.58,1.24,length(den));
+         {
+           vec3 offset=marineP-bottomFish[0];
            float gap=max(0.,-offset.z);
-           vec2 d=bottomAxis[j].xy;
+           vec2 d=bottomAxis[0].xy;
            vec2 q=offset.xy+vec2(.18,-.14)*gap;
            float along=dot(d,q);
            float across=dot(vec2(-d.y,d.x),q);
-           float width=j==0?.014:mix(.009,.023,smoothstep(-.101,.029,along));
-           float core=length(vec2(along,across)/(vec2(j==0?.095:.149,width)+gap*.29));
-           float fin=j==0?0.:1.-smoothstep(.4,1.31,length(vec2(along-.081,across)/vec2(.022,.031)));
-           albedo*=1.-.69*max(fin*.8,1.-smoothstep(.26,1.29,core))*exp(-gap*9.);
+           float core=length(vec2(along,across)/(vec2(.095,.014)+gap*.29));
+           albedo*=1.-.69*(1.-smoothstep(.26,1.29,core))*exp(-gap*9.);
+         }
+         // Only the sand directly under the walker needs the bent
+         // shadow and the four small contacts that lift with the fins.
+         if(distance(marineP.xy,bottomFish[1].xy)<.192){
+           float occlusion=0.;
+           for(int i=0;i<6;i++){
+             vec3 a=walker[i],d=walker[i+1]-a;
+             float t=clamp(dot(marineP.xy-a.xy,d.xy)/max(dot(d.xy,d.xy),.00001),0.,1.);
+             vec3 q=marineP-a-t*d;
+             float r=mix(.019,.005,smoothstep(1.,6.,float(i)+t));
+             occlusion=max(occlusion,(1.-smoothstep(.18*r,1.55*r+.2*abs(q.z),length(q.xy)))*exp(-12.*abs(q.z)));
+           }
+           for(int i=7;i<11;i++){
+             vec3 q=marineP-walker[i];
+             float width=(i==7||i==9)?.017:.013;
+             occlusion=max(occlusion,(1.-smoothstep(.004,width+abs(q.z),length(q.xy)))*exp(-115.*abs(q.z)));
+           }
+           albedo*=1.-.77*occlusion;
          }
          `:''}
          float substrate=length((marineP.xy-vec2(-.986,-.408))/vec2(.09,.084));

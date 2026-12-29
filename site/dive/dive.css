@@ -161,6 +161,7 @@ nav{width:100%;justify-content:space-around;padding:5px;gap:0}nav button{flex-di
  #world.inspecting #animalTools,#world:has(#questionBox:not([hidden])) #animalTools{display:none}
  #animalTools button,#findAnimals button{font-size:clamp(10px,2.95vw,13px);padding:6px clamp(5px,1.7vw,12px);min-width:0;width:auto;white-space:nowrap}
  #animalTools,#findAnimals{max-width:97vw}
+ #animalTools:has([data-part="gills"]){flex-wrap:wrap;justify-content:center}
  #findAnimals{gap:0}
  #subject button{min-width:32px;padding-inline:7px}
 }

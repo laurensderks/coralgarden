@@ -63,6 +63,7 @@ function initialise(){
  function named(i){
    if(i<school.fish.length)return 'Puller '+number(i)
    const id=fishId(i)
+   if(garden.allFish[i].juvenile)return 'Young '+records.get(id).commonName.toLowerCase()+' '+number(garden.allFish[i].number-1)
    if(id==='59')return 'Fusilier '+number(garden.allFish[i].number-1)
    return records.get(id).commonName+(id==='36'||+id>=40?'':' '+number(garden.allFish.slice(0,i).filter(f=>f.id===id).length))
  }
@@ -71,6 +72,7 @@ function initialise(){
  const polyps=makePolypDetail(reef,scene)
  reef.corals.push(polyps.mesh)
  const ledge=reef.ledge=garden.sand&&window.buildLedgeHabitat?.(T,scene,reef,garden.sites)
+ if(garden.sand)window.addSharkShelter?.(T,scene,reef)
  const ocean=addWater(scene,school,reef,renderer)
  const meadow=garden.sand&&window.plantShoalWeed?.(T,scene,reef,garden,school,ocean.bottom)
  const swimmers=school.fish.map((f,i)=>{
@@ -153,7 +155,7 @@ function initialise(){
  }
  const additions=[]
  if(garden.sand){
-   const api={THREE,scene,camera,reef,school,garden,ocean,renderer,notify,prepareSubject}
+   const api={THREE,scene,camera,reef,school,garden,ocean,renderer,notify,prepareSubject,meadow}
    for(const build of [window.createGreenTurtle,window.createSeahorses,window.createRiders,window.createCuttlefish,window.createNightForagers]){
      if(!build)continue
      for(const f of build(api)){
@@ -172,6 +174,14 @@ function initialise(){
  if(fusiliers)for(const f of fusiliers.fish){
    f.index=garden.allFish.push(f)-1
    $('choose').add(new Option(named(f.index),f.index))
+ }
+ const nursery=meadow&&window.createGrassNursery?.(T,scene,ocean,school,garden,meadow)
+ if(nursery)for(const f of nursery.fish){
+   const i=garden.allFish.push(f)-1
+   f.root.userData.fishIndex=i
+   f.root.userData.reefId=f.id
+   additions.push(f)
+   $('choose').add(new Option(named(i),i))
  }
  const diver=createDiver(camera,{fish:garden.allFish,current:school.current,station:garden.station.client,sand:garden.sand,
    geometry:window.followGeometry?.(reef,garden)},reef.obstacles,notify)
@@ -269,7 +279,9 @@ function initialise(){
    selected=index
    const fish=index>=0
    selectedId=fish?fishId(index):id
-   const record=records.get(selectedId),s=record.inspector
+   const record=records.get(selectedId),young=fish&&garden.allFish[index].juvenile
+   const inNursery=selectedId==='58'&&diver.observationMesh?.userData.part==='nursery'
+   const s=young||inNursery?nursery.notes:record.inspector
    const card=$('card')
    card.classList.toggle('left',x>innerWidth*.62)
    $('world').classList.add('inspecting')
@@ -322,13 +334,14 @@ function initialise(){
    if(selectedId==='50'&&index!==diver.index)$('track').textContent='Follow the turtle'
    const studyText=document.createElement('p')
    studyText.className='watchFor'
-   const nightPrompt=life&&life.mode.time!=='Day'&&window.reefNightNotes?.[selectedId]?.question
+   const nightPrompt=!young&&life&&life.mode.time!=='Day'&&window.reefNightNotes?.[selectedId]?.question
    if(nightPrompt)$('details').querySelector('.question').textContent=nightPrompt
    studyText.textContent=nightPrompt?'Repeat the observation at another time from the same spot.':'Watch for · '+s.lookFor
    $('details').append(studyText)
    if(record.zone){
      const place=document.createElement('small')
-     place.textContent=[record.group,record.zone,record.scale].filter(Boolean).join(' · ')
+     place.textContent=young?'Juvenile · Seagrass · '+(100*garden.allFish[index].length).toFixed(1)+' cm in this model':
+       [record.group,record.zone,record.scale].filter(Boolean).join(' · ')
      $('details').querySelector('em').after(place)
    }
    if(s.discovery){
@@ -336,7 +349,7 @@ function initialise(){
      reveal.innerHTML='<summary>'+s.discovery.label+'</summary><p>'+s.discovery.answer+'</p><p>'+s.discovery.followUp+'</p>'
      $('details').append(reveal)
    }
-   window.addNightNote?.($('details'),selectedId)
+   if(!young)window.addNightNote?.($('details'),selectedId)
    if(garden.sand&&s.compare){
      const compare=document.createElement('button')
      compare.className='compareReef'
@@ -392,6 +405,8 @@ function initialise(){
    }
    if(fixed){
      $('who').textContent=observing==='58'&&diver.observationMesh.userData.part==='paddle'?'Paddle weed · Halophila ovalis':observing==='60'?'Twofin flashlightfish · '+(diver.observationMesh.userData.individual+1):observing==='sand'?'Feeding on sand':observing==='station'?'Cleaning station':records.get(observing).commonName
+     if(observing==='58'&&diver.observationMesh.userData.part==='nursery')
+       $('who').textContent=diver.observationMesh===nursery.view?'Seagrass nursery · Sand flat':'Seagrass nursery · East channel'
      $('tip').hidden=true
    }
    $('tip').textContent=diver.mode==='drift'?'Drifting with the water · Choose Swim to stop':$('showPad').checked?'Drag to look · Tap a fish or coral to inspect':'Drag to look · Two-finger scroll or WASD to swim · Click to inspect'
@@ -633,6 +648,10 @@ function initialise(){
        follow(i,id==='59')
        if(watching&&id!=='40')diver.dolly(({'03':.18,'07':.105,'09':.145,'10':.15,'14':.105,'28':.059})[id]||0)
      }
+     else if(id==='58'&&nursery&&grassView==='nursery'){
+       see(id,nursery.view)
+       grassView=null
+     }
      else if(id==='58'&&meadow&&(grassView==='bubble'||grassView==='paddle')){
        const root=garden.sites[id].userData.focus
        see(id,grassView==='bubble'?meadow.followBubble(root):meadow.paddleStand)
@@ -659,12 +678,16 @@ function initialise(){
          wrasseView=false
          $('question').textContent='Watch the fins just behind the gills. How do they change when the wrasse slows for a cleaning visit?'
        }
+       if(id==='62'&&life?.mode.time==='Day')
+         $('question').textContent='Can you spot the shark under the rock? Choose Night walk to watch him step out, then Above to follow the bend along his back.'
        if(id==='31'&&diver.observationMesh?.userData.part==='horns')
          $('question').textContent='Watch the two yellow horns. Do they dip equally far? Which one rises first?'
        if(id==='58'&&diver.observationMesh?.userData.part==='paddle')
          $('question').textContent='Find two oval leaves that share a base. Can you trace the fine veins from the centre to the edge?'
        if(id==='58'&&diver.observationMesh?.userData.part==='bubble')
          $('question').textContent='Watch the bubble grow on the blade. Which way does the current carry it once it breaks free?'
+       if(id==='58'&&diver.observationMesh?.userData.part==='nursery')
+         $('question').textContent=nursery.notes.question
        if(id==='31'&&diver.observationMesh?.userData.part==='crawl')
          $('question').textContent='Follow the grey foot over the rock. Where is the tail when the head starts down the other side?'
        $('questionBox').hidden=false
@@ -692,7 +715,7 @@ function initialise(){
    const host=$('animalTools')
    const plankton=['03','07','14'].includes(id)
    const grazing=['09','10','26','27'].includes(id)
-   host.hidden=!stationView&&!plankton&&!grazing&&!atBlades&&!atLantern&&!atRock&&bed==null&&!table&&!cauliflower&&!clam&&id!=='36'&&id!=='19'&&+id<40
+   host.hidden=!stationView&&!plankton&&!grazing&&!atBlades&&!atLantern&&!atRock&&bed==null&&!table&&!cauliflower&&!clam&&id!=='36'&&id!=='19'&&id!=='28'&&+id<40
    $('findAnimals').hidden=macro.active||diver.mode==='follow'||diver.mode==='observe'
    if(host.hidden)return
    const animal=garden.allFish[diver.index]
@@ -708,6 +731,24 @@ function initialise(){
        $('questionBox').hidden=true
        follow(garden.allFish.indexOf(garden.station.client))
      })
+     return
+   }
+   function shelterCue(run){
+     action('Shelter',()=>{
+       if(school.dark>.52)return notify('Watch them emerge in daylight.')
+       if(paused)$('pause').click()
+       run()
+     }).title='Give the fish a brief alarm cue and watch for their return.'
+   }
+   if(id==='28'){
+     shelterCue(()=>animal.seekCover())
+     if(nursery)action('Nursery',()=>see('58',nursery.view))
+     return
+   }
+   if(animal?.juvenile){
+     shelterCue(()=>{animal.bed.cue=.85})
+     action('Nursery',()=>see('58',animal.bed.view))
+     action('Follow adult',()=>follow(garden.allFish.findIndex(a=>a.id===id)))
      return
    }
    if(plankton||grazing){
@@ -847,10 +888,20 @@ function initialise(){
      const point=view.origin||view.focus
      const home=garden.sites['58'].userData.focus
      const local=point.distanceToSquared(home)<.066
+     if(view.part==='nursery'){
+       const bed=view.nursery
+       shelterCue(()=>{bed.cue=.85})
+       action('Next nursery',()=>see('58',meadow.nurseries.find(b=>b!==bed).view))
+       action('Glidergoby',()=>follow(garden.allFish.indexOf(garden.sand.gobies[0])))
+       action('Goatfish',()=>follow(garden.allFish.findIndex(f=>f.id==='36')))
+       action('Meadow',()=>see('58',meadow.targetAt(point.x,point.y,.84)))
+       return
+     }
      action('Blades',()=>see('58',local?garden.sites['58']:meadow.targetAt(point.x,point.y,.15)))
      action('Paddle weed',()=>see('58',local?meadow.paddleStand:meadow.paddleAt(point.x,point.y)))
        .setAttribute('aria-pressed',String(view.part==='paddle'))
      action('Meadow',()=>see('58',meadow.targetAt(point.x,point.y,.84)))
+     if(nursery)action('Nursery',()=>see('58',nursery.view))
      action('Follow bubble',()=>{
        if(life&&life.mode.time!=='Day')setLight('Day')
        if(paused)$('pause').click()
@@ -875,8 +926,17 @@ function initialise(){
    if(id==='36'||id==='62'||id==='63'){
      const views=[['whole','Whole'],['face','Face']]
      if(id==='36')views.push(['barbels','Barbels'])
-     if(id==='62')views.push(['feet','Walking fins'])
+     if(id==='62')views.push(['gills','Eye & gills'],['mouth','Mouth'],['feet','Walking fins'],['above','Above'])
      for(const [key,text] of views)action(text,()=>setPart(key)).dataset.part=key
+     if(id==='62'){
+       action('Night walk',()=>{
+         if(paused)$('pause').click()
+         if(night)night.state.lamp=1
+         setLight('Night')
+       })
+       action('Day',()=>{if(paused)$('pause').click();setLight('Day')})
+     }
+     if(id==='36'&&nursery)action('Nursery',()=>see('58',nursery.view))
      host.firstElementChild.setAttribute('aria-pressed','true')
      return
    }
@@ -1199,6 +1259,7 @@ function initialise(){
    if(!paused&&!panel.open){
      accumulator+=dt*(night?.rate()||1)
      while(accumulator>=1/60){
+       if(nursery)garden.sand.diverAt=diver.mode==='swim'&&!macro.active?camera.position:null
        school.step(1/60)
        garden.step(1/60,time)
        fusiliers?.step(1/60)
@@ -1211,6 +1272,7 @@ function initialise(){
          school.fish.forEach((f,i)=>swimmers[i].userData.swim(time+1/60,f.speed,f.turn,f.bite))
          night.step(1/60)
        }
+       nursery?.step(1/60)
        meadow?.step(time+1/60,1/60,!life||life.mode.time==='Day')
        time+=1/60
        simulated+=1/60

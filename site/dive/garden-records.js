@@ -113,12 +113,24 @@ window.reefRecords.push(...[
     "scientificName": "Halodule uninervis and Halophila ovalis",
     "inspector": {
       "fact": "Both seagrasses are flowering plants rooted in sand. Shoal weed has narrow blades with three small points at the tip. Paddle weed grows pairs of oval leaves on short stalks. Fine veins run from the centre of each leaf towards its edge.",
-      "lookFor": "Choose Paddle weed and find a pair of leaves. Switch to Blades to compare the tips. In daylight, Follow bubble tracks a bubble released during photosynthesis. The timing is sped up for observation.",
+        "lookFor": "Choose Nursery to watch young fish take cover. Compare the leaf shapes in Paddle weed and Blades. In daylight, Follow bubble tracks a bubble released during photosynthesis. The timing is sped up for observation.",
       "question": "Which leaf shape bends further when you reverse the current? What stays anchored in the sand?",
       "references": [
         {
           "title": "Seagrass-Watch · Mixed meadows at Yule Point",
           "url": "https://www.seagrasswatch.org/wettropics/"
+          },
+          {
+            "title": "Sievers and colleagues · Juvenile parrotfish in seagrass and other habitats",
+            "url": "https://www.mdpi.com/1424-2818/12/10/376"
+          },
+          {
+            "title": "Australian Museum · Juvenile parrotfish colours on the Great Barrier Reef",
+            "url": "https://journals.australian.museum/media/Uploads/Journals/17700/134_complete.pdf#page=30"
+          },
+          {
+            "title": "Fishes of Australia · Yellowstripe goatfish in seagrass",
+            "url": "https://fishesofaustralia.net.au/Home/species/583"
         },
         {
           "title": "Royal Botanic Garden Sydney · Halophila ovalis",
@@ -315,6 +327,10 @@ window.reefRecords.push(...[
 
 {
 const cleaningPhoto={title:'Philippe Bourjon · Cleaning a yellowstripe goatfish at Réunion',url:'https://commons.wikimedia.org/wiki/File:Labroides_bicolor_en_train_de_d%C3%A9parasiter_Mulloidichthys_flavolineatus.jpg'}
+const glider=window.reefRecords.find(o=>o.id==='28')
+if(glider)glider.inspector.lookFor='Watch for a little cloud of grains below the head. Choose Shelter, then look between the blades for the first glimpse of its blue stripe.'
+const ray=window.reefRecords.find(o=>o.id==='30')
+if(ray)ray.inspector.lookFor='Watch a wave travel down the edge of the disc. Follow a blade of grass as the ray passes over it. How long does it take to stand up again?'
 // The host has an identity of its own even while the seahorse is away.
 window.reefRecords.push(
  {id:'61',commonName:'Branching sponge',scientificName:'Porifera',group:'Sponge',zone:'Reef slope beside seagrass',scale:'About 21 cm across in this model',inspector:{
@@ -328,8 +344,8 @@ window.reefRecords.push(
    {title:'Fishes of Australia · Thorny seahorse habitat',url:'https://fishesofaustralia.net.au/Home/species/2696'}]}},
  {id:'36',commonName:'Yellowstripe goatfish',scientificName:'Mulloidichthys flavolineatus',group:'Fish',zone:'Sand flat',scale:'22 cm in this model',inspector:{
   question:'Which part of the fish reaches the sand first?',
-  lookFor:'Follow the two slender barbels under the chin. Compare their position during a daytime visit from a bicolour cleaner wrasse and a night search over sand.',
-  fact:'By day the goatfish may pause while a cleaner wrasse inspects it for parasites. At night it searches open sand for small animals. Taste buds on the barbels help it detect buried food.',
+  lookFor:'Choose Barbels and watch the chin dip between the blades. Compare this with a visit from a bicolour cleaner wrasse and a night search over sand.',
+  fact:'The goatfish lives on sandy flats and in seagrass. Taste buds on its barbels help it detect buried food. It feeds mainly at night. By day it may pause for a cleaner wrasse.',
   compare:'28',discovery:{label:'Check your ideas',answer:'The goatfish can taste its way across sand with its barbels. A sand-sifting goby takes sand into its mouth and sorts it.',followUp:'Compare three searches. Is a puff of sand enough evidence that a fish caught something?'},
   references:[
    {title:'Fishes of Australia · Identification and night feeding',url:'https://fishesofaustralia.net.au/Home/species/583'},
@@ -338,12 +354,13 @@ window.reefRecords.push(
    cleaningPhoto]}},
  {id:'62',commonName:'Epaulette shark',scientificName:'Hemiscyllium ocellatum',group:'Fish',zone:'Shallow reef flat',scale:'30 cm juvenile in this model',inspector:{
   question:'When one front fin lifts, what happens to the fin diagonally opposite it?',
-  lookFor:'Locate the real eye near the snout and the much larger dark spot above each front fin. Watch the pairs of fins from above and from the side.',
+  lookFor:'Look under the rock beside the grass. Find the opening behind the eye and the five gill slits. Choose Night walk, then Above. Follow the bend from the shoulders to the tail as one fin grips the sand.',
   fact:'The epaulette shark can walk underwater using its paired fins. It often forages on shallow reef flats at night. It can also be active in daylight, especially at low tide.',
   compare:'48',discovery:{label:'Check your ideas',answer:'The front and rear fins work in diagonal pairs. During slow walking, the rear fins tend to stay on the bottom longer than the front fins.',followUp:'Compare a turn with the whitetip reef shark. What does each animal push against to move forward?'},
   references:[
    {title:'Fishes of Australia · Habitat and markings',url:'https://fishesofaustralia.net.au/home/species/1973'},
    {title:'Reef Life Survey · Epaulette shark photographs',url:'https://reeflife.org/species/hemiscyllium-ocellatum/'},
+   {title:'Nature on PBS · Watch the shark walk across a reef flat',url:'https://youtu.be/ndbw7SQMCcQ?t=74'},
    {title:'Porter and colleagues · Walking and swimming in young epaulette sharks',url:'https://pubmed.ncbi.nlm.nih.gov/35896482/'}]}},
  {id:'63',commonName:'Bicolour cleaner wrasse',scientificName:'Labroides bicolor',group:'Fish',zone:'Sand flat',scale:'10 cm in this model',inspector:{
   question:'What does the larger fish do when the wrasse comes close?',

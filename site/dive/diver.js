@@ -14,7 +14,7 @@ window.createDiver=function(camera,school,obstacles,notify){
   const gaze=new V(),destination=new V(),delta=new V(),old=new V(),normal=new V()
   const current=new V(),buoy=new V(),carry=new V()
   const route=createFollowPath(camera,school.fish,obstacles,school.geometry),goal=new V()
-  const lensLag=new V(),subjectStep=new V(),wrasseFocus=new V()
+  const lensLag=new V(),subjectStep=new V(),detailFocus=new V()
   let riseSpeed=0
   let elapsed=0,sweep=0,sense=1,arc=0,heave=0,surge=0,clearance=0,resume=0
   const keys=new Set()
@@ -68,7 +68,7 @@ window.createDiver=function(camera,school,obstacles,notify){
     ctrl.mode='follow';ctrl.index=index
     const f=school.fish[index]
     gaze.copy(f.position)
-    if(f.id==='19'||f.id==='36'||Number(f.id)>=50||f.id==='48'||f.id==='40'){
+    if(f.id==='19'||f.id==='36'&&!f.juvenile||Number(f.id)>=50||f.id==='48'||f.id==='40'){
       special=true
       detail(overview&&f.id==='59'?'school':'whole')
       return
@@ -80,6 +80,7 @@ window.createDiver=function(camera,school,obstacles,notify){
     elevation=+f.id>=28?f.id==='30'?.615:.58:['26','27'].includes(f.id)?.62:group?.48:.26
     // Leave enough room for the glidergoby's snout as it tips down to sift.
     range=f.length?f.length*(f.id==='28'?2.51:2.15):clamp(f.scale*.252,.172,.29)
+    if(f.juvenile){orbit=-Math.PI*.5;elevation=.58;range=3.47*f.length;ctrl.subjectSize=f.length}
     near=f.length?Math.max(.037,f.length*.91):.117;far=Math.max(.71,range*2)
     // Approach on the current side of the animal. Once underway the diver
     // keeps their momentum, even when a fish suddenly doubles back.
@@ -89,6 +90,13 @@ window.createDiver=function(camera,school,obstacles,notify){
     if(f.id==='28'&&f.inlet){orbit=burrowView(f);elevation=.34}
     buoy.copy(position)
     manual=false
+  }
+  // Bearing from the nose, elevation, and height in body lengths.
+  const sharkViews={whole:[1.36,.41,.89],face:[.97,.112,.236],gills:[1.43,.093,.154],
+    mouth:[.12,-.087,.156],feet:[1.43,.93,.48],above:[1.57,1.25,.79]}
+  function foragerAngle(f){
+    if(f.id==='62')return (sharkViews[part]||sharkViews.whole)[0]
+    return part==='face'?.84:part==='barbels'?.47:1.46
   }
   function detail(which){
     if(fixed?.mesh?.userData.pocket){
@@ -142,9 +150,14 @@ window.createDiver=function(camera,school,obstacles,notify){
       range=f.length*(part==='face'?.425:part==='above'?1.42:.874)
     }
     if(f.id==='36'||f.id==='62'||f.id==='63'){
-      orbit=bearing+(part==='face'?.84:part==='barbels'?.47:1.46)
-      elevation=part==='feet'?.98:part==='barbels'?.22:f.id==='62'?.48:.24
-      range=f.length*({whole:.84,face:.32,feet:.55,barbels:.36}[part]||.88)
+      orbit=bearing+foragerAngle(f)
+      if(f.id==='62'){
+        const view=sharkViews[part]||sharkViews.whole
+        elevation=view[1];range=f.length*view[2]
+      }else{
+        elevation=part==='barbels'?.22:.24
+        range=f.length*({whole:.84,face:.32,barbels:.36}[part]||.88)
+      }
     }
     if(f.id==='52'&&part==='sponge'){
       range=.144;orbit=-1.74;elevation=.25
@@ -156,7 +169,7 @@ window.createDiver=function(camera,school,obstacles,notify){
       orbit=part==='above'?-1.57:bearing+1.28
       elevation=part==='above'?1.23:part==='skin'?.33:.51
     }
-    near=f.length*(turtle?.17:.22)
+    near=f.length*(turtle?.17:f.id==='62'?.115:.22)
     far=f.length*4.2
     ctrl.subjectSize=part==='sponge'?.173:f.length*(part==='whole'?1:turtle?.52:.4)
     if(f.id==='59'){
@@ -265,6 +278,7 @@ window.createDiver=function(camera,school,obstacles,notify){
       fixed.bubble=m.userData.part==='bubble'
       if(m.userData.part==='paddle')orbit=-Math.PI
       elevation=fixed.bubble?.53:m.userData.part==='paddle'?.73:s>.4?1.13:.49
+      if(m.userData.part==='nursery')elevation=.71
       range=s*1.60;near=.067;far=2.2
     }
     if(id==='64'){
@@ -464,7 +478,7 @@ window.createDiver=function(camera,school,obstacles,notify){
   function trackResident(f,dt,advance,paused){
     const turtle=f.id==='50'||f.id==='48'||f.id==='56'
     const wrasse=f.id==='19'
-    const point=wrasse&&part==='face'?wrasseFocus.copy(f.position).addScaledVector(f.heading,f.length*.324):
+    const point=wrasse&&part==='face'?detailFocus.copy(f.position).addScaledVector(f.heading,f.length*.324):
       part==='whole'&&!f.cleaning?f.position:f.getFocus?.(part)||f.position
     if(advance)dolly(-advance*dt*range*1.35)
     if(!paused&&!ctrl.reduced){
@@ -480,17 +494,22 @@ window.createDiver=function(camera,school,obstacles,notify){
       orbit=wrap(orbit+clamp(wrap(bearing-orbit),-1.45,1.45)*(1-Math.exp(-dt*2.24)))
     }
     if(!manual&&(forager||turtle||(f.id==='40'&&part!=='above'&&!ctrl.reduced)||(fusilier&&part==='whole'))){
-      const bearing=Math.atan2(f.heading.y,f.heading.x)+(forager?(part==='face'?.84:part==='barbels'?.47:1.46):fusilier?1.42:f.id==='40'?1.28:f.id==='56'?1.44:f.id==='48'?1.29:part==='face'?.32:1.03)
+      const bearing=Math.atan2(f.heading.y,f.heading.x)+(forager?foragerAngle(f):fusilier?1.42:f.id==='40'?1.28:f.id==='56'?1.44:f.id==='48'?1.29:part==='face'?.32:1.03)
       const lead=part==='whole'&&f.id==='36'?.26*f.cleaning:0
       orbit=wrap(orbit+clamp(wrap(bearing+lead-orbit),-1.6,1.6)*(1-Math.exp(-dt*(f.id==='40'?4.5:2.1))))
     }
     const turn=manual||ctrl.reduced||wrasse&&part==='above'?0:Math.sin(elapsed*.41)*(turtle?.19:.12)
     arc+=(turn-arc)*(1-Math.exp(-dt*2))
-    carry.subVectors(point,gaze).clampLength(0,fusilier?dt*.94:f.length*dt*2)
-    gaze.copy(point)
+    // In daylight Above shows the whole rock and the fringing grass.
+    // Follow the emerging shark down from the roof to the sand.
+    const roof=f.id==='62'&&part==='above'&&!manual?f.sheltered:0
+    const target=roof?detailFocus.copy(point):point
+    if(roof)target.z+=.09*roof
+    carry.subVectors(target,gaze).clampLength(0,fusilier?dt*.94:f.length*dt*2)
+    gaze.copy(target)
     // A sand dive puts the fish almost vertical. Give the jaw and tail room
     // at both ends of the frame, then ease back in during the ascent.
-    const allowance=wrasse&&part==='whole'&&!manual?.435*Math.abs(f.heading.z):
+    const allowance=roof?1.39*roof:wrasse&&part==='whole'&&!manual?.435*Math.abs(f.heading.z):
       part==='whole'&&!manual&&f.cleaning?(f.id==='63'?.64:.18)*f.cleaning:0
     const dist=range*(1+allowance)/(2*Math.tan(camera.fov*Math.PI/360))*Math.max(1,(part==='sponge'?1.65:wrasse&&part==='whole'?1.35:fusilier||turtle||forager||wrasse?1.20:f.id==='40'?1.18:.70)/camera.aspect)
     const lift=manual||ctrl.reduced?0:.028*Math.sin(elapsed*.71)
@@ -503,8 +522,13 @@ window.createDiver=function(camera,school,obstacles,notify){
     // sand. Leave the diver's chosen angle alone during a manual orbit.
     const reefLift=wrasse&&!manual&&part!=='above'?
       .59*(1-THREE.MathUtils.smoothstep(gaze.z,-.12,.215)):0
-    viewpoint(orbit+arc,Math.min(upper,clamp(elevation+lift+reefLift,-.75,1.25)),dist)
-    const floor=forager?reefSandHeight(destination.x,destination.y)+.018:-.21
+    // Enter the open side of the shelf at sand level. Raise the lens
+    // smoothly once the tail is clear of the overhang.
+    const den=f.id==='62'&&!manual&&part!=='above'?f.sheltered:0
+    const angle=elevation+lift+reefLift-.44*roof
+    const low=part==='mouth'?-.085:part==='feet'?.26:.102
+    viewpoint(orbit+arc,Math.min(upper,clamp(angle+(Math.min(low,angle)-angle)*den,-.75,1.25)),dist)
+    const floor=forager?reefSandHeight(destination.x,destination.y)+(f.id==='62'?.003:.018):-.21
     destination.z=Math.max(floor,destination.z)
     const blend=1-Math.exp(-dt*(ctrl.reduced?18:turtle?6:9))
     delta.copy(position).add(carry).lerp(destination,blend)
@@ -547,7 +571,9 @@ window.createDiver=function(camera,school,obstacles,notify){
       resume=Math.max(0,resume-dt)
       if(!resume)manual=false
     }
-    if(!fixed&&!manual&&!paused&&!ctrl.reduced){
+    // A stationary youngster must not appear to pivot because the
+    // follow lens orbits it. Keep the diver's chosen bearing instead.
+    if(!fixed&&!manual&&!paused&&!ctrl.reduced&&!f.juvenile){
       elapsed+=dt
       if(sheltered){
         // A small inspection arc keeps the lens in the selected coral gap.
